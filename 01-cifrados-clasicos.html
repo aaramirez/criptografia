@@ -1,0 +1,1163 @@
+<!doctype html>
+<html lang="es">
+<head>
+<!-- Google Tag Manager -->
+<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','GTM-KX76XF8R');</script>
+<!-- End Google Tag Manager -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cifrados clásicos · Criptografía · Criptografía</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Las primitivas criptográficas, su matemática y sus protocolos: seguridad demostrable, AES y sus modos, funciones hash y MAC, Diffie-Hellman, RSA, curvas elípticas, firmas, TLS 1.3, pruebas de conocimiento cero y criptografía poscuántica.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400;1,8..60,600&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.css" integrity="sha384-nB0miv6/jRmo5UMMR1wu3Gz6NLsoTkbqJghGIsx//Rlm+ZU03BU6SQNC66uf4l5+" crossorigin="anonymous" referrerpolicy="no-referrer">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.js" integrity="sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-KX76XF8R"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->
+<div class="wrap" data-page="cifrados-clasicos">
+<header class="topbar"><a class="brand" href="index.html"><b>Criptografía</b></a><span class="eyebrow">Curso visual e interactivo · Computación</span><a class="al-sitio" href="https://aaramirez.github.io/">← Todos los cursos</a></header>
+<div class="layout">
+<nav class="toc" id="toc" aria-label="Ruta de aprendizaje"></nav>
+<main>
+<header class="page-head"><span class="num">CAPÍTULO 01 DE 12</span><h1>Cifrados clásicos y por qué fallan</h1><p class="lede">Alicia quiere mandarle un mensaje a Beto sin que Eva lo lea y sin que Malorie lo cambie. Durante dos mil años la respuesta fue esconder las letras con trucos cada vez más ingeniosos: correr el alfabeto, mezclarlo, usar varios alfabetos a la vez, construir una máquina de rotores. Cada uno cayó, y cada caída enseñó una regla que todavía gobierna la criptografía: las propiedades del idioma sobreviven al cifrado, un truco más complicado no es más seguro y la seguridad no puede depender de que el atacante ignore el método. Este capítulo presenta a los cuatro personajes que recorren el curso, rompe con tus propias manos un cifrado de sustitución y uno de Vigenère, y termina con lo que debe exigirle un cifrado moderno.</p></header>
+<p class="aviso-curado" role="note">El material de Computación está en proceso de curado: puede tener errores.</p>
+<section><h2>Alicia, Beto, Eva y Malorie: los personajes y lo que quiere cada uno</h2><div class="prose"><p>La <b>criptografía</b> (<i>cryptography</i>, del griego «escritura oculta») es la ciencia de comunicarse y de probar cosas aunque alguien hostil controle el medio por el que viaja el mensaje. Todo el curso gira alrededor de un mensaje y cuatro personajes. Son los papeles clásicos de la disciplina y no tienen apellido ni vida privada: quien aparezca con un nombre distinto en otro texto, es el mismo papel.</p><ul><li><b>Alicia</b> (<i>Alice</i>) quiere mandar un mensaje. En el capítulo 11 será la <b>probadora</b>, la que demuestra que sabe algo.</li><li><b>Beto</b> (<i>Bob</i>) lo recibe. En el capítulo 11 es el <b>verificador</b>.</li><li><b>Eva</b> (<i>Eve</i>, de <i>eavesdropper</i>, «escucha a escondidas») es la atacante <b>pasiva</b>: ve todo lo que viaja por el canal y no cambia nada.</li><li><b>Malorie</b> (<i>Mallory</i>, de <i>malicious</i>, «maliciosa») es la atacante <b>activa</b>: intercepta, altera, inyecta mensajes nuevos, repite mensajes viejos o se hace pasar por otra persona.</li></ul><p>Fuera de ellos no hay más personajes con nombre: «la autoridad de certificación», «el servidor», «el navegador». El mensaje que Alicia le quiere mandar a Beto en los capítulos 1 y 2 es siempre el mismo:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">EL ENCUENTRO ES EL MARTES A LAS NUEVE EN MIRADOR</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>Mirador es un barrio de Ciudad Ejemplo, la ciudad ficticia de otros cursos. Se usa el alfabeto de 26 letras de la A a la Z, sin Ñ ni tildes, como hacían los cifradores clásicos.</p></div><div class="analogia"><b>Imagínalo así</b><p>Piensa en el correo de papel. Alicia mete su carta en un sobre y se la da al cartero; Beto la recibe al otro lado. El cartero y todos los que tocan el sobre en el camino son el <b>canal</b> (<i>channel</i>): no son de fiar. Eva es quien abre el sobre al vapor, lee y lo vuelve a cerrar sin que nadie note nada. Malorie es quien, además, cambia la fecha de la carta, la sustituye por otra o manda una carta nueva firmada como Alicia. Cifrar es mandar la carta en un idioma que solo Alicia y Beto entienden, porque comparten un secreto que el cartero nunca vio.</p></div><div class="prose"><p>Ese secreto compartido tiene nombre. Con la terminología de siempre:</p><ul><li>el <b>texto claro</b> (<i>plaintext</i>) <span class="math">m</span> es el mensaje original;</li><li>la <b>clave</b> (<i>key</i>) <span class="math">k</span> es el secreto compartido;</li><li>el <b>cifrado</b> (<i>encryption</i>) <span class="math">\mathrm{Enc}</span> transforma el texto claro en un <b>texto cifrado</b> (<i>ciphertext</i>) <span class="math">c = \mathrm{Enc}_k(m)</span>;</li><li>el <b>descifrado</b> (<i>decryption</i>) <span class="math">\mathrm{Dec}</span> lo deshace con la misma clave.</li></ul></div><div class="enunciado enunciado-definicion" id="cr1-cifrado"><p class="enunciado-t"><b>Definición 1.1</b> <span class="nombre">(esquema de cifrado simétrico)</span></p><p>Un <b>esquema de cifrado simétrico</b> (<i>symmetric encryption scheme</i>) es una terna de algoritmos <span class="math">(\mathrm{Gen}, \mathrm{Enc}, \mathrm{Dec})</span>: <span class="math">\mathrm{Gen}</span> elige una clave <span class="math">k</span>, y se exige <b>corrección</b> (<i>correctness</i>): para todo mensaje <span class="math">m</span> y toda clave <span class="math">k</span>,</p><div class="math-display">\mathrm{Dec}_k\bigl(\mathrm{Enc}_k(m)\bigr) = m .</div><p>Se llama <b>simétrico</b> porque Alicia y Beto usan la misma clave. Los esquemas de clave pública, donde las claves son distintas, empiezan en el <a href="06-diffie-hellman.html">capítulo 6</a>.</p></div><figure class="fig fig-esquema" id="01-diagrama-1"><div class="lienzo"><svg viewBox="0 0 900 500" style="min-width:760px" role="img" aria-label="Los cuatro personajes del curso y lo que quiere cada uno. Alicia cifra el mensaje m con la clave k y obtiene el texto cifrado c, que viaja por un canal abierto hasta Beto, que lo descifra con la misma clave. Eva, la escucha pasiva, copia todo lo que pasa por el canal pero no cambia nada; Malorie, la atacante activa, puede interceptar, alterar, inyectar, repetir o hacerse pasar por otro. Debajo, tres garantías que se le agregan al mensaje a lo largo del curso: confidencialidad contra Eva, integridad contra Malorie y autenticidad contra quien se hace pasar por Alicia." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f1a-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f1a-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker><marker id="f1a-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f1a-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">ALICIA QUIERE MANDARLE UN MENSAJE A BETO POR UN CANAL QUE NO CONTROLA</text>
+<rect x="20" y="50" width="190" height="120" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="115" y="76" class="t t t-b" text-anchor="middle" style="fill:var(--accent)">Alicia</text>
+<text x="115" y="96" class="t t-s t-m" text-anchor="middle">emisora</text>
+<text x="115" y="122" class="t t-s t-mono" text-anchor="middle">m = EL ENCUENTRO ES</text>
+<text x="115" y="138" class="t t-s t-mono" text-anchor="middle">EL MARTES A LAS NUEVE</text>
+<text x="115" y="154" class="t t-s t-mono" text-anchor="middle">EN MIRADOR</text>
+<rect x="690" y="50" width="190" height="120" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="785" y="76" class="t t t-b" text-anchor="middle" style="fill:var(--good)">Beto</text>
+<text x="785" y="96" class="t t-s t-m" text-anchor="middle">receptor</text>
+<text x="785" y="122" class="t t-s t-mono" text-anchor="middle">m = EL ENCUENTRO ES</text>
+<text x="785" y="138" class="t t-s t-mono" text-anchor="middle">EL MARTES A LAS NUEVE</text>
+<text x="785" y="154" class="t t-s t-mono" text-anchor="middle">EN MIRADOR</text>
+<rect x="250" y="92" width="400" height="36" rx="6" class="caja" style="stroke-dasharray:5 4"/>
+<text x="450" y="114" class="t t-s t-mono" text-anchor="middle">c = HO HQFXHQWUR HV HO PDUWHV…</text>
+<text x="450" y="82" class="t t-xs t-m" text-anchor="middle">canal abierto: cualquiera puede mirarlo</text>
+<line x1="210" y1="110" x2="250" y2="110" style="stroke:var(--accent);stroke-width:2" marker-end="url(#f1a-a)"/>
+<text x="230" y="102" class="t t-xs t-b" text-anchor="middle" style="fill:var(--accent)">Enc</text>
+<line x1="650" y1="110" x2="690" y2="110" style="stroke:var(--good);stroke-width:2" marker-end="url(#f1a-g)"/>
+<text x="670" y="102" class="t t-xs t-b" text-anchor="middle" style="fill:var(--good)">Dec</text>
+<line x1="115" y1="170" x2="115" y2="200" style="stroke:var(--accent);stroke-width:1.6;stroke-dasharray:5 4"/>
+<line x1="785" y1="170" x2="785" y2="200" style="stroke:var(--good);stroke-width:1.6;stroke-dasharray:5 4"/>
+<line x1="115" y1="200" x2="785" y2="200" style="stroke:var(--muted);stroke-width:1.6;stroke-dasharray:5 4"/>
+<rect x="330" y="186" width="240" height="28" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent)"/>
+<text x="450" y="204" class="t t-s t-b" text-anchor="middle">clave k compartida de antemano (secreta)</text>
+<rect x="250" y="250" width="190" height="96" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="345" y="274" class="t t t-b" text-anchor="middle" style="fill:var(--warm)">Eva (Eve)</text>
+<text x="345" y="292" class="t t-s t-m" text-anchor="middle">escucha pasiva</text>
+<text x="345" y="316" class="t t-s" text-anchor="middle">ve c, no cambia nada</text>
+<text x="345" y="334" class="t t-s" text-anchor="middle">intenta leer m</text>
+<line x1="345" y1="250" x2="345" y2="130" style="stroke:var(--warm);stroke-width:1.6;stroke-dasharray:5 4" marker-end="url(#f1a-w)"/>
+<rect x="460" y="250" width="190" height="96" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:2.2;stroke-dasharray:6 3"/>
+<text x="555" y="274" class="t t t-b" text-anchor="middle" style="fill:var(--warm)">Malorie (Mallory)</text>
+<text x="555" y="292" class="t t-s t-m" text-anchor="middle">atacante activa</text>
+<text x="555" y="316" class="t t-s" text-anchor="middle">intercepta, altera, inyecta,</text>
+<text x="555" y="334" class="t t-s" text-anchor="middle">repite o suplanta</text>
+<line x1="555" y1="250" x2="555" y2="130" style="stroke:var(--warm);stroke-width:1.6;stroke-dasharray:5 4" marker-end="url(#f1a-w)" marker-start="url(#f1a-w)"/>
+<text x="20" y="378" class="t t-xs t-b t-m" text-anchor="start">LO QUE SE LE AGREGA AL MENSAJE, CAPÍTULO A CAPÍTULO</text>
+<rect x="20" y="392" width="276" height="92" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent)"/>
+<text x="32" y="416" class="t t t-b" text-anchor="start">Confidencialidad</text>
+<text x="32" y="438" class="t t-s" text-anchor="start">contra Eva: nadie más lee m</text>
+<text x="32" y="470" class="t t-xs t-b t-m" text-anchor="start">caps. 1 a 4</text>
+<rect x="312" y="392" width="276" height="92" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent)"/>
+<text x="324" y="416" class="t t t-b" text-anchor="start">Integridad</text>
+<text x="324" y="438" class="t t-s" text-anchor="start">contra Malorie: nadie cambia m sin que se note</text>
+<text x="324" y="470" class="t t-xs t-b t-m" text-anchor="start">caps. 4 y 5</text>
+<rect x="604" y="392" width="276" height="92" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent)"/>
+<text x="616" y="416" class="t t t-b" text-anchor="start">Autenticidad</text>
+<text x="616" y="438" class="t t-s" text-anchor="start">m viene de Alicia y no de otra persona</text>
+<text x="616" y="470" class="t t-xs t-b t-m" text-anchor="start">caps. 5 y 9</text>
+</svg></div><figcaption><b>Los cuatro personajes y el canal.</b> Arriba, Alicia (azul) cifra el mensaje con la clave <span class="math">k</span> y manda el texto cifrado por un canal abierto, dibujado con borde punteado; Beto (verde) lo descifra con la misma clave. La clave viaja aparte, de antemano, por un camino secreto: ese problema, cómo acordarla sin verse, es el del capítulo 6. Debajo del canal, Eva (rojo, borde sólido) solo copia; Malorie (rojo, borde punteado grueso) puede cambiar lo que pasa. Abajo, las tres garantías que se le irán agregando al mensaje: confidencialidad, integridad y autenticidad.</figcaption></figure><div class="prose"><p>¿Qué quiere cada uno? Alicia y Beto quieren tres cosas, que se parecen a las de la tríada de la seguridad informática (véase <a href="https://aaramirez.github.io/seguridad-informatica/01-que-es-la-seguridad.html" target="_blank" rel="noopener">Seguridad informática</a>), pero aquí se definen para un mensaje:</p><ul><li><b>confidencialidad</b> (<i>confidentiality</i>): que Eva no pueda leer <span class="math">m</span>;</li><li><b>integridad</b> (<i>integrity</i>): que Malorie no pueda cambiar <span class="math">m</span> sin que Beto lo note;</li><li><b>autenticidad</b> (<i>authenticity</i>): que Beto sepa que el mensaje viene de Alicia y no de otra persona.</li></ul><p>Los cifrados clásicos solo persiguen la primera, y como se verá fallan hasta en ella. Las otras dos tardan en llegar: la integridad y la autenticidad con clave compartida, en el <a href="05-hash-y-mac.html">capítulo 5</a>, y con firmas, en el <a href="09-firmas-digitales.html">capítulo 9</a>. Eva y Malorie se distinguen por lo que pueden hacer: Eva es el modelo del <b>ataque pasivo</b> (<i>passive attack</i>) y Malorie, del <b>ataque activo</b> (<i>active attack</i>). Un cifrado que resiste a Eva y cae ante Malorie es un cifrado a medias, y el capítulo 4 enseñará un ejemplo.</p></div></section>
+<section><h2>Sustitución: César y el cifrado monoalfabético</h2><div class="prose"><p>El cifrado más antiguo que se conserva con nombre es el de <b>César</b> (<i>Caesar cipher</i>): según Suetonio, Julio César cambiaba cada letra de sus mensajes militares por la que está tres lugares más adelante en el alfabeto, de modo que A pasa a ser D, B pasa a ser E, y al final del alfabeto se vuelve a empezar. Con <span class="math">k = 3</span>, el mensaje de Alicia queda así:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">EL ENCUENTRO ES EL MARTES A LAS NUEVE EN MIRADOR</span>
+<span class="ln">HO HQFXHQWUR HV HO PDUWHV D ODV QXHYH HQ PLUDGRU</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>Si numeramos las letras de 0 (A) a 25 (Z), cifrar es sumar <span class="math">k</span> «en círculo» y descifrar es restar <span class="math">k</span>. La suma en círculo es la aritmética modular que ya conoces de <a href="https://aaramirez.github.io/matematicas-discretas/13-congruencias.html" target="_blank" rel="noopener">Matemáticas discretas</a>:</p><div class="math-display">c_i = (m_i + k) \bmod 26 , \qquad m_i = (c_i - k) \bmod 26 .</div></div><div class="analogia"><b>Imagínalo así</b><p>Es una tira de papel con el alfabeto, puesta sobre otra tira idéntica y corrida tres lugares. Para cifrar, buscas la letra en la tira de arriba y lees la de abajo; para descifrar, haces el camino contrario. El «secreto» es cuánto corriste la tira.</p></div><figure class="fig fig-esquema" id="01-diagrama-2"><div class="lienzo"><svg viewBox="0 0 900 400" style="min-width:760px" role="img" aria-label="El cifrado de César con desplazamiento 3. Dos tiras de alfabeto, una sobre la otra: la de arriba es el alfabeto claro de la A a la Z y la de abajo está corrida tres lugares, de la D a la Z y luego A, B, C. La E de arriba queda sobre la H, la L sobre la O. Con esa tira, EL ENCUENTRO ES EL MARTES A LAS NUEVE EN MIRADOR se vuelve HO HQFXHQWUR HV HO PDUWHV D ODV QXHYH HQ PLUDGRU. Debajo, tres cajas comparan el tamaño del espacio de claves: César tiene 25 claves útiles, una sustitución cualquiera tiene 26 factorial, unas 4 por 10 elevado a 26 (cerca de 2 elevado a 88), y aun así se rompe con frecuencias." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f1b-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f1b-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker><marker id="f1b-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f1b-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">CÉSAR: UNA TIRA CORRIDA TRES LUGARES (k = 3)</text>
+<text x="20" y="62" class="t t-s t-b" text-anchor="start">claro</text>
+<text x="20" y="112" class="t t-s t-b" text-anchor="start">cifrado</text>
+<rect x="80.0" y="44" width="29" height="28" rx="3" class="caja"/>
+<text x="94.5" y="63" class="t t-s t-mono t-b" text-anchor="middle">A</text>
+<rect x="80.0" y="94" width="29" height="28" rx="3" class="caja"/>
+<text x="94.5" y="113" class="t t-s t-mono t-b" text-anchor="middle">D</text>
+<rect x="111.5" y="44" width="29" height="28" rx="3" class="caja"/>
+<text x="126.0" y="63" class="t t-s t-mono t-b" text-anchor="middle">B</text>
+<rect x="111.5" y="94" width="29" height="28" rx="3" class="caja"/>
+<text x="126.0" y="113" class="t t-s t-mono t-b" text-anchor="middle">E</text>
+<rect x="143.0" y="44" width="29" height="28" rx="3" class="caja"/>
+<text x="157.5" y="63" class="t t-s t-mono t-b" text-anchor="middle">C</text>
+<rect x="143.0" y="94" width="29" height="28" rx="3" class="caja"/>
+<text x="157.5" y="113" class="t t-s t-mono t-b" text-anchor="middle">F</text>
+<rect x="174.5" y="44" width="29" height="28" rx="3" class="caja"/>
+<text x="189.0" y="63" class="t t-s t-mono t-b" text-anchor="middle">D</text>
+<rect x="174.5" y="94" width="29" height="28" rx="3" class="caja"/>
+<text x="189.0" y="113" class="t t-s t-mono t-b" text-anchor="middle">G</text>
+<rect x="206.0" y="44" width="29" height="28" rx="3" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.8"/>
+<text x="220.5" y="63" class="t t-s t-mono t-b" text-anchor="middle">E</text>
+<rect x="206.0" y="94" width="29" height="28" rx="3" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.8"/>
+<text x="220.5" y="113" class="t t-s t-mono t-b" text-anchor="middle">H</text>
+<line x1="220.5" y1="74" x2="220.5" y2="92" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#f1b-a)"/>
+<rect x="237.5" y="44" width="29" height="28" rx="3" class="caja"/>
+<text x="252.0" y="63" class="t t-s t-mono t-b" text-anchor="middle">F</text>
+<rect x="237.5" y="94" width="29" height="28" rx="3" class="caja"/>
+<text x="252.0" y="113" class="t t-s t-mono t-b" text-anchor="middle">I</text>
+<rect x="269.0" y="44" width="29" height="28" rx="3" class="caja"/>
+<text x="283.5" y="63" class="t t-s t-mono t-b" text-anchor="middle">G</text>
+<rect x="269.0" y="94" width="29" height="28" rx="3" class="caja"/>
+<text x="283.5" y="113" class="t t-s t-mono t-b" text-anchor="middle">J</text>
+<rect x="300.5" y="44" width="29" height="28" rx="3" class="caja"/>
+<text x="315.0" y="63" class="t t-s t-mono t-b" text-anchor="middle">H</text>
+<rect x="300.5" y="94" width="29" height="28" rx="3" class="caja"/>
+<text x="315.0" y="113" class="t t-s t-mono t-b" text-anchor="middle">K</text>
+<rect x="332.0" y="44" width="29" height="28" rx="3" class="caja"/>
+<text x="346.5" y="63" class="t t-s t-mono t-b" text-anchor="middle">I</text>
+<rect x="332.0" y="94" width="29" height="28" rx="3" class="caja"/>
+<text x="346.5" y="113" class="t t-s t-mono t-b" text-anchor="middle">L</text>
+<rect x="363.5" y="44" width="29" height="28" rx="3" class="caja"/>
+<text x="378.0" y="63" class="t t-s t-mono t-b" text-anchor="middle">J</text>
+<rect x="363.5" y="94" width="29" height="28" rx="3" class="caja"/>
+<text x="378.0" y="113" class="t t-s t-mono t-b" text-anchor="middle">M</text>
+<rect x="395.0" y="44" width="29" height="28" rx="3" class="caja"/>
+<text x="409.5" y="63" class="t t-s t-mono t-b" text-anchor="middle">K</text>
+<rect x="395.0" y="94" width="29" height="28" rx="3" class="caja"/>
+<text x="409.5" y="113" class="t t-s t-mono t-b" text-anchor="middle">N</text>
+<rect x="426.5" y="44" width="29" height="28" rx="3" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.8"/>
+<text x="441.0" y="63" class="t t-s t-mono t-b" text-anchor="middle">L</text>
+<rect x="426.5" y="94" width="29" height="28" rx="3" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.8"/>
+<text x="441.0" y="113" class="t t-s t-mono t-b" text-anchor="middle">O</text>
+<line x1="441.0" y1="74" x2="441.0" y2="92" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#f1b-a)"/>
+<rect x="458.0" y="44" width="29" height="28" rx="3" class="caja"/>
+<text x="472.5" y="63" class="t t-s t-mono t-b" text-anchor="middle">M</text>
+<rect x="458.0" y="94" width="29" height="28" rx="3" class="caja"/>
+<text x="472.5" y="113" class="t t-s t-mono t-b" text-anchor="middle">P</text>
+<rect x="489.5" y="44" width="29" height="28" rx="3" class="caja"/>
+<text x="504.0" y="63" class="t t-s t-mono t-b" text-anchor="middle">N</text>
+<rect x="489.5" y="94" width="29" height="28" rx="3" class="caja"/>
+<text x="504.0" y="113" class="t t-s t-mono t-b" text-anchor="middle">Q</text>
+<rect x="521.0" y="44" width="29" height="28" rx="3" class="caja"/>
+<text x="535.5" y="63" class="t t-s t-mono t-b" text-anchor="middle">O</text>
+<rect x="521.0" y="94" width="29" height="28" rx="3" class="caja"/>
+<text x="535.5" y="113" class="t t-s t-mono t-b" text-anchor="middle">R</text>
+<rect x="552.5" y="44" width="29" height="28" rx="3" class="caja"/>
+<text x="567.0" y="63" class="t t-s t-mono t-b" text-anchor="middle">P</text>
+<rect x="552.5" y="94" width="29" height="28" rx="3" class="caja"/>
+<text x="567.0" y="113" class="t t-s t-mono t-b" text-anchor="middle">S</text>
+<rect x="584.0" y="44" width="29" height="28" rx="3" class="caja"/>
+<text x="598.5" y="63" class="t t-s t-mono t-b" text-anchor="middle">Q</text>
+<rect x="584.0" y="94" width="29" height="28" rx="3" class="caja"/>
+<text x="598.5" y="113" class="t t-s t-mono t-b" text-anchor="middle">T</text>
+<rect x="615.5" y="44" width="29" height="28" rx="3" class="caja"/>
+<text x="630.0" y="63" class="t t-s t-mono t-b" text-anchor="middle">R</text>
+<rect x="615.5" y="94" width="29" height="28" rx="3" class="caja"/>
+<text x="630.0" y="113" class="t t-s t-mono t-b" text-anchor="middle">U</text>
+<rect x="647.0" y="44" width="29" height="28" rx="3" class="caja"/>
+<text x="661.5" y="63" class="t t-s t-mono t-b" text-anchor="middle">S</text>
+<rect x="647.0" y="94" width="29" height="28" rx="3" class="caja"/>
+<text x="661.5" y="113" class="t t-s t-mono t-b" text-anchor="middle">V</text>
+<rect x="678.5" y="44" width="29" height="28" rx="3" class="caja"/>
+<text x="693.0" y="63" class="t t-s t-mono t-b" text-anchor="middle">T</text>
+<rect x="678.5" y="94" width="29" height="28" rx="3" class="caja"/>
+<text x="693.0" y="113" class="t t-s t-mono t-b" text-anchor="middle">W</text>
+<rect x="710.0" y="44" width="29" height="28" rx="3" class="caja"/>
+<text x="724.5" y="63" class="t t-s t-mono t-b" text-anchor="middle">U</text>
+<rect x="710.0" y="94" width="29" height="28" rx="3" class="caja"/>
+<text x="724.5" y="113" class="t t-s t-mono t-b" text-anchor="middle">X</text>
+<rect x="741.5" y="44" width="29" height="28" rx="3" class="caja"/>
+<text x="756.0" y="63" class="t t-s t-mono t-b" text-anchor="middle">V</text>
+<rect x="741.5" y="94" width="29" height="28" rx="3" class="caja"/>
+<text x="756.0" y="113" class="t t-s t-mono t-b" text-anchor="middle">Y</text>
+<rect x="773.0" y="44" width="29" height="28" rx="3" class="caja"/>
+<text x="787.5" y="63" class="t t-s t-mono t-b" text-anchor="middle">W</text>
+<rect x="773.0" y="94" width="29" height="28" rx="3" class="caja"/>
+<text x="787.5" y="113" class="t t-s t-mono t-b" text-anchor="middle">Z</text>
+<rect x="804.5" y="44" width="29" height="28" rx="3" class="caja"/>
+<text x="819.0" y="63" class="t t-s t-mono t-b" text-anchor="middle">X</text>
+<rect x="804.5" y="94" width="29" height="28" rx="3" class="caja"/>
+<text x="819.0" y="113" class="t t-s t-mono t-b" text-anchor="middle">A</text>
+<rect x="836.0" y="44" width="29" height="28" rx="3" class="caja"/>
+<text x="850.5" y="63" class="t t-s t-mono t-b" text-anchor="middle">Y</text>
+<rect x="836.0" y="94" width="29" height="28" rx="3" class="caja"/>
+<text x="850.5" y="113" class="t t-s t-mono t-b" text-anchor="middle">B</text>
+<rect x="867.5" y="44" width="29" height="28" rx="3" class="caja"/>
+<text x="882.0" y="63" class="t t-s t-mono t-b" text-anchor="middle">Z</text>
+<rect x="867.5" y="94" width="29" height="28" rx="3" class="caja"/>
+<text x="882.0" y="113" class="t t-s t-mono t-b" text-anchor="middle">C</text>
+<text x="80" y="146" class="t t-s t-m" text-anchor="start">A queda como D, B como E, … Z como C: sumar 3 «en círculo» (módulo 26). Descifrar es restar 3.</text>
+<text x="20" y="188" class="t t t-mono" text-anchor="start">EL ENCUENTRO ES EL MARTES A LAS NUEVE EN MIRADOR</text>
+<text x="20" y="214" class="t t t-mono t-b" text-anchor="start" style="fill:var(--good)">HO HQFXHQWUR HV HO PDUWHV D ODV QXHYH HQ PLUDGRU</text>
+<text x="560" y="198" class="t t-s t-mono t-m" text-anchor="start">Enc: c = (m + 3) mod 26</text>
+<rect x="20" y="250" width="276" height="130" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="34" y="278" class="t t t-b" text-anchor="start">César</text>
+<text x="34" y="302" class="t t-s t-b" text-anchor="start" style="fill:var(--accent)">25 claves útiles</text>
+<text x="34" y="336" class="t t-s" text-anchor="start">Eva las prueba todas en un instante</text>
+<text x="34" y="352" class="t t-s" text-anchor="start">y se queda con la que da un texto</text>
+<text x="34" y="368" class="t t-s" text-anchor="start">con sentido.</text>
+<rect x="312" y="250" width="276" height="130" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="326" y="278" class="t t t-b" text-anchor="start">Sustitución cualquiera</text>
+<text x="326" y="302" class="t t-s t-b" text-anchor="start" style="fill:var(--accent)">26! ≈ 4,03 × 10²⁶ claves</text>
+<text x="326" y="336" class="t t-s" text-anchor="start">Unas 2⁸⁸: no se prueban una por una</text>
+<text x="326" y="352" class="t t-s" text-anchor="start">ni con todos los computadores del</text>
+<text x="326" y="368" class="t t-s" text-anchor="start">mundo. Parece invulnerable.</text>
+<rect x="604" y="250" width="276" height="130" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="618" y="278" class="t t t-b" text-anchor="start">Y sin embargo cae</text>
+<text x="618" y="302" class="t t-s t-b" text-anchor="start" style="fill:var(--warm)">con un lápiz y 600 letras</text>
+<text x="618" y="336" class="t t-s" text-anchor="start">Cada letra del claro siempre se cifra</text>
+<text x="618" y="352" class="t t-s" text-anchor="start">igual: la estructura del idioma</text>
+<text x="618" y="368" class="t t-s" text-anchor="start">sobrevive. Eso es la frecuencia.</text>
+</svg></div><figcaption><b>César con desplazamiento 3.</b> Dos tiras: arriba el alfabeto claro y abajo el cifrado, corrido tres lugares; la E y la L se resaltan para seguir cómo se convierten en H y O. Debajo, el mensaje de Alicia antes y después. Abajo, tres cajas comparan el espacio de claves: César tiene 25, una sustitución cualquiera tiene <span class="math">26! \approx 4{,}03 \times 10^{26}</span> (unas <span class="math">2^{88}</span>), y aun así cae.</figcaption></figure><div class="prose"><p>César tiene un defecto evidente: solo hay <b>25 claves útiles</b> (el desplazamiento 0 no cifra), de modo que Eva las prueba todas en un minuto y se queda con la que da un texto con sentido. Es una <b>búsqueda exhaustiva</b> (<i>brute-force search</i>) sobre el <b>espacio de claves</b> (<i>key space</i>). El remedio parece obvio: en lugar de correr el alfabeto, <b>mezclarlo</b>. Una <b>sustitución monoalfabética</b> (<i>monoalphabetic substitution</i>) usa cualquier permutación de las 26 letras como clave: por ejemplo, la A pasa a ser Q, la B pasa a ser V, la C pasa a ser O, y así hasta completar el alfabeto sin repetir ninguna letra.</p><p>El número de claves explota: es el de permutaciones de 26 letras, <span class="math">26! \approx 4{,}03 \times 10^{26}</span>, unas <span class="math">2^{88}</span>. Para ponerlo en perspectiva, un computador que probara mil millones de claves por segundo tardaría unos 12.800 millones de años en recorrerlas todas. A simple vista parece invulnerable, y durante siglos, en Europa, lo fue en la práctica. La próxima sección explica por qué ese número engaña.</p></div></section>
+<section><h2>Análisis de frecuencias: Al-Kindi en el siglo IX</h2><div class="prose"><p>En el siglo IX, el filósofo y polímata Abu Yusuf Yaqub ibn Ishaq al-Kindi, que trabajaba en Bagdad, escribió el «Manuscrito sobre el descifrado de mensajes criptográficos», la descripción más antigua conservada del <b>análisis de frecuencias</b> (<i>frequency analysis</i>). La idea cabe en una frase: en un cifrado de sustitución, cada letra clara siempre se cifra igual, así que <b>la frecuencia de cada letra sobrevive</b> aunque cambie de aspecto. Si en español la E es la letra más frecuente (cerca del 13,7 % de un texto) y en el texto cifrado la que más se repite es la F, es casi seguro que la F es una E.</p></div><div class="analogia"><b>Imagínalo así</b><p>Es lo que haces cuando resuelves un crucigrama o juegas al ahorcado: no pruebas las letras al azar, empiezas por la E y la A, que aparecen más. Un texto cifrado con sustitución es un ahorcado en el que ya sabes cuántas veces aparece cada letra. Quien conoce el idioma tiene una ventaja que ninguna cantidad de claves posibles le quita.</p></div><figure class="fig fig-comparacion" id="01-diagrama-3"><div class="lienzo"><svg viewBox="0 0 900 560" style="min-width:760px" role="img" aria-label="Análisis de frecuencias de una sustitución monoalfabética. Arriba, la frecuencia aproximada de cada letra en español, con la E (13,7 %) y la A (12,5 %) a la cabeza. Abajo, la frecuencia de cada letra en el texto cifrado de 617 letras de la carta de Alicia: sobresalen F, Q y W. Las flechas unen los picos: la F del cifrado es la E del claro, la Q es la A y la W es la O. Cada letra del claro se cifra siempre igual, así que la forma de la gráfica se conserva aunque las barras cambien de letra." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f1c-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f1c-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker><marker id="f1c-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f1c-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">FRECUENCIA DE CADA LETRA, EN % DEL TEXTO</text>
+<text x="560" y="66" class="t t-s t-b" text-anchor="start">Español (valores aproximados de un corpus)</text>
+<rect x="40" y="83.495" width="24" height="106.505" rx="1" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="52" y="204" class="t t-s t-mono t-b" text-anchor="middle">A</text>
+<text x="52" y="78.495" class="t t-xs" text-anchor="middle">12,5</text>
+<rect x="72" y="177.93" width="24" height="12.07" rx="1" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="84" y="204" class="t t-s t-mono t-b" text-anchor="middle">B</text>
+<rect x="104" y="150.22" width="24" height="39.78" rx="1" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="116" y="204" class="t t-s t-mono t-b" text-anchor="middle">C</text>
+<text x="116" y="145.22" class="t t-xs" text-anchor="middle">4,7</text>
+<rect x="136" y="140.19" width="24" height="49.81" rx="1" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="148" y="204" class="t t-s t-mono t-b" text-anchor="middle">D</text>
+<text x="148" y="135.19" class="t t-xs" text-anchor="middle">5,9</text>
+<rect x="168" y="73.72" width="24" height="116.28" rx="1" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="180" y="204" class="t t-s t-mono t-b" text-anchor="middle">E</text>
+<text x="180" y="68.72" class="t t-xs" text-anchor="middle">13,7</text>
+<rect x="200" y="184.135" width="24" height="5.864999999999999" rx="1" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="212" y="204" class="t t-s t-mono t-b" text-anchor="middle">F</text>
+<rect x="232" y="181.415" width="24" height="8.585" rx="1" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="244" y="204" class="t t-s t-mono t-b" text-anchor="middle">G</text>
+<rect x="264" y="184.05" width="24" height="5.949999999999999" rx="1" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="276" y="204" class="t t-s t-mono t-b" text-anchor="middle">H</text>
+<rect x="296" y="136.875" width="24" height="53.125" rx="1" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="308" y="204" class="t t-s t-mono t-b" text-anchor="middle">I</text>
+<text x="308" y="131.875" class="t t-xs" text-anchor="middle">6,2</text>
+<rect x="328" y="186.26" width="24" height="3.74" rx="1" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="340" y="204" class="t t-s t-mono t-b" text-anchor="middle">J</text>
+<rect x="360" y="189.915" width="24" height="0.8" rx="1" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="372" y="204" class="t t-s t-mono t-b" text-anchor="middle">K</text>
+<rect x="392" y="147.755" width="24" height="42.245" rx="1" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="404" y="204" class="t t-s t-mono t-b" text-anchor="middle">L</text>
+<text x="404" y="142.755" class="t t-xs" text-anchor="middle">5,0</text>
+<rect x="424" y="163.225" width="24" height="26.775" rx="1" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="436" y="204" class="t t-s t-mono t-b" text-anchor="middle">M</text>
+<rect x="456" y="132.965" width="24" height="57.035" rx="1" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="468" y="204" class="t t-s t-mono t-b" text-anchor="middle">N</text>
+<text x="468" y="127.965" class="t t-xs" text-anchor="middle">6,7</text>
+<rect x="488" y="116.22" width="24" height="73.78" rx="1" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="500" y="204" class="t t-s t-mono t-b" text-anchor="middle">O</text>
+<text x="500" y="111.22" class="t t-xs" text-anchor="middle">8,7</text>
+<rect x="520" y="168.665" width="24" height="21.334999999999997" rx="1" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="532" y="204" class="t t-s t-mono t-b" text-anchor="middle">P</text>
+<rect x="552" y="182.52" width="24" height="7.48" rx="1" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="564" y="204" class="t t-s t-mono t-b" text-anchor="middle">Q</text>
+<rect x="584" y="131.605" width="24" height="58.395" rx="1" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="596" y="204" class="t t-s t-mono t-b" text-anchor="middle">R</text>
+<text x="596" y="126.60499999999999" class="t t-xs" text-anchor="middle">6,9</text>
+<rect x="616" y="122.17" width="24" height="67.83" rx="1" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="628" y="204" class="t t-s t-mono t-b" text-anchor="middle">S</text>
+<text x="628" y="117.17" class="t t-xs" text-anchor="middle">8,0</text>
+<rect x="648" y="150.645" width="24" height="39.355" rx="1" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="660" y="204" class="t t-s t-mono t-b" text-anchor="middle">T</text>
+<text x="660" y="145.645" class="t t-xs" text-anchor="middle">4,6</text>
+<rect x="680" y="156.595" width="24" height="33.405" rx="1" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="692" y="204" class="t t-s t-mono t-b" text-anchor="middle">U</text>
+<text x="692" y="151.595" class="t t-xs" text-anchor="middle">3,9</text>
+<rect x="712" y="182.35" width="24" height="7.65" rx="1" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="724" y="204" class="t t-s t-mono t-b" text-anchor="middle">V</text>
+<rect x="744" y="189.83" width="24" height="0.8" rx="1" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="756" y="204" class="t t-s t-mono t-b" text-anchor="middle">W</text>
+<rect x="776" y="188.13" width="24" height="1.87" rx="1" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="788" y="204" class="t t-s t-mono t-b" text-anchor="middle">X</text>
+<rect x="808" y="182.35" width="24" height="7.65" rx="1" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="820" y="204" class="t t-s t-mono t-b" text-anchor="middle">Y</text>
+<rect x="840" y="185.58" width="24" height="4.42" rx="1" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="852" y="204" class="t t-s t-mono t-b" text-anchor="middle">Z</text>
+<line x1="30" y1="190" x2="880" y2="190" style="stroke:var(--muted);stroke-width:1.2"/>
+<text x="250" y="345" class="t t-s t-b" text-anchor="start">Texto cifrado (carta de Alicia, 617 letras)</text>
+<rect x="40" y="471.7341977309562" width="24" height="8.26580226904376" rx="1" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="52" y="494" class="t t-s t-mono t-b" text-anchor="middle">A</text>
+<rect x="72" y="438.6709886547812" width="24" height="41.3290113452188" rx="1" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="84" y="494" class="t t-s t-mono t-b" text-anchor="middle">B</text>
+<text x="84" y="433.6709886547812" class="t t-xs" text-anchor="middle">4,9</text>
+<rect x="104" y="441.42625607779576" width="24" height="38.573743922204216" rx="1" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="116" y="494" class="t t-s t-mono t-b" text-anchor="middle">C</text>
+<text x="116" y="436.42625607779576" class="t t-xs" text-anchor="middle">4,5</text>
+<rect x="136" y="478.6223662884927" width="24" height="1.3776337115072934" rx="1" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="148" y="494" class="t t-s t-mono t-b" text-anchor="middle">D</text>
+<rect x="168" y="478.6223662884927" width="24" height="1.3776337115072934" rx="1" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="180" y="494" class="t t-s t-mono t-b" text-anchor="middle">E</text>
+<rect x="200" y="349.12479740680715" width="24" height="130.87520259319285" rx="1" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2"/>
+<text x="212" y="494" class="t t-s t-mono t-b" text-anchor="middle">F</text>
+<text x="212" y="344.12479740680715" class="t t-xs" text-anchor="middle">15,4</text>
+<rect x="232" y="480.0" width="24" height="0.8" rx="1" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="244" y="494" class="t t-s t-mono t-b" text-anchor="middle">G</text>
+<rect x="264" y="471.7341977309562" width="24" height="8.26580226904376" rx="1" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="276" y="494" class="t t-s t-mono t-b" text-anchor="middle">H</text>
+<rect x="296" y="431.7828200972447" width="24" height="48.21717990275527" rx="1" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="308" y="494" class="t t-s t-mono t-b" text-anchor="middle">I</text>
+<text x="308" y="426.7828200972447" class="t t-xs" text-anchor="middle">5,7</text>
+<rect x="328" y="480.0" width="24" height="0.8" rx="1" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="340" y="494" class="t t-s t-mono t-b" text-anchor="middle">J</text>
+<rect x="360" y="448.3144246353323" width="24" height="31.68557536466775" rx="1" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="372" y="494" class="t t-s t-mono t-b" text-anchor="middle">K</text>
+<text x="372" y="443.3144246353323" class="t t-xs" text-anchor="middle">3,7</text>
+<rect x="392" y="475.8670988654781" width="24" height="4.13290113452188" rx="1" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="404" y="494" class="t t-s t-mono t-b" text-anchor="middle">L</text>
+<rect x="424" y="409.74068071312803" width="24" height="70.25931928687197" rx="1" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2"/>
+<text x="436" y="494" class="t t-s t-mono t-b" text-anchor="middle">M</text>
+<text x="436" y="404.74068071312803" class="t t-xs" text-anchor="middle">8,3</text>
+<rect x="456" y="470.35656401944897" width="24" height="9.643435980551054" rx="1" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="468" y="494" class="t t-s t-mono t-b" text-anchor="middle">N</text>
+<rect x="488" y="440.0486223662885" width="24" height="39.95137763371151" rx="1" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="500" y="494" class="t t-s t-mono t-b" text-anchor="middle">O</text>
+<text x="500" y="435.0486223662885" class="t t-xs" text-anchor="middle">4,7</text>
+<rect x="520" y="459.3354943273906" width="24" height="20.6645056726094" rx="1" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="532" y="494" class="t t-s t-mono t-b" text-anchor="middle">P</text>
+<rect x="552" y="368.4116693679092" width="24" height="111.58833063209076" rx="1" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2"/>
+<text x="564" y="494" class="t t-s t-mono t-b" text-anchor="middle">Q</text>
+<text x="564" y="363.4116693679092" class="t t-xs" text-anchor="middle">13,1</text>
+<rect x="584" y="435.9157212317666" width="24" height="44.08427876823339" rx="1" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="596" y="494" class="t t-s t-mono t-b" text-anchor="middle">R</text>
+<text x="596" y="430.9157212317666" class="t t-xs" text-anchor="middle">5,2</text>
+<rect x="616" y="435.9157212317666" width="24" height="44.08427876823339" rx="1" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="628" y="494" class="t t-s t-mono t-b" text-anchor="middle">S</text>
+<text x="628" y="430.9157212317666" class="t t-xs" text-anchor="middle">5,2</text>
+<rect x="648" y="475.8670988654781" width="24" height="4.13290113452188" rx="1" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="660" y="494" class="t t-s t-mono t-b" text-anchor="middle">T</text>
+<rect x="680" y="470.35656401944897" width="24" height="9.643435980551054" rx="1" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="692" y="494" class="t t-s t-mono t-b" text-anchor="middle">U</text>
+<rect x="712" y="466.2236628849271" width="24" height="13.776337115072932" rx="1" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="724" y="494" class="t t-s t-mono t-b" text-anchor="middle">V</text>
+<rect x="744" y="409.74068071312803" width="24" height="70.25931928687197" rx="1" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2"/>
+<text x="756" y="494" class="t t-s t-mono t-b" text-anchor="middle">W</text>
+<text x="756" y="404.74068071312803" class="t t-xs" text-anchor="middle">8,3</text>
+<rect x="776" y="460.7131280388979" width="24" height="19.286871961102108" rx="1" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="788" y="494" class="t t-s t-mono t-b" text-anchor="middle">X</text>
+<rect x="808" y="418.0064829821718" width="24" height="61.993517017828204" rx="1" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2"/>
+<text x="820" y="494" class="t t-s t-mono t-b" text-anchor="middle">Y</text>
+<text x="820" y="413.0064829821718" class="t t-xs" text-anchor="middle">7,3</text>
+<rect x="840" y="463.46839546191245" width="24" height="16.53160453808752" rx="1" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="852" y="494" class="t t-s t-mono t-b" text-anchor="middle">Z</text>
+<line x1="30" y1="480" x2="880" y2="480" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="180" y1="212" x2="212" y2="327.12479740680715" style="stroke:var(--warm);stroke-width:1.5;stroke-dasharray:5 4" marker-end="url(#f1c-w)"/>
+<line x1="52" y1="212" x2="564" y2="346.4116693679092" style="stroke:var(--warm);stroke-width:1.5;stroke-dasharray:5 4" marker-end="url(#f1c-w)"/>
+<line x1="500" y1="212" x2="756" y2="387.74068071312803" style="stroke:var(--warm);stroke-width:1.5;stroke-dasharray:5 4" marker-end="url(#f1c-w)"/>
+<text x="450" y="524" class="t t-s" text-anchor="middle">Las tres letras más frecuentes del cifrado (F, Q, W) son casi seguro E, A y O.</text>
+<text x="450" y="544" class="t t-s t-m" text-anchor="middle">La clave sigue oculta, pero la forma del idioma no.</text>
+</svg></div><figcaption><b>La forma de la gráfica sobrevive.</b> Arriba, la frecuencia aproximada de cada letra en español; abajo, la de cada letra del texto cifrado de la carta de Alicia (617 letras). Las barras rojas son los picos del cifrado: F, Q y W (aquí M empata con W, y el resto del trabajo lo hacen las palabras cortas). Las flechas punteadas unen cada pico con la letra clara que probablemente es: E, A y O.</figcaption></figure><div class="prose"><p>El ataque no se queda en una letra. Con tres ayudas el texto se desarma:</p><ol class="steps"><li><span><b>Las letras más frecuentes</b>: en español, E, A, O, S, R, N, I, D, L, C, T, U.</span></li><li><span><b>Las palabras cortas</b>: una palabra de una letra es casi siempre «Y» o «A»; las de dos letras, «DE», «LA», «EL», «EN», «QUE» entre las de tres.</span></li><li><span><b>Los patrones</b>: dos letras iguales seguidas casi siempre son «LL», «RR», «CC» o «EE»; las terminaciones «-CION», «-ADO», «-MENTE» dejan huellas largas.</span></li></ol><p>Cada acierto fija letras que desbloquean palabras, y las palabras fijan más letras. Una sustitución con 617 letras no resistía una tarde de trabajo a mano, y hoy un programa la rompe en menos de un segundo.</p></div><div class="lab" id="01-lab-1"><div class="lab-title"><span class="tag">Laboratorio</span><h3>Rompe un mensaje cifrado con sustitución: el histograma de frecuencias se ajusta mientras cambias letras</h3></div><p class="hint">Pulsa «Sugerir por frecuencias»: el laboratorio asigna la letra cifrada más frecuente a la E, la siguiente a la A, y así. Mira cuántas letras acierta (casi siempre E y A, y pocas más). Luego corrige a mano en las 26 casillas, mirando las palabras de una y dos letras del texto. Las barras verdes de abajo se acercan a las rayas rojas del español a medida que aciertas. Usa «Una pista» si te atascas y «Borrar todo» para empezar de nuevo.</p><style>
+[id="01-lab-1"] .cr1l1-caja{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px;min-width:0}
+[id="01-lab-1"] .cr1l1-rot{font:700 .7rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin:0 0 6px}
+[id="01-lab-1"] .cr1l1-mapa{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:4px}
+[id="01-lab-1"] .cr1l1-m{display:grid;justify-items:center;gap:2px;font:600 .72rem var(--f-mono);color:var(--muted)}
+[id="01-lab-1"] .cr1l1-m input{width:100%;max-width:34px;box-sizing:border-box;text-align:center;font:700 .9rem var(--f-mono);text-transform:uppercase;border:1px solid var(--line);border-radius:5px;background:var(--paper);color:var(--accent);padding:3px 0}
+[id="01-lab-1"] .cr1l1-m input.dup{border-color:var(--warm);background:var(--warm-soft);color:var(--warm)}
+[id="01-lab-1"] .cr1l1-m b{color:var(--ink)}
+[id="01-lab-1"] .cr1l1-texto{display:flex;flex-wrap:wrap;gap:2px 10px;font:600 .86rem var(--f-mono);line-height:1.15;max-height:15.5em;overflow-y:auto}
+[id="01-lab-1"] .cr1l1-p{display:inline-grid;justify-items:start}
+[id="01-lab-1"] .cr1l1-p i{font-style:normal;color:var(--muted);letter-spacing:.05em}
+[id="01-lab-1"] .cr1l1-p u{text-decoration:none;color:var(--accent);letter-spacing:.05em}
+[id="01-lab-1"] .cr1l1-p u.v{color:var(--muted)}
+[id="01-lab-1"] svg{width:100%;height:auto;display:block;font-family:var(--f-display)}
+[id="01-lab-1"] .cr1l1-sv{overflow-x:auto}
+@media (max-width:560px){[id="01-lab-1"] .cr1l1-mapa{grid-template-columns:repeat(7,minmax(0,1fr))}}
+</style>
+<div class="btns" role="group" aria-label="Ayudas">
+  <button type="button" class="primary" id="cr1l1-sug">Sugerir por frecuencias</button>
+  <button type="button" id="cr1l1-pista">Una pista (revela una letra)</button>
+  <button type="button" id="cr1l1-borrar">Borrar todo</button>
+  <button type="button" id="cr1l1-sol">Mostrar la clave real</button>
+</div>
+<div class="cr1l1-caja"><span class="cr1l1-rot">Tu clave de descifrado: escribe bajo cada letra cifrada la letra que crees que es</span><div class="cr1l1-mapa" id="cr1l1-mapa"></div></div>
+<div class="cr1l1-caja"><span class="cr1l1-rot">El texto: arriba lo cifrado, abajo lo que llevas</span><div class="cr1l1-texto" id="cr1l1-texto"></div></div>
+<div class="cr1l1-caja"><span class="cr1l1-rot">Histogramas: lo que dice el cifrado y lo que se parece al español</span><div class="cr1l1-sv"><svg id="cr1l1-sv" viewBox="0 0 860 330" style="min-width:640px" role="img" aria-label="Arriba, la frecuencia de cada letra del texto cifrado con la letra que le has asignado debajo. Abajo, la frecuencia de cada letra de tu descifrado, con una marca por cada letra del español para comparar."></svg></div></div>
+<div class="readout texto" id="cr1l1-out" aria-live="polite"><span>Cargando…</span></div>
+<p class="hint">El texto cifrado es una carta de Alicia a Beto de 617 letras, cifrada con una sustitución monoalfabética de clave fija (no es la clave de César). Las frecuencias del español son aproximadas (de un corpus general, sin Ñ ni tildes): las de una carta corta se desvían, por eso el análisis es una guía y no una prueba, y por eso hace falta mirar también palabras de una y dos letras.</p></div><div class="prose"><p>El mismo ataque funciona contra cualquier cifrado que <b>conserve</b> estadísticas del texto claro. La pregunta correcta sobre un cifrado ya no es «¿cuántas claves tiene?», sino <b>«¿qué estructura del texto claro deja pasar?»</b>. Más adelante la teoría pondrá número a esa pregunta (la entropía del idioma, que se estudia en <a href="https://aaramirez.github.io/teoria-de-la-informacion/temario.html" target="_blank" rel="noopener">Teoría de la información</a>).</p></div><div class="practica"><div class="practica-title"><span class="tag">En la terminal</span><h3>Resuelve los retos 3 y 5 del conjunto 1 de Cryptopals con un puntaje por frecuencias</h3></div><p>Cryptopals (<code>https://cryptopals.com/sets/1</code>) es una serie pública y gratuita de retos de programación sobre criptografía, que no pide cuenta. Vas a escribir un programa corto en Python que rompe el reto 3 (<i>Single-byte XOR cipher</i>): un mensaje cifrado con <b>XOR</b> (<i>exclusive or</i>, o exclusivo) contra un solo byte, que es un César sobre bytes. Necesitas Python 3. Usa PowerShell en Windows; en macOS y Linux, si <code>python</code> no existe, escribe <code>python3</code> en su lugar. Crea la carpeta de práctica del curso (<code>cripto</code>, en tu carpeta personal; si ya existe, no pasa nada) y entra en ella.</p><div class="cmds"><div class="cmd-tabs" role="tablist" aria-label="Sistema operativo"><button type="button" role="tab" data-so="win">Windows</button><button type="button" role="tab" data-so="mac linux">macOS y Linux</button></div><div class="cmd-panel" role="tabpanel" data-so="win"><p class="cmd-nota">Windows (PowerShell)</p><div class="cmd-l"><code>New-Item -ItemType Directory -Force $HOME\cripto | Out-Null</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>Set-Location $HOME\cripto</code><button type="button" class="copiar">Copiar</button></div></div><div class="cmd-panel" role="tabpanel" data-so="mac linux"><div class="cmd-l"><code>mkdir -p ~/cripto</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>cd ~/cripto</code><button type="button" class="copiar">Copiar</button></div></div></div><p>Guarda este programa como <code>xor1.py</code> en esa carpeta (con cualquier editor de texto):</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">import sys</span>
+<span class="ln"></span>
+<span class="ln"># frecuencia aproximada (en %) de las letras más comunes del inglés, y del espacio</span>
+<span class="ln">FREC = {' ': 13.0, 'e': 12.7, 't': 9.1, 'a': 8.2, 'o': 7.5, 'i': 7.0, 'n': 6.7,</span>
+<span class="ln">        's': 6.3, 'h': 6.1, 'r': 6.0, 'd': 4.3, 'l': 4.0, 'u': 2.8}</span>
+<span class="ln"></span>
+<span class="ln">def puntaje(texto):</span>
+<span class="ln">    malos = sum(1 for c in texto if c &lt; 32 or c &gt; 126)</span>
+<span class="ln">    return sum(FREC.get(chr(c).lower(), 0) for c in texto) - 20 * malos</span>
+<span class="ln"></span>
+<span class="ln">def xor_una_letra(datos, k):</span>
+<span class="ln">    return bytes(c ^ k for c in datos)</span>
+<span class="ln"></span>
+<span class="ln">def xor_repetido(datos, clave):</span>
+<span class="ln">    return bytes(c ^ clave[i % len(clave)] for i, c in enumerate(datos))</span>
+<span class="ln"></span>
+<span class="ln">cifrado = bytes.fromhex(sys.argv[1])</span>
+<span class="ln">k = max(range(256), key=lambda k: puntaje(xor_una_letra(cifrado, k)))</span>
+<span class="ln">print("clave:", k, repr(chr(k)))</span>
+<span class="ln">print("texto:", xor_una_letra(cifrado, k).decode())</span>
+<span class="ln"></span>
+<span class="ln">estrofa = b"Burning 'em, if you ain't quick and nimble\nI go crazy when I hear a cymbal"</span>
+<span class="ln">print("reto 5:", xor_repetido(estrofa, b"ICE").hex())</span></code></pre><button type="button" class="ver-todo" aria-expanded="false">Ver las 23 líneas</button><button type="button" class="copiar copiar-todo">Copiar</button></div><p>Copia del enunciado del reto 3 la cadena hexadecimal (la que empieza por <code>1b37</code>) y pásala como argumento:</p><div class="cmds"><div class="cmd-panel" data-so="win mac linux"><div class="cmd-l"><code>python xor1.py 1b37373331363f78151b7f2b783431333d78397828372d363c78373e783a393b3736</code><button type="button" class="copiar">Copiar</button></div></div></div><ol class="steps"><li><span>Cambia <code>FREC</code> quitando el espacio y mira si el programa sigue acertando. Después deja solo la E y la T.</span></li><li><span>Compara la última línea con la salida esperada del reto 5 (<i>Implement repeating-key XOR</i>, clave <code>ICE</code>), que aparece en su enunciado. Ahí la clave tiene tres bytes y se repite: es el cifrado de Vigenère sobre bytes, y es la siguiente sección.</span></li><li><span>Prueba el programa con otro texto que cifres tú, con una sola letra de clave: encuentra la clave aunque no la conozcas.</span></li></ol><p><b>Qué observar:</b> que bastó puntuar cada candidata por la frecuencia de sus letras para romper el reto sin conocer la clave, probando solo 256 posibilidades; y que el espacio, la letra más frecuente del texto inglés, es una de las pistas más fuertes. El reto 6 (<i>Break repeating-key XOR</i>) generaliza esto a claves largas, y es el ataque de la sección siguiente.</p></div></section>
+<section><h2>Vigenère y el método de Kasiski</h2><div class="prose"><p>El remedio para las frecuencias fue usar <b>varios alfabetos</b>. El <b>cifrado de Vigenère</b> (<i>Vigenère cipher</i>; lo describió Giovan Battista Bellaso en 1553 y se le atribuye a Blaise de Vigenère, que publicó una variante en 1586) usa una <b>clave</b> que es una palabra, y cada letra de la clave elige un César distinto. Con la clave del curso, <code>BETO</code>, la B vale 1, la E vale 4, la T vale 19 y la O vale 14, así que las letras del mensaje se cifran con desplazamientos 1, 4, 19, 14, 1, 4, 19, 14, … en ese orden:</p><div class="math-display">c_i = (m_i + k_{\,i \bmod L}) \bmod 26 , \qquad L = \text{longitud de la clave}.</div><p>Se quitan los espacios del mensaje (los cifradores los quitaban) y el resultado es:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">ELENCUENTROESELMARTESALASNUEVEENMIRADOR</span>
+<span class="ln">FPXBDYXBUVHSTIEABVMSTEEOTRNSWIXBNMKOESK</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div></div><div class="analogia"><b>Imagínalo así</b><p>Cuatro cerraduras que se turnan. La primera letra se cierra con una llave, la segunda con otra, la tercera con otra y la cuarta con otra, y vuelve a empezar. Quien mira solo una cerradura ve un César sencillo, pero no sabe a cuál de las cuatro le toca cada letra. Si no sabe que son cuatro, tampoco sabe qué letras agrupar.</p></div><figure class="fig fig-comparacion" id="01-diagrama-4"><div class="lienzo"><svg viewBox="0 0 900 600" style="min-width:760px" role="img" aria-label="El cifrado de Vigenère con la clave BETO. Arriba, las primeras 30 letras de ELENCUENTROESELMARTESALASNUEVEENMIRADOR, la clave BETO repetida debajo y el resultado FPXBDYXBUVHSTIEABVMSTEEOTRNSWIXBNMKOESK, con cuatro colores: cada cuarta letra se cifra con el mismo desplazamiento (B es 1, E es 4, T es 19, O es 14), es decir, cuatro cifrados de César entrelazados. Abajo, el índice de coincidencia de las columnas según la longitud supuesta de la clave, de 1 a 12: vale cerca de 0,077 (el del español) cuando la longitud es 4, 8 o 12, y cerca de 0,045 a 0,055 en las demás, lejos de 0,0385 del azar pero lejos también del español." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f1d-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f1d-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker><marker id="f1d-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f1d-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">VIGENÈRE: LA CLAVE BETO SE REPITE Y CADA POSICIÓN USA UN CÉSAR DISTINTO</text>
+<text x="20" y="75" class="t t-s t-b" text-anchor="start">claro</text>
+<rect x="90.0" y="56" width="24" height="28" rx="3" class="caja"/>
+<text x="102.0" y="75" class="t t-s t-mono t-b" text-anchor="middle">E</text>
+<rect x="116.5" y="56" width="24" height="28" rx="3" class="caja"/>
+<text x="128.5" y="75" class="t t-s t-mono t-b" text-anchor="middle">L</text>
+<rect x="143.0" y="56" width="24" height="28" rx="3" class="caja"/>
+<text x="155.0" y="75" class="t t-s t-mono t-b" text-anchor="middle">E</text>
+<rect x="169.5" y="56" width="24" height="28" rx="3" class="caja"/>
+<text x="181.5" y="75" class="t t-s t-mono t-b" text-anchor="middle">N</text>
+<rect x="196.0" y="56" width="24" height="28" rx="3" class="caja"/>
+<text x="208.0" y="75" class="t t-s t-mono t-b" text-anchor="middle">C</text>
+<rect x="222.5" y="56" width="24" height="28" rx="3" class="caja"/>
+<text x="234.5" y="75" class="t t-s t-mono t-b" text-anchor="middle">U</text>
+<rect x="249.0" y="56" width="24" height="28" rx="3" class="caja"/>
+<text x="261.0" y="75" class="t t-s t-mono t-b" text-anchor="middle">E</text>
+<rect x="275.5" y="56" width="24" height="28" rx="3" class="caja"/>
+<text x="287.5" y="75" class="t t-s t-mono t-b" text-anchor="middle">N</text>
+<rect x="302.0" y="56" width="24" height="28" rx="3" class="caja"/>
+<text x="314.0" y="75" class="t t-s t-mono t-b" text-anchor="middle">T</text>
+<rect x="328.5" y="56" width="24" height="28" rx="3" class="caja"/>
+<text x="340.5" y="75" class="t t-s t-mono t-b" text-anchor="middle">R</text>
+<rect x="355.0" y="56" width="24" height="28" rx="3" class="caja"/>
+<text x="367.0" y="75" class="t t-s t-mono t-b" text-anchor="middle">O</text>
+<rect x="381.5" y="56" width="24" height="28" rx="3" class="caja"/>
+<text x="393.5" y="75" class="t t-s t-mono t-b" text-anchor="middle">E</text>
+<rect x="408.0" y="56" width="24" height="28" rx="3" class="caja"/>
+<text x="420.0" y="75" class="t t-s t-mono t-b" text-anchor="middle">S</text>
+<rect x="434.5" y="56" width="24" height="28" rx="3" class="caja"/>
+<text x="446.5" y="75" class="t t-s t-mono t-b" text-anchor="middle">E</text>
+<rect x="461.0" y="56" width="24" height="28" rx="3" class="caja"/>
+<text x="473.0" y="75" class="t t-s t-mono t-b" text-anchor="middle">L</text>
+<rect x="487.5" y="56" width="24" height="28" rx="3" class="caja"/>
+<text x="499.5" y="75" class="t t-s t-mono t-b" text-anchor="middle">M</text>
+<rect x="514.0" y="56" width="24" height="28" rx="3" class="caja"/>
+<text x="526.0" y="75" class="t t-s t-mono t-b" text-anchor="middle">A</text>
+<rect x="540.5" y="56" width="24" height="28" rx="3" class="caja"/>
+<text x="552.5" y="75" class="t t-s t-mono t-b" text-anchor="middle">R</text>
+<rect x="567.0" y="56" width="24" height="28" rx="3" class="caja"/>
+<text x="579.0" y="75" class="t t-s t-mono t-b" text-anchor="middle">T</text>
+<rect x="593.5" y="56" width="24" height="28" rx="3" class="caja"/>
+<text x="605.5" y="75" class="t t-s t-mono t-b" text-anchor="middle">E</text>
+<rect x="620.0" y="56" width="24" height="28" rx="3" class="caja"/>
+<text x="632.0" y="75" class="t t-s t-mono t-b" text-anchor="middle">S</text>
+<rect x="646.5" y="56" width="24" height="28" rx="3" class="caja"/>
+<text x="658.5" y="75" class="t t-s t-mono t-b" text-anchor="middle">A</text>
+<rect x="673.0" y="56" width="24" height="28" rx="3" class="caja"/>
+<text x="685.0" y="75" class="t t-s t-mono t-b" text-anchor="middle">L</text>
+<rect x="699.5" y="56" width="24" height="28" rx="3" class="caja"/>
+<text x="711.5" y="75" class="t t-s t-mono t-b" text-anchor="middle">A</text>
+<rect x="726.0" y="56" width="24" height="28" rx="3" class="caja"/>
+<text x="738.0" y="75" class="t t-s t-mono t-b" text-anchor="middle">S</text>
+<rect x="752.5" y="56" width="24" height="28" rx="3" class="caja"/>
+<text x="764.5" y="75" class="t t-s t-mono t-b" text-anchor="middle">N</text>
+<rect x="779.0" y="56" width="24" height="28" rx="3" class="caja"/>
+<text x="791.0" y="75" class="t t-s t-mono t-b" text-anchor="middle">U</text>
+<rect x="805.5" y="56" width="24" height="28" rx="3" class="caja"/>
+<text x="817.5" y="75" class="t t-s t-mono t-b" text-anchor="middle">E</text>
+<rect x="832.0" y="56" width="24" height="28" rx="3" class="caja"/>
+<text x="844.0" y="75" class="t t-s t-mono t-b" text-anchor="middle">V</text>
+<rect x="858.5" y="56" width="24" height="28" rx="3" class="caja"/>
+<text x="870.5" y="75" class="t t-s t-mono t-b" text-anchor="middle">E</text>
+<text x="20" y="115" class="t t-s t-b" text-anchor="start">clave</text>
+<rect x="90.0" y="96" width="24" height="28" rx="3" class="c-apl" style="stroke-width:1.4"/>
+<text x="102.0" y="115" class="t t-s t-mono t-b" text-anchor="middle">B</text>
+<rect x="116.5" y="96" width="24" height="28" rx="3" class="c-tra" style="stroke-width:1.4"/>
+<text x="128.5" y="115" class="t t-s t-mono t-b" text-anchor="middle">E</text>
+<rect x="143.0" y="96" width="24" height="28" rx="3" class="c-red" style="stroke-width:1.4"/>
+<text x="155.0" y="115" class="t t-s t-mono t-b" text-anchor="middle">T</text>
+<rect x="169.5" y="96" width="24" height="28" rx="3" class="c-fis" style="stroke-width:1.4"/>
+<text x="181.5" y="115" class="t t-s t-mono t-b" text-anchor="middle">O</text>
+<rect x="196.0" y="96" width="24" height="28" rx="3" class="c-apl" style="stroke-width:1.4"/>
+<text x="208.0" y="115" class="t t-s t-mono t-b" text-anchor="middle">B</text>
+<rect x="222.5" y="96" width="24" height="28" rx="3" class="c-tra" style="stroke-width:1.4"/>
+<text x="234.5" y="115" class="t t-s t-mono t-b" text-anchor="middle">E</text>
+<rect x="249.0" y="96" width="24" height="28" rx="3" class="c-red" style="stroke-width:1.4"/>
+<text x="261.0" y="115" class="t t-s t-mono t-b" text-anchor="middle">T</text>
+<rect x="275.5" y="96" width="24" height="28" rx="3" class="c-fis" style="stroke-width:1.4"/>
+<text x="287.5" y="115" class="t t-s t-mono t-b" text-anchor="middle">O</text>
+<rect x="302.0" y="96" width="24" height="28" rx="3" class="c-apl" style="stroke-width:1.4"/>
+<text x="314.0" y="115" class="t t-s t-mono t-b" text-anchor="middle">B</text>
+<rect x="328.5" y="96" width="24" height="28" rx="3" class="c-tra" style="stroke-width:1.4"/>
+<text x="340.5" y="115" class="t t-s t-mono t-b" text-anchor="middle">E</text>
+<rect x="355.0" y="96" width="24" height="28" rx="3" class="c-red" style="stroke-width:1.4"/>
+<text x="367.0" y="115" class="t t-s t-mono t-b" text-anchor="middle">T</text>
+<rect x="381.5" y="96" width="24" height="28" rx="3" class="c-fis" style="stroke-width:1.4"/>
+<text x="393.5" y="115" class="t t-s t-mono t-b" text-anchor="middle">O</text>
+<rect x="408.0" y="96" width="24" height="28" rx="3" class="c-apl" style="stroke-width:1.4"/>
+<text x="420.0" y="115" class="t t-s t-mono t-b" text-anchor="middle">B</text>
+<rect x="434.5" y="96" width="24" height="28" rx="3" class="c-tra" style="stroke-width:1.4"/>
+<text x="446.5" y="115" class="t t-s t-mono t-b" text-anchor="middle">E</text>
+<rect x="461.0" y="96" width="24" height="28" rx="3" class="c-red" style="stroke-width:1.4"/>
+<text x="473.0" y="115" class="t t-s t-mono t-b" text-anchor="middle">T</text>
+<rect x="487.5" y="96" width="24" height="28" rx="3" class="c-fis" style="stroke-width:1.4"/>
+<text x="499.5" y="115" class="t t-s t-mono t-b" text-anchor="middle">O</text>
+<rect x="514.0" y="96" width="24" height="28" rx="3" class="c-apl" style="stroke-width:1.4"/>
+<text x="526.0" y="115" class="t t-s t-mono t-b" text-anchor="middle">B</text>
+<rect x="540.5" y="96" width="24" height="28" rx="3" class="c-tra" style="stroke-width:1.4"/>
+<text x="552.5" y="115" class="t t-s t-mono t-b" text-anchor="middle">E</text>
+<rect x="567.0" y="96" width="24" height="28" rx="3" class="c-red" style="stroke-width:1.4"/>
+<text x="579.0" y="115" class="t t-s t-mono t-b" text-anchor="middle">T</text>
+<rect x="593.5" y="96" width="24" height="28" rx="3" class="c-fis" style="stroke-width:1.4"/>
+<text x="605.5" y="115" class="t t-s t-mono t-b" text-anchor="middle">O</text>
+<rect x="620.0" y="96" width="24" height="28" rx="3" class="c-apl" style="stroke-width:1.4"/>
+<text x="632.0" y="115" class="t t-s t-mono t-b" text-anchor="middle">B</text>
+<rect x="646.5" y="96" width="24" height="28" rx="3" class="c-tra" style="stroke-width:1.4"/>
+<text x="658.5" y="115" class="t t-s t-mono t-b" text-anchor="middle">E</text>
+<rect x="673.0" y="96" width="24" height="28" rx="3" class="c-red" style="stroke-width:1.4"/>
+<text x="685.0" y="115" class="t t-s t-mono t-b" text-anchor="middle">T</text>
+<rect x="699.5" y="96" width="24" height="28" rx="3" class="c-fis" style="stroke-width:1.4"/>
+<text x="711.5" y="115" class="t t-s t-mono t-b" text-anchor="middle">O</text>
+<rect x="726.0" y="96" width="24" height="28" rx="3" class="c-apl" style="stroke-width:1.4"/>
+<text x="738.0" y="115" class="t t-s t-mono t-b" text-anchor="middle">B</text>
+<rect x="752.5" y="96" width="24" height="28" rx="3" class="c-tra" style="stroke-width:1.4"/>
+<text x="764.5" y="115" class="t t-s t-mono t-b" text-anchor="middle">E</text>
+<rect x="779.0" y="96" width="24" height="28" rx="3" class="c-red" style="stroke-width:1.4"/>
+<text x="791.0" y="115" class="t t-s t-mono t-b" text-anchor="middle">T</text>
+<rect x="805.5" y="96" width="24" height="28" rx="3" class="c-fis" style="stroke-width:1.4"/>
+<text x="817.5" y="115" class="t t-s t-mono t-b" text-anchor="middle">O</text>
+<rect x="832.0" y="96" width="24" height="28" rx="3" class="c-apl" style="stroke-width:1.4"/>
+<text x="844.0" y="115" class="t t-s t-mono t-b" text-anchor="middle">B</text>
+<rect x="858.5" y="96" width="24" height="28" rx="3" class="c-tra" style="stroke-width:1.4"/>
+<text x="870.5" y="115" class="t t-s t-mono t-b" text-anchor="middle">E</text>
+<text x="20" y="155" class="t t-s t-b" text-anchor="start">cifrado</text>
+<rect x="90.0" y="136" width="24" height="28" rx="3" class="c-apl" style="stroke-width:1.4"/>
+<text x="102.0" y="155" class="t t-s t-mono t-b" text-anchor="middle">F</text>
+<rect x="116.5" y="136" width="24" height="28" rx="3" class="c-tra" style="stroke-width:1.4"/>
+<text x="128.5" y="155" class="t t-s t-mono t-b" text-anchor="middle">P</text>
+<rect x="143.0" y="136" width="24" height="28" rx="3" class="c-red" style="stroke-width:1.4"/>
+<text x="155.0" y="155" class="t t-s t-mono t-b" text-anchor="middle">X</text>
+<rect x="169.5" y="136" width="24" height="28" rx="3" class="c-fis" style="stroke-width:1.4"/>
+<text x="181.5" y="155" class="t t-s t-mono t-b" text-anchor="middle">B</text>
+<rect x="196.0" y="136" width="24" height="28" rx="3" class="c-apl" style="stroke-width:1.4"/>
+<text x="208.0" y="155" class="t t-s t-mono t-b" text-anchor="middle">D</text>
+<rect x="222.5" y="136" width="24" height="28" rx="3" class="c-tra" style="stroke-width:1.4"/>
+<text x="234.5" y="155" class="t t-s t-mono t-b" text-anchor="middle">Y</text>
+<rect x="249.0" y="136" width="24" height="28" rx="3" class="c-red" style="stroke-width:1.4"/>
+<text x="261.0" y="155" class="t t-s t-mono t-b" text-anchor="middle">X</text>
+<rect x="275.5" y="136" width="24" height="28" rx="3" class="c-fis" style="stroke-width:1.4"/>
+<text x="287.5" y="155" class="t t-s t-mono t-b" text-anchor="middle">B</text>
+<rect x="302.0" y="136" width="24" height="28" rx="3" class="c-apl" style="stroke-width:1.4"/>
+<text x="314.0" y="155" class="t t-s t-mono t-b" text-anchor="middle">U</text>
+<rect x="328.5" y="136" width="24" height="28" rx="3" class="c-tra" style="stroke-width:1.4"/>
+<text x="340.5" y="155" class="t t-s t-mono t-b" text-anchor="middle">V</text>
+<rect x="355.0" y="136" width="24" height="28" rx="3" class="c-red" style="stroke-width:1.4"/>
+<text x="367.0" y="155" class="t t-s t-mono t-b" text-anchor="middle">H</text>
+<rect x="381.5" y="136" width="24" height="28" rx="3" class="c-fis" style="stroke-width:1.4"/>
+<text x="393.5" y="155" class="t t-s t-mono t-b" text-anchor="middle">S</text>
+<rect x="408.0" y="136" width="24" height="28" rx="3" class="c-apl" style="stroke-width:1.4"/>
+<text x="420.0" y="155" class="t t-s t-mono t-b" text-anchor="middle">T</text>
+<rect x="434.5" y="136" width="24" height="28" rx="3" class="c-tra" style="stroke-width:1.4"/>
+<text x="446.5" y="155" class="t t-s t-mono t-b" text-anchor="middle">I</text>
+<rect x="461.0" y="136" width="24" height="28" rx="3" class="c-red" style="stroke-width:1.4"/>
+<text x="473.0" y="155" class="t t-s t-mono t-b" text-anchor="middle">E</text>
+<rect x="487.5" y="136" width="24" height="28" rx="3" class="c-fis" style="stroke-width:1.4"/>
+<text x="499.5" y="155" class="t t-s t-mono t-b" text-anchor="middle">A</text>
+<rect x="514.0" y="136" width="24" height="28" rx="3" class="c-apl" style="stroke-width:1.4"/>
+<text x="526.0" y="155" class="t t-s t-mono t-b" text-anchor="middle">B</text>
+<rect x="540.5" y="136" width="24" height="28" rx="3" class="c-tra" style="stroke-width:1.4"/>
+<text x="552.5" y="155" class="t t-s t-mono t-b" text-anchor="middle">V</text>
+<rect x="567.0" y="136" width="24" height="28" rx="3" class="c-red" style="stroke-width:1.4"/>
+<text x="579.0" y="155" class="t t-s t-mono t-b" text-anchor="middle">M</text>
+<rect x="593.5" y="136" width="24" height="28" rx="3" class="c-fis" style="stroke-width:1.4"/>
+<text x="605.5" y="155" class="t t-s t-mono t-b" text-anchor="middle">S</text>
+<rect x="620.0" y="136" width="24" height="28" rx="3" class="c-apl" style="stroke-width:1.4"/>
+<text x="632.0" y="155" class="t t-s t-mono t-b" text-anchor="middle">T</text>
+<rect x="646.5" y="136" width="24" height="28" rx="3" class="c-tra" style="stroke-width:1.4"/>
+<text x="658.5" y="155" class="t t-s t-mono t-b" text-anchor="middle">E</text>
+<rect x="673.0" y="136" width="24" height="28" rx="3" class="c-red" style="stroke-width:1.4"/>
+<text x="685.0" y="155" class="t t-s t-mono t-b" text-anchor="middle">E</text>
+<rect x="699.5" y="136" width="24" height="28" rx="3" class="c-fis" style="stroke-width:1.4"/>
+<text x="711.5" y="155" class="t t-s t-mono t-b" text-anchor="middle">O</text>
+<rect x="726.0" y="136" width="24" height="28" rx="3" class="c-apl" style="stroke-width:1.4"/>
+<text x="738.0" y="155" class="t t-s t-mono t-b" text-anchor="middle">T</text>
+<rect x="752.5" y="136" width="24" height="28" rx="3" class="c-tra" style="stroke-width:1.4"/>
+<text x="764.5" y="155" class="t t-s t-mono t-b" text-anchor="middle">R</text>
+<rect x="779.0" y="136" width="24" height="28" rx="3" class="c-red" style="stroke-width:1.4"/>
+<text x="791.0" y="155" class="t t-s t-mono t-b" text-anchor="middle">N</text>
+<rect x="805.5" y="136" width="24" height="28" rx="3" class="c-fis" style="stroke-width:1.4"/>
+<text x="817.5" y="155" class="t t-s t-mono t-b" text-anchor="middle">S</text>
+<rect x="832.0" y="136" width="24" height="28" rx="3" class="c-apl" style="stroke-width:1.4"/>
+<text x="844.0" y="155" class="t t-s t-mono t-b" text-anchor="middle">W</text>
+<rect x="858.5" y="136" width="24" height="28" rx="3" class="c-tra" style="stroke-width:1.4"/>
+<text x="870.5" y="155" class="t t-s t-mono t-b" text-anchor="middle">I</text>
+<text x="102.0" y="186" class="t t-xs t-b" text-anchor="middle">k1</text>
+<text x="128.5" y="186" class="t t-xs t-b" text-anchor="middle">k2</text>
+<text x="155.0" y="186" class="t t-xs t-b" text-anchor="middle">k3</text>
+<text x="181.5" y="186" class="t t-xs t-b" text-anchor="middle">k4</text>
+<text x="208.0" y="186" class="t t-xs" text-anchor="middle">…</text>
+<text x="90" y="212" class="t t-s t-m" text-anchor="start">k1 = B → desplaza 1   k2 = E → desplaza 4   k3 = T → desplaza 19   k4 = O → desplaza 14</text>
+<text x="20" y="256" class="t t-xs t-b t-m" text-anchor="start">ÍNDICE DE COINCIDENCIA (IC) DE LAS COLUMNAS, SEGÚN LA LONGITUD SUPUESTA DE LA CLAVE</text>
+<text x="20" y="276" class="t t-s t-b" text-anchor="start">Texto cifrado de 817 letras (la segunda carta de Alicia, clave BETO)</text>
+<rect x="90" y="431.77766577867374" width="44" height="108.22233422132624" rx="2" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2"/>
+<text x="112" y="425.77766577867374" class="t t-xs t-b" text-anchor="middle">0,045</text>
+<text x="112" y="556" class="t t-s t-mono" text-anchor="middle">L = 1</text>
+<rect x="146" y="408.1422934119612" width="44" height="131.85770658803884" rx="2" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2"/>
+<text x="168" y="402.1422934119612" class="t t-xs t-b" text-anchor="middle">0,055</text>
+<text x="168" y="556" class="t t-s t-mono" text-anchor="middle">L = 2</text>
+<rect x="202" y="432.1056586131472" width="44" height="107.89434138685279" rx="2" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2"/>
+<text x="224" y="426.1056586131472" class="t t-xs t-b" text-anchor="middle">0,045</text>
+<text x="224" y="556" class="t t-s t-mono" text-anchor="middle">L = 3</text>
+<rect x="258" y="352.38071679470784" width="44" height="187.6192832052922" rx="2" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.6"/>
+<text x="280" y="346.38071679470784" class="t t-xs t-b" text-anchor="middle">0,078</text>
+<text x="280" y="556" class="t t-s t-mono" text-anchor="middle">L = 4</text>
+<rect x="314" y="433.0021447453738" width="44" height="106.99785525462617" rx="2" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2"/>
+<text x="336" y="427.0021447453738" class="t t-xs t-b" text-anchor="middle">0,045</text>
+<text x="336" y="556" class="t t-s t-mono" text-anchor="middle">L = 5</text>
+<rect x="370" y="408.91592322249255" width="44" height="131.08407677750745" rx="2" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2"/>
+<text x="392" y="402.91592322249255" class="t t-xs t-b" text-anchor="middle">0,055</text>
+<text x="392" y="556" class="t t-s t-mono" text-anchor="middle">L = 6</text>
+<rect x="426" y="429.07216721309675" width="44" height="110.92783278690325" rx="2" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2"/>
+<text x="448" y="423.07216721309675" class="t t-xs t-b" text-anchor="middle">0,046</text>
+<text x="448" y="556" class="t t-s t-mono" text-anchor="middle">L = 7</text>
+<rect x="482" y="354.3759435909325" width="44" height="185.62405640906752" rx="2" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.6"/>
+<text x="504" y="348.3759435909325" class="t t-xs t-b" text-anchor="middle">0,077</text>
+<text x="504" y="556" class="t t-s t-mono" text-anchor="middle">L = 8</text>
+<rect x="538" y="430.17464433194766" width="44" height="109.82535566805231" rx="2" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2"/>
+<text x="560" y="424.17464433194766" class="t t-xs t-b" text-anchor="middle">0,046</text>
+<text x="560" y="556" class="t t-s t-mono" text-anchor="middle">L = 9</text>
+<rect x="594" y="407.05691056910564" width="44" height="132.94308943089433" rx="2" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2"/>
+<text x="616" y="401.05691056910564" class="t t-xs t-b" text-anchor="middle">0,055</text>
+<text x="616" y="556" class="t t-s t-mono" text-anchor="middle">L = 10</text>
+<rect x="650" y="432.14176567601226" width="44" height="107.85823432398776" rx="2" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2"/>
+<text x="672" y="426.14176567601226" class="t t-xs t-b" text-anchor="middle">0,045</text>
+<text x="672" y="556" class="t t-s t-mono" text-anchor="middle">L = 11</text>
+<rect x="706" y="353.8209209705946" width="44" height="186.1790790294054" rx="2" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.6"/>
+<text x="728" y="347.8209209705946" class="t t-xs t-b" text-anchor="middle">0,078</text>
+<text x="728" y="556" class="t t-s t-mono" text-anchor="middle">L = 12</text>
+<line x1="80" y1="355.2" x2="764" y2="355.2" style="stroke:var(--good);stroke-width:1.2;stroke-dasharray:5 4"/>
+<text x="770" y="359.2" class="t t-xs t-b" text-anchor="start" style="fill:var(--good)">español</text>
+<text x="770" y="371.2" class="t t-xs" text-anchor="start">≈ 0,077</text>
+<line x1="80" y1="447.6923076923077" x2="764" y2="447.6923076923077" style="stroke:var(--warm);stroke-width:1.2;stroke-dasharray:5 4"/>
+<text x="770" y="451.6923076923077" class="t t-xs t-b" text-anchor="start" style="fill:var(--warm)">azar</text>
+<text x="770" y="463.6923076923077" class="t t-xs" text-anchor="start">1/26 ≈ 0,0385</text>
+<line x1="80" y1="540" x2="764" y2="540" style="stroke:var(--muted);stroke-width:1.2"/>
+<text x="450" y="584" class="t t-s" text-anchor="middle">Con L = 4 (y sus múltiplos) cada columna es un solo César, y su IC vuelve al del idioma.</text>
+</svg></div><figcaption><b>Vigenère con la clave BETO y el índice de coincidencia.</b> Arriba, las primeras 30 letras del mensaje, la clave repetida y el cifrado, con cuatro colores: cada cuarta letra usa el mismo César. Abajo, el índice de coincidencia medio de las columnas de un texto cifrado de 817 letras, para cada longitud supuesta de la clave. Con <span class="math">L = 4</span> (y con 8 y 12, sus múltiplos) vale cerca de 0,077, el del español; con el resto, entre 0,045 y 0,055.</figcaption></figure><div class="prose"><p>Durante siglos se lo llamó <i>le chiffre indéchiffrable</i>, el cifrado indescifrable: una misma letra del claro puede salir como cuatro letras distintas, y las frecuencias se aplanan. Pero la clave es corta y <b>se repite</b>, y eso es su perdición. Charles Babbage lo rompió hacia 1854 sin publicarlo, y el oficial prusiano Friedrich Kasiski lo publicó en 1863 en <i>Die Geheimschriften und die Dechiffrir-Kunst</i>, así que el método lleva su nombre.</p><p><b>Paso 1: averiguar la longitud <span class="math">L</span> de la clave.</b> Hay dos caminos.</p><ul><li><b>Kasiski</b> (<i>Kasiski examination</i>): si una misma palabra o grupo de letras del claro (por ejemplo «QUE», «LOS» o «ASOCIACION») cae dos veces <b>en la misma posición respecto de la clave</b>, produce el mismo trozo de cifrado. La distancia entre las dos apariciones es entonces un <b>múltiplo de <span class="math">L</span></b>. En el texto del laboratorio, la tripleta <code>PWX</code> se repite en las posiciones 624, 684, 720 y 768: las distancias 60, 36 y 48 tienen máximo común divisor 12, y la clave mide 4, que divide a 12. Cada repetición real aporta una pista; las coincidencias casuales (como una distancia de 199) se pierden entre las demás.</li><li><b>Índice de coincidencia</b> (<i>index of coincidence</i>, IC), de William Friedman (1922): la probabilidad de que dos letras tomadas al azar de un texto sean la misma. Para un texto de <span class="math">N</span> letras donde la letra <span class="math">i</span> aparece <span class="math">n_i</span> veces,</li></ul><div class="math-display">\mathrm{IC} = \frac{\sum_{i} n_i(n_i - 1)}{N(N-1)} .</div><p>Un español normal da entre 0,075 y 0,078; letras al azar dan <span class="math">1/26 \approx 0{,}0385</span>. Si se parte el texto cifrado en <span class="math">L</span> columnas (las letras 1, <span class="math">L{+}1</span>, <span class="math">2L{+}1</span>, … juntas) con la <span class="math">L</span> <b>correcta</b>, cada columna es un César y su IC vuelve al del idioma. Con una <span class="math">L</span> equivocada, cada columna mezcla Césares distintos y su IC cae hacia el azar.</p><p><b>Paso 2: romper cada columna.</b> Con <span class="math">L</span> conocida, quedan <span class="math">L</span> Césares independientes, y cada uno se rompe con las frecuencias de la sección anterior: para cada columna se prueban los 26 desplazamientos y se elige el que más se parece al español. La clave aparece letra por letra.</p></div><div class="lab" id="01-lab-2"><div class="lab-title"><span class="tag">Laboratorio</span><h3>Vigenère: mueve la longitud supuesta de la clave y mira cómo el índice de coincidencia delata la correcta</h3></div><p class="hint">Arrastra el deslizador de L = 1 a 12. Las barras verdes del primer gráfico marcan las longitudes con IC cerca del español: 4, 8 y 12. En el segundo gráfico, Kasiski cuenta las distancias entre trígrafos repetidos que son múltiplos de cada número: 4, 8 y 12 resaltan, y el 2 y el 6 suben porque son divisores de los anteriores. Debajo, el laboratorio recupera la clave con L = 4 y con L = 8 (BETOBETO, que es la misma clave repetida), y con una L equivocada sale un texto sin sentido.</p><style>
+[id="01-lab-2"] .cr1l2-caja{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px;min-width:0}
+[id="01-lab-2"] .cr1l2-rot{font:700 .7rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin:0 0 6px}
+[id="01-lab-2"] .cr1l2-pan{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:12px;align-items:start}
+[id="01-lab-2"] svg{width:100%;height:auto;display:block;font-family:var(--f-display)}
+[id="01-lab-2"] .cr1l2-sv{overflow-x:auto}
+[id="01-lab-2"] .cr1l2-cols{display:flex;flex-wrap:wrap;gap:4px}
+[id="01-lab-2"] .cr1l2-col{border:1px solid var(--line);border-radius:6px;padding:2px 6px;font:600 .74rem var(--f-mono);background:var(--paper)}
+[id="01-lab-2"] .cr1l2-col.ok{background:var(--good-soft);border-color:var(--good);color:var(--good)}
+[id="01-lab-2"] .cr1l2-clave{font:700 1.15rem var(--f-mono);letter-spacing:.12em;color:var(--accent);overflow-wrap:anywhere}
+[id="01-lab-2"] .cr1l2-txt{font:500 .8rem var(--f-mono);overflow-wrap:anywhere;color:var(--ink);margin-top:6px}
+</style>
+<div class="ctls">
+  <label class="ctl" style="display:grid;gap:4px"><span>Longitud supuesta de la clave: <output id="cr1l2-Lo" style="font-family:var(--f-mono)">1</output></span>
+    <input type="range" id="cr1l2-L" min="1" max="12" step="1" value="1" aria-label="Longitud supuesta de la clave">
+  </label>
+</div>
+<div class="btns" role="group" aria-label="Atajos">
+  <button type="button" class="primary" id="cr1l2-mejor">Ir a la longitud con mayor IC</button>
+  <button type="button" id="cr1l2-uno">Volver a L = 1</button>
+</div>
+<div class="cr1l2-pan">
+  <div class="cr1l2-caja"><span class="cr1l2-rot">Índice de coincidencia medio de las columnas, para cada longitud</span><div class="cr1l2-sv"><svg id="cr1l2-ic" viewBox="0 0 520 250" style="min-width:420px" role="img" aria-label="Barras con el índice de coincidencia medio de las columnas para las longitudes de clave de 1 a 12, con dos líneas de referencia: el español, cerca de 0,077, y el azar, 0,0385."></svg></div></div>
+  <div class="cr1l2-caja"><span class="cr1l2-rot">Kasiski: factores de las distancias entre repeticiones de 3 letras</span><div class="cr1l2-sv"><svg id="cr1l2-ka" viewBox="0 0 520 250" style="min-width:420px" role="img" aria-label="Barras con cuántas distancias entre trigramas repetidos del texto cifrado son múltiplos de cada número del 2 al 12."></svg></div></div>
+</div>
+<div class="cr1l2-caja"><span class="cr1l2-rot">Con la longitud elegida: las columnas, la clave que sale y el texto</span>
+  <div class="cr1l2-cols" id="cr1l2-cols"></div>
+  <div style="margin-top:8px">Clave que mejor ajusta cada columna al español: <span class="cr1l2-clave" id="cr1l2-clave"></span></div>
+  <div class="cr1l2-txt" id="cr1l2-txt"></div>
+</div>
+<div class="readout texto" id="cr1l2-out" aria-live="polite"><span>Cargando…</span></div>
+<p class="hint">El texto cifrado son 817 letras de una segunda carta de Alicia, cifradas con Vigenère. El índice de coincidencia (IC) de un texto es la probabilidad de que dos letras tomadas al azar sean la misma: entre 0,075 y 0,078 para el español, según el corpus y 1/26 ≈ 0,0385 para letras al azar. Para cada longitud L, el laboratorio parte el texto en L columnas (las letras 1, L+1, 2L+1, … van juntas), promedia su IC y, para cada columna, prueba los 26 desplazamientos y se queda con el que más se parece a las frecuencias del español (mínimo de ji cuadrado). Es el mismo procedimiento de Friedman y de Kasiski, en un instante.</p></div><div class="prose"><p>La lección es doble. Primero, <b>mezclar varios alfabetos tapa una estadística y deja otra</b>: las frecuencias de cada letra se aplanan, pero las repeticiones de la clave filtran su longitud. Segundo, la <b>longitud de la clave</b> es lo único que importa para el ataque: con una clave tan larga como el mensaje y que nunca se repite, nada de esto funcionaría. Esa idea tiene nombre, la <b>libreta de un solo uso</b> (<i>one-time pad</i>), y es el comienzo del <a href="02-seguridad-demostrable.html">capítulo siguiente</a>.</p></div></section>
+<section><h2>Enigma y Bletchley Park: cuando el error estaba en el uso</h2><div class="prose"><p>En 1918 Arthur Scherbius patentó una máquina que cifraba con rotores y que el ejército alemán adoptó en los años veinte y treinta: la <b>Enigma</b>. Era un Vigenère mecánico de longitud gigantesca. Al pulsar una tecla, la corriente entra por el <b>clavijero</b> (<i>plugboard</i>), que intercambia pares de letras; atraviesa tres <b>rotores</b> (<i>rotors</i>), discos cuyo cableado interior es una permutación fija del alfabeto; rebota en el <b>reflector</b> (<i>reflector</i>), que devuelve la señal por otro camino; vuelve por los tres rotores y por el clavijero, y enciende la lámpara de la letra cifrada. Antes de cada letra, el rotor derecho avanza un paso, y cada tantas vueltas arrastra al siguiente, como el odómetro de un auto. La sustitución cambia <b>con cada letra</b>, y se repite solo después de miles.</p></div><div class="analogia"><b>Imagínalo así</b><p>Es el odómetro de un auto: el último dígito gira en cada pulsación; cuando da la vuelta completa, empuja al de al lado. En lugar de dígitos, cada rueda es una permutación del alfabeto, y la combinación de las ruedas en cada instante es el alfabeto que se usa para esa letra.</p></div><figure class="fig fig-flujo" id="01-diagrama-5"><div class="lienzo"><svg viewBox="0 0 900 600" style="min-width:760px" role="img" aria-label="El camino de una letra por la Enigma militar. Se pulsa una tecla; la señal pasa por el clavijero, por el rotor derecho, el medio y el izquierdo, rebota en el reflector, vuelve por los tres rotores en sentido contrario y por el clavijero hasta encender una lámpara. Como el reflector devuelve la señal por otro camino, una letra nunca se cifra como ella misma. Antes de cada letra el rotor derecho avanza un paso, como un odómetro. Debajo, tres cajas: el tamaño del espacio de claves (unos 1,6 por 10 elevado a 20 configuraciones), la debilidad del reflector que dejó cribas para los criptoanalistas y los errores de uso, como las claves del día y los mensajes estereotipados, que fueron los que de verdad la rompieron." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f1e-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f1e-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker><marker id="f1e-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f1e-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">ENIGMA: LA SEÑAL VA, REBOTA Y VUELVE POR OTRO CAMINO</text>
+<rect x="20" y="50" width="140" height="150" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="90" y="74" class="t t t-b" text-anchor="middle">Teclado y</text>
+<text x="90" y="92" class="t t t-b" text-anchor="middle">clavijero</text>
+<rect x="200" y="50" width="140" height="150" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="270" y="74" class="t t t-b" text-anchor="middle">Rotor</text>
+<text x="270" y="92" class="t t t-b" text-anchor="middle">derecho</text>
+<rect x="380" y="50" width="140" height="150" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="450" y="74" class="t t t-b" text-anchor="middle">Rotor</text>
+<text x="450" y="92" class="t t t-b" text-anchor="middle">medio</text>
+<rect x="560" y="50" width="140" height="150" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="630" y="74" class="t t t-b" text-anchor="middle">Rotor</text>
+<text x="630" y="92" class="t t t-b" text-anchor="middle">izquierdo</text>
+<rect x="740" y="50" width="140" height="150" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="810" y="74" class="t t t-b" text-anchor="middle">Reflector</text>
+<text x="90" y="130" class="t t-s" text-anchor="middle">pulsas «A»</text>
+<text x="90" y="176" class="t t-s" text-anchor="middle" style="fill:var(--good)">se enciende «Q»</text>
+<text x="270" y="130" class="t t-s t-m" text-anchor="middle">26 contactos</text>
+<text x="270" y="148" class="t t-s t-m" text-anchor="middle">permutación fija</text>
+<text x="450" y="130" class="t t-s t-m" text-anchor="middle">26 contactos</text>
+<text x="450" y="148" class="t t-s t-m" text-anchor="middle">permutación fija</text>
+<text x="630" y="130" class="t t-s t-m" text-anchor="middle">26 contactos</text>
+<text x="630" y="148" class="t t-s t-m" text-anchor="middle">permutación fija</text>
+<text x="810" y="130" class="t t-s" text-anchor="middle">empareja las</text>
+<text x="810" y="148" class="t t-s" text-anchor="middle">letras de a pares</text>
+<line x1="160" y1="112" x2="200" y2="112" style="stroke:var(--accent);stroke-width:2" marker-end="url(#f1e-a)"/>
+<line x1="340" y1="112" x2="380" y2="112" style="stroke:var(--accent);stroke-width:2" marker-end="url(#f1e-a)"/>
+<line x1="520" y1="112" x2="560" y2="112" style="stroke:var(--accent);stroke-width:2" marker-end="url(#f1e-a)"/>
+<line x1="700" y1="112" x2="740" y2="112" style="stroke:var(--accent);stroke-width:2" marker-end="url(#f1e-a)"/>
+<line x1="740" y1="176" x2="700" y2="176" style="stroke:var(--good);stroke-width:2" marker-end="url(#f1e-g)"/>
+<line x1="560" y1="176" x2="520" y2="176" style="stroke:var(--good);stroke-width:2" marker-end="url(#f1e-g)"/>
+<line x1="380" y1="176" x2="340" y2="176" style="stroke:var(--good);stroke-width:2" marker-end="url(#f1e-g)"/>
+<line x1="200" y1="176" x2="160" y2="176" style="stroke:var(--good);stroke-width:2" marker-end="url(#f1e-g)"/>
+<line x1="810" y1="160" x2="810" y2="176" style="stroke:var(--warm);stroke-width:0"/>
+<text x="450" y="218" class="t t-s t-m" text-anchor="middle">ida (azul) → reflector → vuelta (verde): la corriente no puede volver por el mismo cable</text>
+<rect x="20" y="250" width="276" height="320" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="34" y="278" class="t t t-b" text-anchor="start">Un espacio de claves enorme</text>
+<text x="34" y="312" class="t t-s" text-anchor="start">3 rotores de 5 posibles (60 órdenes),</text>
+<text x="34" y="332" class="t t-s" text-anchor="start">26³ = 17.576 posiciones iniciales y</text>
+<text x="34" y="352" class="t t-s" text-anchor="start">10 cables en el clavijero (150.738.274.937.250):</text>
+<text x="34" y="372" class="t t-s" text-anchor="start">unas 1,6 × 10²⁰ configuraciones.</text>
+<text x="34" y="392" class="t t-s" text-anchor="start">Probarlas todas era imposible.</text>
+<rect x="312" y="250" width="276" height="320" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="326" y="278" class="t t t-b" text-anchor="start">Una debilidad de diseño</text>
+<text x="326" y="312" class="t t-s" text-anchor="start">El reflector hace la máquina simétrica</text>
+<text x="326" y="332" class="t t-s" text-anchor="start">(la misma clave cifra y descifra), pero:</text>
+<text x="326" y="352" class="t t-s" text-anchor="start">una letra nunca se cifra como ella misma.</text>
+<text x="326" y="372" class="t t-s" text-anchor="start">Con un trozo de texto probable (un «crib»)</text>
+<text x="326" y="392" class="t t-s" text-anchor="start">se descartan posiciones enteras.</text>
+<rect x="604" y="250" width="276" height="320" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="618" y="278" class="t t t-b" text-anchor="start">Lo que la rompió fue el uso</text>
+<text x="618" y="312" class="t t-s" text-anchor="start">Clave del día repartida en libros; partes</text>
+<text x="618" y="332" class="t t-s" text-anchor="start">del tiempo con la misma frase al inicio;</text>
+<text x="618" y="352" class="t t-s" text-anchor="start">operadores que repetían el mismo mensaje</text>
+<text x="618" y="372" class="t t-s" text-anchor="start">o elegían claves de mensaje previsibles.</text>
+<text x="618" y="392" class="t t-s" text-anchor="start">La matemática aguantó; los hábitos no.</text>
+<text x="34" y="430" class="t t-s t-b" text-anchor="start">Cronología resumida</text>
+<text x="34" y="450" class="t t-s" text-anchor="start">1932: Rejewski, Różycki y Zygalski, en el</text>
+<text x="34" y="466" class="t t-s" text-anchor="start">Biuro Szyfrów polaco, reconstruyen la</text>
+<text x="34" y="482" class="t t-s" text-anchor="start">máquina con matemática.</text>
+<text x="34" y="508" class="t t-s" text-anchor="start">1939: entregan su trabajo a Francia y a</text>
+<text x="34" y="524" class="t t-s" text-anchor="start">Gran Bretaña. 1940 en adelante: Turing y</text>
+<text x="34" y="540" class="t t-s" text-anchor="start">Bletchley Park construyen las «bombas».</text>
+<text x="326" y="430" class="t t-s t-b" text-anchor="start">Señal de alarma</text>
+<text x="326" y="450" class="t t-s" text-anchor="start">Un cifrado cuya seguridad se apoya en</text>
+<text x="326" y="466" class="t t-s" text-anchor="start">una propiedad «que nadie notará» (como</text>
+<text x="326" y="482" class="t t-s" text-anchor="start">no cifrar una letra como ella misma)</text>
+<text x="326" y="498" class="t t-s" text-anchor="start">ya tiene la grieta dibujada.</text>
+<text x="618" y="430" class="t t-s t-b" text-anchor="start">Lo que dejó</text>
+<text x="618" y="450" class="t t-s" text-anchor="start">Una lección de operación: la mejor</text>
+<text x="618" y="466" class="t t-s" text-anchor="start">primitiva falla si se usa mal. Se verá</text>
+<text x="618" y="482" class="t t-s" text-anchor="start">de nuevo con el nonce repetido (cap. 4)</text>
+<text x="618" y="498" class="t t-s" text-anchor="start">y el nonce de ECDSA (cap. 9).</text>
+</svg></div><figcaption><b>El camino de una letra por la Enigma.</b> De izquierda a derecha, en azul, la señal va del teclado y el clavijero por los rotores derecho, medio e izquierdo hasta el reflector; en verde, vuelve por los tres rotores y por el clavijero hasta encender una lámpara. El reflector hace que la máquina sea simétrica (la misma configuración cifra y descifra), y a la vez impide que una letra se cifre como ella misma. Debajo, el tamaño del espacio de claves, esa debilidad de diseño y los errores de uso.</figcaption></figure><div class="prose"><p>Sobre el papel, el espacio de claves era inmenso: con tres rotores elegidos entre cinco (60 órdenes posibles), <span class="math">26^3 = 17.576</span> posiciones iniciales y 10 cables en el clavijero (150.738.274.937.250 maneras), hay unas <span class="math">1{,}6 \times 10^{20}</span> configuraciones. Aun así, la Enigma cayó, y no por probar todas las claves.</p><ol class="steps"><li><span><b>El diseño dejaba una grieta.</b> Por el reflector, <b>una letra nunca se cifra como ella misma</b>. Con un trozo de texto probable (en inglés un <i>crib</i>; los alemanes empezaban muchos partes con «WETTERBERICHT», informe del tiempo) se descartan de golpe las posiciones donde alguna letra coincidiría con la del texto cifrado.</span></li><li><span><b>Las matemáticas la reconstruyeron.</b> A fines de 1932 el matemático Marian Rejewski, en la oficina polaca de cifras (<i>Biuro Szyfrów</i>), junto con Jerzy Różycki y Henryk Zygalski, dedujo el cableado de los rotores a partir de la estructura de las permutaciones y de unos documentos obtenidos por espionaje. En 1939 entregaron su trabajo a Francia y a Gran Bretaña.</span></li><li><span><b>El uso fue el eslabón más débil.</b> Los operadores repetían el mensaje con la misma clave, elegían claves de mensaje previsibles (iniciales de la novia, tres teclas consecutivas), mandaban partes del tiempo con frases fijas y reutilizaban los mismos formatos. En <b>Bletchley Park</b>, la sede británica de descifrado, Alan Turing, Gordon Welchman y cientos de personas más construyeron las <b>bombas</b> (máquinas electromecánicas que probaban configuraciones a partir de un <i>crib</i>), y a partir de 1940 leyeron mucho tráfico alemán.</span></li></ol><p>La lección no es «Enigma era mala»: era un diseño muy ingenioso para su época. La lección es que <b>la seguridad de un sistema es la de su eslabón más débil</b>, y que casi siempre ese eslabón no es la matemática sino el uso: claves mal elegidas, mensajes repetidos, formatos previsibles. Verás el mismo error con el <i>nonce</i> repetido de los modos de cifrado (<a href="04-modos-de-operacion.html">capítulo 4</a>) y el de las firmas ECDSA (<a href="09-firmas-digitales.html">capítulo 9</a>). Y una segunda lección, menos evidente: una propiedad que «nadie va a notar» (como no cifrar una letra como ella misma) es una grieta que el adversario sí nota.</p></div></section>
+<section><h2>El principio de Kerckhoffs: el secreto está en la clave, no en el método</h2><div class="prose"><p>En 1883, el lingüista y criptógrafo holandés Auguste Kerckhoffs publicó en el <i>Journal des sciences militaires</i> un artículo en dos partes, «La cryptographie militaire», con seis condiciones que debe cumplir un sistema de cifrado militar. La segunda es la más citada: el sistema <b>no debe exigir el secreto</b> y debe poder, <b>sin inconveniente, caer en manos del enemigo</b> (en francés: <i>«Il faut qu'il n'exige pas le secret, et qu'il puisse sans inconvénient tomber entre les mains de l'ennemi»</i>).</p><p>Es decir: se <b>supone</b> que el atacante conoce el algoritmo, el diseño, el código, el formato de los mensajes y hasta muchos textos cifrados. Lo único que no conoce es la <b>clave</b>. Claude Shannon lo repitió en 1949 con otras palabras («el enemigo conoce el sistema») y desde entonces se lo llama el <b>principio de Kerckhoffs</b> (<i>Kerckhoffs's principle</i>).</p></div><div class="analogia"><b>Imagínalo así</b><p>La cerradura de tu casa. El modelo de la cerradura, cómo funciona, cuántos pernos tiene, lo conoce cualquier cerrajero y cualquier ladrón; y no por eso es insegura. Lo que la hace segura es que la llave es tuya. Si tu seguridad dependiera de que nadie sepa cómo funciona la cerradura, bastaría con que un empleado de la fábrica hablara; en cambio, cambiar una llave que se perdió es barato.</p></div><div class="prose"><p>Hay tres razones prácticas, que Enigma ilustró:</p><ul><li><b>Un método secreto se filtra.</b> Lo conocen quienes lo construyen, lo operan y lo desmontan. Los alemanes sabían que perder una máquina era posible, y se capturaron varias, como la del submarino U-110 en 1941.</li><li><b>Un método público lo revisan miles de ojos.</b> Los cifrados que hoy se usan, como <b>AES</b> (<i>Advanced Encryption Standard</i>, estándar de cifrado avanzado), nacieron de concursos públicos (el <b>NIST</b>, <i>National Institute of Standards and Technology</i>, el instituto de normas de Estados Unidos, convocó el de AES en 1997, con cinco finalistas), donde los aspirantes se atacaron entre sí durante años. Un diseño secreto solo lo ha revisado su autor.</li><li><b>Cambiar una clave es barato; cambiar un sistema, no.</b> Si una clave se compromete, se genera otra. Si el secreto era el método, hay que reemplazarlo todo, en todos los dispositivos, a la vez.</li></ul></div><figure class="fig fig-esquema" id="01-diagrama-6"><div class="lienzo"><svg viewBox="0 0 900 630" style="min-width:760px" role="img" aria-label="Dos ideas en una figura. A la izquierda, el principio de Kerckhoffs: el algoritmo, el diseño y el código son públicos y lo único secreto es la clave; si la clave se filtra se cambia la clave, no el sistema. A la derecha, confusión y difusión en una red de sustitución y permutación de 16 bits con cajas de 4 bits: cambiar un solo bit de la entrada altera, tras la sustitución, bits de una sola caja, la permutación los reparte entre cajas distintas y, tras dos rondas, la mitad de los bits de la salida cambia." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f1f-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f1f-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker><marker id="f1f-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f1f-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">KERCKHOFFS (1883)</text>
+<text x="420" y="22" class="t t-xs t-b t-m" text-anchor="start">CONFUSIÓN Y DIFUSIÓN (SHANNON, 1949)</text>
+<rect x="20" y="40" width="370" height="150" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="34" y="64" class="t t-s t-b" text-anchor="start">Se supone que el enemigo conoce:</text>
+<text x="44" y="86" class="t t-s" text-anchor="start">· el algoritmo y su código fuente</text>
+<text x="44" y="106" class="t t-s" text-anchor="start">· el formato de los mensajes</text>
+<text x="44" y="126" class="t t-s" text-anchor="start">· cuántos usuarios hay y cómo operan</text>
+<text x="44" y="146" class="t t-s" text-anchor="start">· todos los textos cifrados que viajan</text>
+<rect x="20" y="204" width="370" height="96" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="34" y="228" class="t t-s t-b" text-anchor="start" style="fill:var(--warm)">Lo único que no conoce:</text>
+<text x="44" y="252" class="t t t-b t-mono" text-anchor="start">la clave k</text>
+<text x="44" y="276" class="t t-s" text-anchor="start">Si se filtra, se cambia la clave, no el sistema.</text>
+<rect x="20" y="314" width="370" height="170" rx="6" class="caja"/>
+<text x="34" y="338" class="t t-s t-b" text-anchor="start">Por qué «oscuridad» no es seguridad</text>
+<text x="34" y="362" class="t t-s" text-anchor="start">Un método secreto se filtra: lo conocen quienes lo</text>
+<text x="34" y="382" class="t t-s" text-anchor="start">construyen, lo operan y lo desmontan (Enigma).</text>
+<text x="34" y="402" class="t t-s" text-anchor="start">Un método público lo revisan miles de ojos</text>
+<text x="34" y="422" class="t t-s" text-anchor="start">(DES, AES: concursos y análisis abiertos).</text>
+<text x="34" y="442" class="t t-s" text-anchor="start">Cambiar una clave es barato; cambiar un</text>
+<text x="34" y="462" class="t t-s" text-anchor="start">sistema completo, no.</text>
+<rect x="436" y="37" width="400" height="15" rx="0" class="caja" style="fill:var(--card);stroke:none"/>
+<text x="440" y="48" class="t t-xs t-b" text-anchor="start">entrada: se cambia 1 bit (1 de 16 bits distintos)</text>
+<rect x="855.5" y="60" width="25" height="28" rx="3" class="caja"/>
+<text x="868.0" y="79" class="t t-s t-mono t-b" text-anchor="middle">1</text>
+<rect x="829.0" y="60" width="25" height="28" rx="3" class="caja"/>
+<text x="841.5" y="79" class="t t-s t-mono t-b" text-anchor="middle">1</text>
+<rect x="802.5" y="60" width="25" height="28" rx="3" class="caja"/>
+<text x="815.0" y="79" class="t t-s t-mono t-b" text-anchor="middle">1</text>
+<rect x="776.0" y="60" width="25" height="28" rx="3" class="caja"/>
+<text x="788.5" y="79" class="t t-s t-mono t-b" text-anchor="middle">0</text>
+<rect x="743.5" y="60" width="25" height="28" rx="3" class="caja"/>
+<text x="756.0" y="79" class="t t-s t-mono t-b" text-anchor="middle">1</text>
+<rect x="717.0" y="60" width="25" height="28" rx="3" class="caja"/>
+<text x="729.5" y="79" class="t t-s t-mono t-b" text-anchor="middle">1</text>
+<rect x="690.5" y="60" width="25" height="28" rx="3" class="caja"/>
+<text x="703.0" y="79" class="t t-s t-mono t-b" text-anchor="middle">1</text>
+<rect x="664.0" y="60" width="25" height="28" rx="3" class="caja"/>
+<text x="676.5" y="79" class="t t-s t-mono t-b" text-anchor="middle">0</text>
+<rect x="631.5" y="60" width="25" height="28" rx="3" class="caja"/>
+<text x="644.0" y="79" class="t t-s t-mono t-b" text-anchor="middle">0</text>
+<rect x="605.0" y="60" width="25" height="28" rx="3" class="caja"/>
+<text x="617.5" y="79" class="t t-s t-mono t-b" text-anchor="middle">0</text>
+<rect x="578.5" y="60" width="25" height="28" rx="3" class="caja"/>
+<text x="591.0" y="79" class="t t-s t-mono t-b" text-anchor="middle">0</text>
+<rect x="552.0" y="60" width="25" height="28" rx="3" class="caja"/>
+<text x="564.5" y="79" class="t t-s t-mono t-b" text-anchor="middle">0</text>
+<rect x="519.5" y="60" width="25" height="28" rx="3" class="caja"/>
+<text x="532.0" y="79" class="t t-s t-mono t-b" text-anchor="middle">0</text>
+<rect x="493.0" y="60" width="25" height="28" rx="3" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="505.5" y="79" class="t t-s t-mono t-b" text-anchor="middle" style="fill:var(--warm)">0</text>
+<rect x="466.5" y="60" width="25" height="28" rx="3" class="caja"/>
+<text x="479.0" y="79" class="t t-s t-mono t-b" text-anchor="middle">0</text>
+<rect x="440.0" y="60" width="25" height="28" rx="3" class="caja"/>
+<text x="452.5" y="79" class="t t-s t-mono t-b" text-anchor="middle">0</text>
+<rect x="442.0" y="98" width="103.0" height="18" rx="3" class="caja" style="fill:var(--accent-soft);stroke:var(--accent)"/>
+<text x="493.5" y="111" class="t t-xs" text-anchor="middle">S-caja</text>
+<rect x="554.0" y="98" width="103.0" height="18" rx="3" class="caja" style="fill:var(--accent-soft);stroke:var(--accent)"/>
+<text x="605.5" y="111" class="t t-xs" text-anchor="middle">S-caja</text>
+<rect x="666.0" y="98" width="103.0" height="18" rx="3" class="caja" style="fill:var(--accent-soft);stroke:var(--accent)"/>
+<text x="717.5" y="111" class="t t-xs" text-anchor="middle">S-caja</text>
+<rect x="778.0" y="98" width="103.0" height="18" rx="3" class="caja" style="fill:var(--accent-soft);stroke:var(--accent)"/>
+<text x="829.5" y="111" class="t t-xs" text-anchor="middle">S-caja</text>
+<rect x="436" y="147" width="400" height="15" rx="0" class="caja" style="fill:var(--card);stroke:none"/>
+<text x="440" y="158" class="t t-xs t-b" text-anchor="start">tras la sustitución (confusión) (2 de 16 bits distintos)</text>
+<rect x="855.5" y="170" width="25" height="28" rx="3" class="caja"/>
+<text x="868.0" y="189" class="t t-s t-mono t-b" text-anchor="middle">1</text>
+<rect x="829.0" y="170" width="25" height="28" rx="3" class="caja"/>
+<text x="841.5" y="189" class="t t-s t-mono t-b" text-anchor="middle">0</text>
+<rect x="802.5" y="170" width="25" height="28" rx="3" class="caja"/>
+<text x="815.0" y="189" class="t t-s t-mono t-b" text-anchor="middle">1</text>
+<rect x="776.0" y="170" width="25" height="28" rx="3" class="caja"/>
+<text x="788.5" y="189" class="t t-s t-mono t-b" text-anchor="middle">1</text>
+<rect x="743.5" y="170" width="25" height="28" rx="3" class="caja"/>
+<text x="756.0" y="189" class="t t-s t-mono t-b" text-anchor="middle">1</text>
+<rect x="717.0" y="170" width="25" height="28" rx="3" class="caja"/>
+<text x="729.5" y="189" class="t t-s t-mono t-b" text-anchor="middle">0</text>
+<rect x="690.5" y="170" width="25" height="28" rx="3" class="caja"/>
+<text x="703.0" y="189" class="t t-s t-mono t-b" text-anchor="middle">1</text>
+<rect x="664.0" y="170" width="25" height="28" rx="3" class="caja"/>
+<text x="676.5" y="189" class="t t-s t-mono t-b" text-anchor="middle">1</text>
+<rect x="631.5" y="170" width="25" height="28" rx="3" class="caja"/>
+<text x="644.0" y="189" class="t t-s t-mono t-b" text-anchor="middle">0</text>
+<rect x="605.0" y="170" width="25" height="28" rx="3" class="caja"/>
+<text x="617.5" y="189" class="t t-s t-mono t-b" text-anchor="middle">0</text>
+<rect x="578.5" y="170" width="25" height="28" rx="3" class="caja"/>
+<text x="591.0" y="189" class="t t-s t-mono t-b" text-anchor="middle">1</text>
+<rect x="552.0" y="170" width="25" height="28" rx="3" class="caja"/>
+<text x="564.5" y="189" class="t t-s t-mono t-b" text-anchor="middle">1</text>
+<rect x="519.5" y="170" width="25" height="28" rx="3" class="caja"/>
+<text x="532.0" y="189" class="t t-s t-mono t-b" text-anchor="middle">0</text>
+<rect x="493.0" y="170" width="25" height="28" rx="3" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="505.5" y="189" class="t t-s t-mono t-b" text-anchor="middle" style="fill:var(--warm)">0</text>
+<rect x="466.5" y="170" width="25" height="28" rx="3" class="caja"/>
+<text x="479.0" y="189" class="t t-s t-mono t-b" text-anchor="middle">1</text>
+<rect x="440.0" y="170" width="25" height="28" rx="3" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="452.5" y="189" class="t t-s t-mono t-b" text-anchor="middle" style="fill:var(--warm)">1</text>
+<text x="880" y="224" class="t t-xs" text-anchor="start"></text>
+<line x1="868.0" y1="200" x2="868.0" y2="278" style="stroke:var(--muted);stroke-width:0.8"/>
+<line x1="841.5" y1="200" x2="756.0" y2="278" style="stroke:var(--muted);stroke-width:0.8"/>
+<line x1="815.0" y1="200" x2="644.0" y2="278" style="stroke:var(--muted);stroke-width:0.8"/>
+<line x1="788.5" y1="200" x2="532.0" y2="278" style="stroke:var(--muted);stroke-width:0.8"/>
+<line x1="756.0" y1="200" x2="841.5" y2="278" style="stroke:var(--muted);stroke-width:0.8"/>
+<line x1="729.5" y1="200" x2="729.5" y2="278" style="stroke:var(--muted);stroke-width:0.8"/>
+<line x1="703.0" y1="200" x2="617.5" y2="278" style="stroke:var(--muted);stroke-width:0.8"/>
+<line x1="676.5" y1="200" x2="505.5" y2="278" style="stroke:var(--muted);stroke-width:0.8"/>
+<line x1="644.0" y1="200" x2="815.0" y2="278" style="stroke:var(--muted);stroke-width:0.8"/>
+<line x1="617.5" y1="200" x2="703.0" y2="278" style="stroke:var(--muted);stroke-width:0.8"/>
+<line x1="591.0" y1="200" x2="591.0" y2="278" style="stroke:var(--muted);stroke-width:0.8"/>
+<line x1="564.5" y1="200" x2="479.0" y2="278" style="stroke:var(--muted);stroke-width:0.8"/>
+<line x1="532.0" y1="200" x2="788.5" y2="278" style="stroke:var(--muted);stroke-width:0.8"/>
+<line x1="505.5" y1="200" x2="676.5" y2="278" style="stroke:var(--warm);stroke-width:1.6"/>
+<line x1="479.0" y1="200" x2="564.5" y2="278" style="stroke:var(--muted);stroke-width:0.8"/>
+<line x1="452.5" y1="200" x2="452.5" y2="278" style="stroke:var(--warm);stroke-width:1.6"/>
+<rect x="436" y="257" width="400" height="15" rx="0" class="caja" style="fill:var(--card);stroke:none"/>
+<text x="440" y="268" class="t t-xs t-b" text-anchor="start">tras la permutación (difusión) (2 de 16 bits distintos)</text>
+<rect x="855.5" y="280" width="25" height="28" rx="3" class="caja"/>
+<text x="868.0" y="299" class="t t-s t-mono t-b" text-anchor="middle">1</text>
+<rect x="829.0" y="280" width="25" height="28" rx="3" class="caja"/>
+<text x="841.5" y="299" class="t t-s t-mono t-b" text-anchor="middle">1</text>
+<rect x="802.5" y="280" width="25" height="28" rx="3" class="caja"/>
+<text x="815.0" y="299" class="t t-s t-mono t-b" text-anchor="middle">0</text>
+<rect x="776.0" y="280" width="25" height="28" rx="3" class="caja"/>
+<text x="788.5" y="299" class="t t-s t-mono t-b" text-anchor="middle">0</text>
+<rect x="743.5" y="280" width="25" height="28" rx="3" class="caja"/>
+<text x="756.0" y="299" class="t t-s t-mono t-b" text-anchor="middle">0</text>
+<rect x="717.0" y="280" width="25" height="28" rx="3" class="caja"/>
+<text x="729.5" y="299" class="t t-s t-mono t-b" text-anchor="middle">0</text>
+<rect x="690.5" y="280" width="25" height="28" rx="3" class="caja"/>
+<text x="703.0" y="299" class="t t-s t-mono t-b" text-anchor="middle">0</text>
+<rect x="664.0" y="280" width="25" height="28" rx="3" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="676.5" y="299" class="t t-s t-mono t-b" text-anchor="middle" style="fill:var(--warm)">0</text>
+<rect x="631.5" y="280" width="25" height="28" rx="3" class="caja"/>
+<text x="644.0" y="299" class="t t-s t-mono t-b" text-anchor="middle">1</text>
+<rect x="605.0" y="280" width="25" height="28" rx="3" class="caja"/>
+<text x="617.5" y="299" class="t t-s t-mono t-b" text-anchor="middle">1</text>
+<rect x="578.5" y="280" width="25" height="28" rx="3" class="caja"/>
+<text x="591.0" y="299" class="t t-s t-mono t-b" text-anchor="middle">1</text>
+<rect x="552.0" y="280" width="25" height="28" rx="3" class="caja"/>
+<text x="564.5" y="299" class="t t-s t-mono t-b" text-anchor="middle">1</text>
+<rect x="519.5" y="280" width="25" height="28" rx="3" class="caja"/>
+<text x="532.0" y="299" class="t t-s t-mono t-b" text-anchor="middle">1</text>
+<rect x="493.0" y="280" width="25" height="28" rx="3" class="caja"/>
+<text x="505.5" y="299" class="t t-s t-mono t-b" text-anchor="middle">1</text>
+<rect x="466.5" y="280" width="25" height="28" rx="3" class="caja"/>
+<text x="479.0" y="299" class="t t-s t-mono t-b" text-anchor="middle">1</text>
+<rect x="440.0" y="280" width="25" height="28" rx="3" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="452.5" y="299" class="t t-s t-mono t-b" text-anchor="middle" style="fill:var(--warm)">1</text>
+<rect x="442.0" y="318" width="103.0" height="18" rx="3" class="caja" style="fill:var(--accent-soft);stroke:var(--accent)"/>
+<text x="493.5" y="331" class="t t-xs" text-anchor="middle">S-caja</text>
+<rect x="554.0" y="318" width="103.0" height="18" rx="3" class="caja" style="fill:var(--accent-soft);stroke:var(--accent)"/>
+<text x="605.5" y="331" class="t t-xs" text-anchor="middle">S-caja</text>
+<rect x="666.0" y="318" width="103.0" height="18" rx="3" class="caja" style="fill:var(--accent-soft);stroke:var(--accent)"/>
+<text x="717.5" y="331" class="t t-xs" text-anchor="middle">S-caja</text>
+<rect x="778.0" y="318" width="103.0" height="18" rx="3" class="caja" style="fill:var(--accent-soft);stroke:var(--accent)"/>
+<text x="829.5" y="331" class="t t-xs" text-anchor="middle">S-caja</text>
+<rect x="436" y="367" width="400" height="15" rx="0" class="caja" style="fill:var(--card);stroke:none"/>
+<text x="440" y="378" class="t t-xs t-b" text-anchor="start">ronda 2: sustitución (8 de 16 bits distintos)</text>
+<rect x="855.5" y="390" width="25" height="28" rx="3" class="caja"/>
+<text x="868.0" y="409" class="t t-s t-mono t-b" text-anchor="middle">1</text>
+<rect x="829.0" y="390" width="25" height="28" rx="3" class="caja"/>
+<text x="841.5" y="409" class="t t-s t-mono t-b" text-anchor="middle">1</text>
+<rect x="802.5" y="390" width="25" height="28" rx="3" class="caja"/>
+<text x="815.0" y="409" class="t t-s t-mono t-b" text-anchor="middle">0</text>
+<rect x="776.0" y="390" width="25" height="28" rx="3" class="caja"/>
+<text x="788.5" y="409" class="t t-s t-mono t-b" text-anchor="middle">1</text>
+<rect x="743.5" y="390" width="25" height="28" rx="3" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="756.0" y="409" class="t t-s t-mono t-b" text-anchor="middle" style="fill:var(--warm)">0</text>
+<rect x="717.0" y="390" width="25" height="28" rx="3" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="729.5" y="409" class="t t-s t-mono t-b" text-anchor="middle" style="fill:var(--warm)">0</text>
+<rect x="690.5" y="390" width="25" height="28" rx="3" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="703.0" y="409" class="t t-s t-mono t-b" text-anchor="middle" style="fill:var(--warm)">1</text>
+<rect x="664.0" y="390" width="25" height="28" rx="3" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="676.5" y="409" class="t t-s t-mono t-b" text-anchor="middle" style="fill:var(--warm)">1</text>
+<rect x="631.5" y="390" width="25" height="28" rx="3" class="caja"/>
+<text x="644.0" y="409" class="t t-s t-mono t-b" text-anchor="middle">0</text>
+<rect x="605.0" y="390" width="25" height="28" rx="3" class="caja"/>
+<text x="617.5" y="409" class="t t-s t-mono t-b" text-anchor="middle">1</text>
+<rect x="578.5" y="390" width="25" height="28" rx="3" class="caja"/>
+<text x="591.0" y="409" class="t t-s t-mono t-b" text-anchor="middle">0</text>
+<rect x="552.0" y="390" width="25" height="28" rx="3" class="caja"/>
+<text x="564.5" y="409" class="t t-s t-mono t-b" text-anchor="middle">0</text>
+<rect x="519.5" y="390" width="25" height="28" rx="3" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="532.0" y="409" class="t t-s t-mono t-b" text-anchor="middle" style="fill:var(--warm)">0</text>
+<rect x="493.0" y="390" width="25" height="28" rx="3" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="505.5" y="409" class="t t-s t-mono t-b" text-anchor="middle" style="fill:var(--warm)">1</text>
+<rect x="466.5" y="390" width="25" height="28" rx="3" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="479.0" y="409" class="t t-s t-mono t-b" text-anchor="middle" style="fill:var(--warm)">0</text>
+<rect x="440.0" y="390" width="25" height="28" rx="3" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="452.5" y="409" class="t t-s t-mono t-b" text-anchor="middle" style="fill:var(--warm)">0</text>
+<text x="880" y="444" class="t t-xs" text-anchor="start"></text>
+<line x1="868.0" y1="420" x2="868.0" y2="498" style="stroke:var(--muted);stroke-width:0.8"/>
+<line x1="841.5" y1="420" x2="756.0" y2="498" style="stroke:var(--muted);stroke-width:0.8"/>
+<line x1="815.0" y1="420" x2="644.0" y2="498" style="stroke:var(--muted);stroke-width:0.8"/>
+<line x1="788.5" y1="420" x2="532.0" y2="498" style="stroke:var(--muted);stroke-width:0.8"/>
+<line x1="756.0" y1="420" x2="841.5" y2="498" style="stroke:var(--warm);stroke-width:1.6"/>
+<line x1="729.5" y1="420" x2="729.5" y2="498" style="stroke:var(--warm);stroke-width:1.6"/>
+<line x1="703.0" y1="420" x2="617.5" y2="498" style="stroke:var(--warm);stroke-width:1.6"/>
+<line x1="676.5" y1="420" x2="505.5" y2="498" style="stroke:var(--warm);stroke-width:1.6"/>
+<line x1="644.0" y1="420" x2="815.0" y2="498" style="stroke:var(--muted);stroke-width:0.8"/>
+<line x1="617.5" y1="420" x2="703.0" y2="498" style="stroke:var(--muted);stroke-width:0.8"/>
+<line x1="591.0" y1="420" x2="591.0" y2="498" style="stroke:var(--muted);stroke-width:0.8"/>
+<line x1="564.5" y1="420" x2="479.0" y2="498" style="stroke:var(--muted);stroke-width:0.8"/>
+<line x1="532.0" y1="420" x2="788.5" y2="498" style="stroke:var(--warm);stroke-width:1.6"/>
+<line x1="505.5" y1="420" x2="676.5" y2="498" style="stroke:var(--warm);stroke-width:1.6"/>
+<line x1="479.0" y1="420" x2="564.5" y2="498" style="stroke:var(--warm);stroke-width:1.6"/>
+<line x1="452.5" y1="420" x2="452.5" y2="498" style="stroke:var(--warm);stroke-width:1.6"/>
+<rect x="436" y="477" width="400" height="15" rx="0" class="caja" style="fill:var(--card);stroke:none"/>
+<text x="440" y="488" class="t t-xs t-b" text-anchor="start">ronda 2: permutación (8 de 16 bits distintos)</text>
+<rect x="855.5" y="500" width="25" height="28" rx="3" class="caja"/>
+<text x="868.0" y="519" class="t t-s t-mono t-b" text-anchor="middle">1</text>
+<rect x="829.0" y="500" width="25" height="28" rx="3" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="841.5" y="519" class="t t-s t-mono t-b" text-anchor="middle" style="fill:var(--warm)">0</text>
+<rect x="802.5" y="500" width="25" height="28" rx="3" class="caja"/>
+<text x="815.0" y="519" class="t t-s t-mono t-b" text-anchor="middle">0</text>
+<rect x="776.0" y="500" width="25" height="28" rx="3" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="788.5" y="519" class="t t-s t-mono t-b" text-anchor="middle" style="fill:var(--warm)">0</text>
+<rect x="743.5" y="500" width="25" height="28" rx="3" class="caja"/>
+<text x="756.0" y="519" class="t t-s t-mono t-b" text-anchor="middle">1</text>
+<rect x="717.0" y="500" width="25" height="28" rx="3" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="729.5" y="519" class="t t-s t-mono t-b" text-anchor="middle" style="fill:var(--warm)">0</text>
+<rect x="690.5" y="500" width="25" height="28" rx="3" class="caja"/>
+<text x="703.0" y="519" class="t t-s t-mono t-b" text-anchor="middle">1</text>
+<rect x="664.0" y="500" width="25" height="28" rx="3" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="676.5" y="519" class="t t-s t-mono t-b" text-anchor="middle" style="fill:var(--warm)">1</text>
+<rect x="631.5" y="500" width="25" height="28" rx="3" class="caja"/>
+<text x="644.0" y="519" class="t t-s t-mono t-b" text-anchor="middle">0</text>
+<rect x="605.0" y="500" width="25" height="28" rx="3" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="617.5" y="519" class="t t-s t-mono t-b" text-anchor="middle" style="fill:var(--warm)">1</text>
+<rect x="578.5" y="500" width="25" height="28" rx="3" class="caja"/>
+<text x="591.0" y="519" class="t t-s t-mono t-b" text-anchor="middle">0</text>
+<rect x="552.0" y="500" width="25" height="28" rx="3" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="564.5" y="519" class="t t-s t-mono t-b" text-anchor="middle" style="fill:var(--warm)">0</text>
+<rect x="519.5" y="500" width="25" height="28" rx="3" class="caja"/>
+<text x="532.0" y="519" class="t t-s t-mono t-b" text-anchor="middle">1</text>
+<rect x="493.0" y="500" width="25" height="28" rx="3" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="505.5" y="519" class="t t-s t-mono t-b" text-anchor="middle" style="fill:var(--warm)">1</text>
+<rect x="466.5" y="500" width="25" height="28" rx="3" class="caja"/>
+<text x="479.0" y="519" class="t t-s t-mono t-b" text-anchor="middle">0</text>
+<rect x="440.0" y="500" width="25" height="28" rx="3" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8"/>
+<text x="452.5" y="519" class="t t-s t-mono t-b" text-anchor="middle" style="fill:var(--warm)">0</text>
+<text x="440" y="568" class="t t-s" text-anchor="start">Confusión: la relación entre clave y cifrado es enredada (S-cajas).</text>
+<text x="440" y="588" class="t t-s" text-anchor="start">Difusión: un bit se reparte por toda la salida (permutación).</text>
+<text x="440" y="608" class="t t-s t-m" text-anchor="start">AES hará esto con 10 rondas sobre 128 bits (cap. 3).</text>
+</svg></div><figcaption><b>Kerckhoffs, a la izquierda; confusión y difusión, a la derecha.</b> A la izquierda, lo que se supone que el enemigo conoce (el algoritmo, el formato, los textos cifrados) frente a lo único secreto, la clave, con tres razones para no apoyarse en un método secreto. A la derecha, una red de 16 bits con cajas de sustitución de 4 bits y una permutación: se cambia un bit de la entrada (en rojo), tras la primera sustitución cambian 2 bits de una sola caja, la permutación los reparte en cajas distintas, y tras la segunda ronda cambian 8 de los 16 bits.</figcaption></figure><div class="prose"><p>Hoy el principio es una regla de oficio. Quien te ofrezca un «algoritmo propietario» o un «cifrado militar secreto» te está pidiendo que confíes en algo que nadie ha podido atacar, y en criptografía lo que nadie ha atacado no es seguro: es solo <b>no examinado</b>.</p></div><div class="ml"><b>En la práctica</b><p>Los cifrados clásicos no desaparecieron: se reciclan mal. Ofuscar con un XOR de un byte las cadenas de un programa (el reto 3 de la práctica), guardar «cifradas» las contraseñas con ROT13 (un César de 13 letras) o con Base64 (que no es un cifrado, sino una codificación sin clave) o repetir una clave corta sobre un archivo son soluciones caseras que cualquier análisis de frecuencias deshace. La señal de alarma de una revisión de código es la frase «inventamos nuestro propio algoritmo».</p></div></section>
+<section><h2>Lo que piden los cifrados modernos: confusión y difusión</h2><div class="prose"><p>Los ataques anteriores explotaron una misma cosa: el cifrado <b>dejaba huellas del texto claro</b> en el texto cifrado. César y la sustitución conservan cada frecuencia; Vigenère conserva la periodicidad de la clave. En 1949 Shannon, en «Communication Theory of Secrecy Systems» (<i>Bell System Technical Journal</i>), formuló las dos propiedades que debe tener un cifrado para borrar esas huellas, y que todavía guían el diseño de AES y de ChaCha20 (un cifrado de flujo moderno, <a href="03-cifrados-de-bloque.html">cap. 3</a>):</p><ul><li><b>confusión</b> (<i>confusion</i>): hacer <b>compleja la relación</b> entre la clave y el texto cifrado, para que el atacante no pueda deducir la clave aunque tenga muchos pares de texto claro y cifrado. Se logra con sustituciones no lineales, las <b>cajas de sustitución</b> (<i>S-boxes</i>).</li><li><b>difusión</b> (<i>diffusion</i>): que <b>cada bit del texto claro influya en muchos bits del cifrado</b>, para que las estadísticas del mensaje se diluyan en toda la salida. Se logra con permutaciones y mezclas.</li></ul></div><div class="analogia"><b>Imagínalo así</b><p>Amasar pan. Revolver bien (difusión) reparte cada ingrediente por toda la masa: un grano de sal acaba en todos lados. Pero si solo revuelves, el pan sigue siendo una mezcla de lo que pusiste. Amasar de verdad, retorcer y volver a doblar (confusión), hace que no se pueda deshacer el proceso mirando solo el resultado. Un buen cifrado hace las dos cosas muchas veces seguidas: son las <b>rondas</b>.</p></div><div class="prose"><p>La figura de la sección anterior, a la derecha, muestra esa mezcla en pequeño. Una <b>red de sustitución y permutación</b> (<i>substitution-permutation network</i>, SPN) alterna cajas de sustitución sobre grupos de bits y una permutación que reparte los bits entre grupos. Cambiar <b>un solo bit</b> de la entrada altera, tras la primera sustitución, un par de bits dentro de una caja; la permutación los envía a cajas distintas; y la segunda sustitución los amplifica: en el ejemplo, 8 de 16 bits ya son distintos tras dos rondas. Esa propiedad se llama <b>efecto avalancha</b> (<i>avalanche effect</i>): idealmente, cambiar un bit de la entrada cambia <b>la mitad</b> de los bits de la salida, al azar.</p><p>Con estos criterios se puede juzgar los cifrados clásicos de un vistazo: César, sustitución y Vigenère tienen <b>cero difusión</b> (cambiar una letra del claro cambia exactamente una del cifrado), y su confusión es débil (cada letra se transforma por separado). AES lo corrige con rondas repetidas sobre bloques de 128 bits (<a href="03-cifrados-de-bloque.html">capítulo 3</a>). Pero la seguridad moderna pide más que mezclar bien: pide <b>definir con precisión</b> qué significa estar seguro y <b>demostrar</b> que el esquema lo cumple, y eso es el <a href="02-seguridad-demostrable.html">capítulo 2</a>.</p></div></section>
+<section><h2>La idea clave</h2><div class="prose"><p>La seguridad de un cifrado <b>no puede depender de que el atacante no conozca el método</b>: se supone que lo conoce todo menos la clave (<b>principio de Kerckhoffs</b>, 1883). Los cifrados clásicos cayeron porque dejaban huellas del texto claro: la <b>sustitución</b> conserva las frecuencias (<b>Al-Kindi</b>, siglo IX), <b>Vigenère</b> conserva la longitud de su clave (<b>Kasiski</b>, 1863, y el <b>índice de coincidencia</b>, 1922), y <b>Enigma</b> cayó por una grieta de diseño y por el uso descuidado de sus operadores. Un cifrado moderno tiene que dar <b>confusión y difusión</b> (<b>Shannon</b>, 1949), y su seguridad se define con precisión y se demuestra, no se confía a que sea «difícil de ver».</p></div></section>
+<section><h2>Pruébate</h2><div class="quiz"><h3>Pruébate</h3><details><summary>Descifra con un César de desplazamiento 3 el texto <code>KROD</code>. ¿Cuántas claves tendría que probar Eva para romper un César sin saber el desplazamiento?</summary><p>Se resta 3 a cada letra: K→H, R→O, O→L, D→A, y sale <code>HOLA</code>. Eva prueba como mucho <b>25</b> claves (el desplazamiento 0 no cifra), así que una búsqueda exhaustiva es instantánea.</p></details><details><summary>Una sustitución monoalfabética tiene <span class="math">26! \approx 4 \times 10^{26}</span> claves. ¿Por qué eso no la hace segura?</summary><p>Porque cada letra clara se cifra siempre igual: la <b>frecuencia</b> de cada letra sobrevive, y el atacante no necesita probar claves, solo ajustar las frecuencias y las palabras cortas del idioma. El tamaño del espacio de claves es una condición necesaria de la seguridad, no una suficiente.</p></details><details><summary>Con Vigenère y una clave de 4 letras, ¿cuántas claves hay, y por qué el índice de coincidencia de las columnas delata la longitud?</summary><p>Hay <span class="math">26^4 = 456.976</span> claves (unas <span class="math">2^{19}</span>). Con la longitud correcta, cada columna usa un solo desplazamiento: es un César, y su IC vuelve al del idioma (cerca de 0,077). Con una longitud equivocada, cada columna mezcla desplazamientos distintos y su IC baja hacia el 0,0385 del azar.</p></details><details><summary>En el método de Kasiski, ¿por qué las distancias entre repeticiones de un mismo trozo de cifrado son múltiplos de la longitud de la clave?</summary><p>Porque un trozo de texto claro que se repite produce el mismo trozo de cifrado <b>solo si</b> las dos apariciones empiezan en la misma posición respecto de la clave, es decir, a una distancia múltiplo de <span class="math">L</span>. Las repeticiones casuales (letras distintas que coinciden por azar) agregan ruido, pero son pocas.</p></details><details><summary>La Enigma nunca cifraba una letra como ella misma. ¿Por qué eso ayuda al criptoanalista?</summary><p>Porque un trozo de texto probable (un <i>crib</i>) se puede probar en cada posición, y toda posición donde alguna letra del <i>crib</i> coincida con la del cifrado queda <b>descartada</b> de inmediato: reduce enormemente las configuraciones por probar. Una propiedad que parece inofensiva es información para el atacante.</p></details><details><summary>Una empresa afirma que su cifrado es seguro porque su algoritmo es secreto y propietario. ¿Qué le responderías con el principio de Kerckhoffs?</summary><p>Que la seguridad debe estar en la <b>clave</b>, no en el método: si el algoritmo se filtra (lo desmonta un empleado, lo extrae un analista del programa), todo cae a la vez, y un método sin revisión pública casi nunca resiste a quien por fin lo examina. Pediría un algoritmo público y revisado (AES) y claves bien generadas.</p></details><details><summary>Cambiar una letra del texto claro en un César, ¿cuántas letras cambia en el texto cifrado? ¿Qué propiedad de Shannon falta?</summary><p>Cambia <b>exactamente una</b>. Falta la <b>difusión</b>: un cifrado moderno hace que un solo bit cambiado en la entrada cambie la mitad de los bits de la salida (efecto avalancha).</p></details></div></section>
+<section><h2>Para investigar</h2><div class="investiga"><h3>Para investigar</h3><p class="hint">Estas preguntas no se responden en el capítulo: búscalas por tu cuenta.</p><ol><li>¿Cómo midió Claude Shannon la «entropía» del español o del inglés, y por qué da cerca de 1 a 1,5 bits por letra en lugar de los 4,7 de un alfabeto de 26 letras al azar?<small>Pista: busca «Shannon Prediction and Entropy of Printed English».</small></li><li>¿Qué es el estadístico ji cuadrado y por qué sirve para comparar las frecuencias de una columna con las del idioma?<small>Pista: busca «chi-squared test goodness of fit» y «cryptanalysis chi-squared Caesar».</small></li><li>¿Cómo usaba Marian Rejewski los ciclos de una permutación para deducir el cableado de los rotores de Enigma?<small>Pista: busca «Rejewski cycle structure permutation Enigma».</small></li><li>¿Cómo usaba una bomba de Turing un <i>crib</i> y un «menú» de conexiones para descartar configuraciones de la Enigma?<small>Pista: busca «Turing bombe menu crib loops».</small></li><li>¿Cuáles son las otras cinco condiciones de Kerckhoffs para un cifrado militar, y cuáles se cumplen hoy sin que nadie las nombre?<small>Pista: busca «Kerckhoffs six desiderata La cryptographie militaire».</small></li><li>¿Qué es el cifrado Playfair y por qué resiste el análisis de frecuencias de letras sueltas pero no el de pares?<small>Pista: busca «Playfair cipher digraph frequency analysis».</small></li></ol></div></section>
+<section><h2>Para saber más</h2><div class="vids"><span>Para saber más</span><a class="vid" href="https://www.petitcolas.net/kerckhoffs/crypto_militaire_1.pdf" target="_blank" rel="noopener">Kerckhoffs: «La cryptographie militaire» (1883) <small>el artículo original, primera parte, en francés</small></a><a class="vid" href="https://archive.org/details/bstj28-4-656" target="_blank" rel="noopener">Shannon: «Communication Theory of Secrecy Systems» (1949) <small>donde se definen la confusión, la difusión y el secreto perfecto, en inglés</small></a><a class="vid" href="https://cryptopals.com/sets/1" target="_blank" rel="noopener">Cryptopals: conjunto 1 <small>los retos de XOR, de César y de Vigenère sobre bytes, en inglés</small></a><a class="vid" href="https://www.cryptomuseum.com/crypto/enigma/" target="_blank" rel="noopener">Crypto Museum: la Enigma <small>la máquina, sus variantes y simuladores, en inglés</small></a><a class="vid" href="https://bletchleypark.org.uk/" target="_blank" rel="noopener">Bletchley Park <small>el museo de la sede de los descifradores británicos, en inglés</small></a><a class="vid" href="https://www.cs.umd.edu/~jkatz/imc.html" target="_blank" rel="noopener">Katz y Lindell: <i>Introduction to Modern Cryptography</i> <small>el libro de texto que sigue este curso; el capítulo 1 trata los cifrados clásicos, en inglés</small></a></div></section>
+<label class="got"><input type="checkbox" id="got"> Lo tengo claro</label>
+<nav class="pager" id="pager" aria-label="Capítulo anterior y siguiente"></nav>
+</main>
+</div>
+<footer><span>Generado, editado y curado por <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">Alexander A. Ramírez M.</a></span><span>El contenido se comparte bajo la licencia <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es" target="_blank" rel="noopener">CC BY-SA 4.0, Atribución/Reconocimiento-CompartirIgual 4.0 Internacional</a>.</span><span>© 2002–<span data-anio>2026</span> Alexander A. Ramírez M. · <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://github.com/aaramirez" target="_blank" rel="noopener">GitHub</a></span><script>document.querySelectorAll('[data-anio]').forEach(function (e) { e.textContent = new Date().getFullYear(); });</script></footer>
+</div>
+<script src="assets/lab.js"></script>
+<script>
+(function(){
+const raiz=document.querySelector('[id="01-lab-1"]');
+const $=s=>raiz.querySelector(s);
+const A='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const CIF='PRFBSCW VFKW KF FMOBSVW FMKQ OQBKQ XWBPRF YW OWYTSW FY PRF YQCSF ZQM CFVQ IFFBIQ IQ MFZQYQ XQMQCQ FMKRUF BFUSMQYCW IQM ORFYKQM CF IQ QMWOSQOSWY N FYOWYKBF RYQ CSTFBFYOSQ PRF YW IWHBW FEXISOQB AQN XQHWM PRF MQIFY CF IQ OQLQ MSY YSYHRY BFOSVW N KWCWM IIFUQY IQ ZSMZQ TFOAQ CFI ZFM XSFYMW PRF QIHRSFY CF IQ LRYKQ IWM FMKQ AQOSFYCW XFBW YW PRSFBW QORMQB Q YQCSF MSY XBRFVQM XWB FMW KF XSCW PRF HRQBCFM IWM XQXFIFM PRF KF FYUSF N PRF YW AQVIFM CFI KFZQ OWY IWM CFZQM UFOSYWM AQMKQ PRF YWM UFQZWM FY XFBMWYQ ORQYCW KFYHQZWM KWCW OIQBW IIFUQBFZWM IQM ORFYKQM Q IQ QMQZVIFQ N PRF OQCQ PRSFY CFOSCQ BFORFBCQ PRF RYQ OQBKQ MF XRFCF QVBSB FY FI OQZSYW QMS PRF YW OWYKFMKFM OWY CFKQIIFM FMOBSVF MWIW IW YFOFMQBSW N CFMKBRNF FMKQ AWLQ CFMXRFM CF IFFBIQ RY QVBQDW QISOSQ';
+const SUB='QVOCFTHASLJIZYWXPBMKRUGEND';/* SUB[i] = letra cifrada de la letra clara A[i] */
+const ESP=[12.53,1.42,4.68,5.86,13.68,0.69,1.01,0.70,6.25,0.44,0.01,4.97,3.15,6.71,8.68,2.51,0.88,6.87,7.98,4.63,3.93,0.90,0.02,0.22,0.90,0.52];
+const SUMA=ESP.reduce((a,b)=>a+b,0);
+const CLARO={};for(let i=0;i<26;i++)CLARO[SUB[i]]=A[i];/* cifrada -> clara real */
+const guess={};/* cifrada -> clara supuesta */
+const cuenta={};for(const c of A)cuenta[c]=0;let N=0;
+for(const c of CIF){if(A.includes(c)){cuenta[c]++;N++;}}
+const NS='http://www.w3.org/2000/svg';
+function svgEl(n,at,tx){const e=document.createElementNS(NS,n);for(const k in at)e.setAttribute(k,at[k]);if(tx!==undefined)e.textContent=tx;return e;}
+const mapa=$('#cr1l1-mapa'),inputs={};
+for(const c of A){
+  const d=document.createElement('label');d.className='cr1l1-m';
+  const b=document.createElement('b');b.textContent=c;
+  const i=document.createElement('input');i.type='text';i.maxLength=1;i.setAttribute('aria-label','Letra clara para la cifrada '+c);i.autocomplete='off';
+  i.addEventListener('input',()=>{const v=i.value.toUpperCase();if(v&&!A.includes(v)){i.value='';delete guess[c];}else if(v){guess[c]=v;i.value=v;}else delete guess[c];pinta();});
+  d.appendChild(b);d.appendChild(i);mapa.appendChild(d);inputs[c]=i;
+}
+function sincroniza(){for(const c of A)inputs[c].value=guess[c]||'';}
+function palabras(){return CIF.split(' ');}
+function pintaTexto(){
+  const t=$('#cr1l1-texto');t.textContent='';
+  for(const w of palabras()){
+    const s=document.createElement('span');s.className='cr1l1-p';
+    const a=document.createElement('i');a.textContent=w;
+    const u=document.createElement('u');
+    let tx='';let vacio=true;for(const c of w){const g=guess[c];tx+=g||'·';if(g)vacio=false;}
+    u.textContent=tx;if(vacio)u.className='v';
+    s.appendChild(a);s.appendChild(u);t.appendChild(s);
+  }
+}
+function pintaSvg(){
+  const sv=$('#cr1l1-sv');sv.textContent='';
+  const maxC=Math.max(...A.split('').map(c=>cuenta[c]*100/N));
+  const esc=95/Math.max(maxC,16);
+  sv.appendChild(svgEl('text',{x:10,y:16,'font-size':11,'font-weight':700,fill:'var(--muted)'},'EN EL TEXTO CIFRADO (% por letra cifrada; debajo, lo que le asignaste)'));
+  const dx=33;
+  A.split('').forEach((c,i)=>{
+    const x=14+i*dx,h=cuenta[c]*100/N*esc;
+    sv.appendChild(svgEl('rect',{x:x,y:120-h,width:24,height:Math.max(h,0.5),rx:2,fill:guess[c]?'var(--accent-soft)':'var(--warm-soft)',stroke:guess[c]?'var(--accent)':'var(--warm)'}));
+    sv.appendChild(svgEl('text',{x:x+12,y:134,'text-anchor':'middle','font-size':11,'font-weight':700,'font-family':'var(--f-mono)',fill:'var(--ink)'},c));
+    sv.appendChild(svgEl('text',{x:x+12,y:149,'text-anchor':'middle','font-size':11,'font-weight':700,'font-family':'var(--f-mono)',fill:'var(--accent)'},guess[c]||'·'));
+  });
+  sv.appendChild(svgEl('line',{x1:10,y1:120,x2:850,y2:120,stroke:'var(--line)'}));
+  sv.appendChild(svgEl('text',{x:10,y:184,'font-size':11,'font-weight':700,fill:'var(--muted)'},'EN TU DESCIFRADO (barras) FRENTE AL ESPAÑOL (rayas rojas), % por letra clara'));
+  const obs={};for(const c of A)obs[c]=0;let tot=0;
+  for(const c of CIF){if(A.includes(c)&&guess[c]){obs[guess[c]]++;tot++;}}
+  A.split('').forEach((p,i)=>{
+    const x=14+i*dx,v=tot?obs[p]*100/tot:0,h=v*esc,e=ESP[i]*100/SUMA*esc;
+    sv.appendChild(svgEl('rect',{x:x,y:300-h,width:24,height:Math.max(h,0.5),rx:2,fill:'var(--good-soft)',stroke:'var(--good)'}));
+    sv.appendChild(svgEl('line',{x1:x-2,y1:300-e,x2:x+26,y2:300-e,stroke:'var(--warm)','stroke-width':2.2}));
+    sv.appendChild(svgEl('text',{x:x+12,y:316,'text-anchor':'middle','font-size':11,'font-weight':700,'font-family':'var(--f-mono)',fill:'var(--ink)'},p));
+  });
+  sv.appendChild(svgEl('line',{x1:10,y1:300,x2:850,y2:300,stroke:'var(--line)'}));
+}
+function pinta(){
+  pintaTexto();pintaSvg();
+  let asign=0,ok=0,okLet=0,totLet=0;const usadas={};
+  for(const c of A){if(guess[c]){asign++;usadas[guess[c]]=(usadas[guess[c]]||0)+1;if(guess[c]===CLARO[c])ok++;}}
+  for(const c of A)inputs[c].classList.toggle('dup',!!(guess[c]&&usadas[guess[c]]>1));
+  const dups=Object.keys(usadas).filter(k=>usadas[k]>1);
+  for(const c of CIF){if(A.includes(c)){totLet++;if(guess[c]===CLARO[c])okLet++;}}
+  const pct=totLet?Math.round(100*okLet/totLet):0;
+  const o=$('#cr1l1-out');o.textContent='';const sp=document.createElement('span');
+  let tx='Asignaste '+asign+' de 26 letras; '+ok+' correctas. Texto descifrado bien: '+pct+' %. ';
+  if(dups.length)tx+='Ojo: '+dups.join(', ')+' está asignada a más de una letra cifrada (en una sustitución cada letra clara tiene una sola cifrada). ';
+  if(asign===0)tx='Aún no asignas nada. Empieza por «Sugerir por frecuencias»: pone la letra cifrada más frecuente como E, la siguiente como A, y así. Luego corrige mirando palabras de una y dos letras («Y», «A», «DE», «LA», «QUE»).';
+  else if(pct===100)tx+='¡Roto! El mensaje es una carta de Alicia a Beto: la clave fue una permutación de 26 letras, unas 2^88 posibilidades, y bastó con las frecuencias y un poco de sentido común.';
+  else if(pct<50&&asign>=20)tx+='Las frecuencias solas suelen acertar E y A y fallar en el medio de la tabla: usa las palabras cortas y las terminaciones («-CION», «-ADO»).';
+  sp.textContent=tx;o.appendChild(sp);
+}
+$('#cr1l1-sug').addEventListener('click',()=>{
+  const ord=A.split('').sort((a,b)=>cuenta[b]-cuenta[a]||A.indexOf(a)-A.indexOf(b));
+  const esp=A.split('').sort((a,b)=>ESP[A.indexOf(b)]-ESP[A.indexOf(a)]||A.indexOf(a)-A.indexOf(b));
+  ord.forEach((c,i)=>{guess[c]=esp[i];});sincroniza();pinta();
+});
+$('#cr1l1-pista').addEventListener('click',()=>{
+  const ord=A.split('').sort((a,b)=>cuenta[b]-cuenta[a]);
+  for(const c of ord){if(cuenta[c]>0&&guess[c]!==CLARO[c]){guess[c]=CLARO[c];break;}}
+  sincroniza();pinta();
+});
+$('#cr1l1-borrar').addEventListener('click',()=>{for(const c of A)delete guess[c];sincroniza();pinta();});
+$('#cr1l1-sol').addEventListener('click',()=>{for(const c of A)guess[c]=CLARO[c];sincroniza();pinta();});
+pinta();
+})();
+</script>
+<script>
+(function(){
+const raiz=document.querySelector('[id="01-lab-2"]');
+const $=s=>raiz.querySelector(s);
+const A='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const C='CIMCMEKSVRBCOHXZBELCDMTQJSGTVIFSKSKRFPHEVIXGQIKOCEEZFKTFPRVOTMMCESLZPWOSDMGCTCEOTEEOEIEQFRMFPGHAVRBHBVBCTIEZFRHOOXXGEIEOTWBSUIEOUILCSIKOQVXGFRMCFPBBGSKAFHXZFNXFDMVWPCGOEMXDVHHBFKTFRYXTBPMOCEWWOIKCFREODECODYTBESFCTXKSMELTFGAOTHXZPWIOHSLZBWTZBUNSESXBTMESOGBCZHXGQYXGFQISAEKCOPTGQVXUVRMOTEEUVRHGQMWWFVHBVRTOVHBHPVBOFBMSSRTCUVHGRYXFJEGSTTXFBVTEVIMSSQBBBVTSMXKWNILHSIISSSEONERCSMTSTXNJPHXODYXFESXBSIOWTEKZPWEWCVHGEIEOBWHQJEVWPRXGUELSNEGOOIVSTMMCRYXAFERIEILOPVWSOEKZPWKSDMUCTTHFNILMBGHAQEKOSPHGDSGZPWFCWMFWFRMCTHXZCEGQPXXRFNTFFPTGDEKDFXTGFREOPJBQJRTMMEEZBZXRFFTXPHXZBQTQFXTQPQHGJIFDSIGCMIVIFRMSTEGOEMXZPUNSFRVIFRMFFWAOTXTEVIMSOKTAPWXZJRYCSQXQPQIZFXHMGMKABHHDPVECTXKSTVXJJWHFFWVIBRWCUIKAJRXAPWXGDVBPJVXIOEVOSXTDBVTHPHHGMSLJFGBBPWXLQPBQBRWCMSJIFTTGPCECRYXJBQHGBGTACMTFQEKORYXBPWXFFTBHBKKODMTGQSKHVTTQJIGQJERDPVXGUEKGJIFDSITVJ';
+const ESP=[12.53,1.42,4.68,5.86,13.68,0.69,1.01,0.70,6.25,0.44,0.01,4.97,3.15,6.71,8.68,2.51,0.88,6.87,7.98,4.63,3.93,0.90,0.02,0.22,0.90,0.52];
+const SUMA=ESP.reduce((a,b)=>a+b,0);const PE=ESP.map(v=>v/SUMA);
+const NS='http://www.w3.org/2000/svg';
+function se(n,at,tx){const e=document.createElementNS(NS,n);for(const k in at)e.setAttribute(k,at[k]);if(tx!==undefined)e.textContent=tx;return e;}
+function ic(s){const n=s.length;if(n<2)return 0;const c=new Array(26).fill(0);for(const ch of s)c[A.indexOf(ch)]++;let t=0;for(const v of c)t+=v*(v-1);return t/(n*(n-1));}
+function cols(L){const r=[];for(let i=0;i<L;i++){let s='';for(let j=i;j<C.length;j+=L)s+=C[j];r.push(s);}return r;}
+function icMedio(L){const cs=cols(L);return cs.reduce((a,s)=>a+ic(s),0)/L;}
+function mejorDesp(s){
+  const c=new Array(26).fill(0);for(const ch of s)c[A.indexOf(ch)]++;let mejor=0,mv=1e18;
+  for(let k=0;k<26;k++){let x=0;for(let j=0;j<26;j++){const o=c[(j+k)%26],e=PE[j]*s.length;x+=(o-e)*(o-e)/(e+1e-9);}if(x<mv){mv=x;mejor=k;}}
+  return mejor;
+}
+function descifra(L,clave){let r='';for(let i=0;i<C.length;i++){const k=clave[i%L];r+=A[(A.indexOf(C[i])-k+26)%26];}return r;}
+const IC=[];for(let L=1;L<=12;L++)IC.push(icMedio(L));
+/* Kasiski */
+const pos={};for(let i=0;i<C.length-2;i++){const t=C.substr(i,3);(pos[t]=pos[t]||[]).push(i);}
+const fac=new Array(13).fill(0);let nDist=0;
+for(const t in pos){const v=pos[t];if(v.length<2)continue;for(let a=0;a<v.length;a++)for(let b=a+1;b<v.length;b++){const d=v[b]-v[a];nDist++;for(let f=2;f<=12;f++)if(d%f===0)fac[f]++;}}
+function barras(sv,vals,etq,max,sel,hi,refs,fmtv){
+  sv.textContent='';const W=520,H=250,x0=34,base=210,top=24,n=vals.length,mr=refs.length?88:10,bw=(W-x0-mr)/n;
+  vals.forEach((v,i)=>{const h=(base-top)*v/max,x=x0+i*bw+4,w=bw-8;
+    const bueno=hi(v,i);
+    sv.appendChild(se('rect',{x:x,y:base-h,width:w,height:Math.max(h,0.5),rx:2,fill:bueno?'var(--good-soft)':'var(--warm-soft)',stroke:i===sel?'var(--accent)':(bueno?'var(--good)':'var(--warm)'),'stroke-width':i===sel?3:1.2}));
+    sv.appendChild(se('text',{x:x+w/2,y:base+15,'text-anchor':'middle','font-size':11,'font-family':'var(--f-mono)','font-weight':i===sel?700:500,fill:i===sel?'var(--accent)':'var(--ink)'},etq[i]));
+    sv.appendChild(se('text',{x:x+w/2,y:base-h-4,'text-anchor':'middle','font-size':9,fill:'var(--muted)'},fmtv(v)));
+  });
+  sv.appendChild(se('line',{x1:x0-4,y1:base,x2:W-mr+6,y2:base,stroke:'var(--line)'}));
+  refs.forEach(r=>{const y=base-(base-top)*r[0]/max;sv.appendChild(se('line',{x1:x0-4,y1:y,x2:W-mr+6,y2:y,stroke:r[2],'stroke-dasharray':'5 4','stroke-width':1.4}));sv.appendChild(se('text',{x:W-mr+10,y:y+4,'text-anchor':'start','font-size':10,fill:r[2],'font-weight':700},r[1]));});
+}
+function pinta(){
+  const L=+$('#cr1l2-L').value;$('#cr1l2-Lo').textContent=L;
+  barras($('#cr1l2-ic'),IC,IC.map((_,i)=>String(i+1)),0.09,L-1,v=>v>0.07,[[0.077,'español 0,077','var(--good)'],[1/26,'azar 0,0385','var(--warm)']],v=>v.toFixed(3).replace('.',','));
+  const f2=fac.slice(2);const mx=Math.max(...f2);
+  barras($('#cr1l2-ka'),f2,f2.map((_,i)=>String(i+2)),mx*1.1,L-2<0?-1:L-2,(v,i)=>[4,8,12].includes(i+2),[],v=>String(v));
+  const cs=cols(L);const ks=cs.map(mejorDesp);
+  const ct=$('#cr1l2-cols');ct.textContent='';
+  cs.forEach((s,i)=>{const d=document.createElement('span');const v=ic(s);d.className='cr1l2-col'+(v>0.07?' ok':'');d.textContent='col '+(i+1)+': IC '+v.toFixed(3).replace('.',',')+' → '+A[ks[i]];ct.appendChild(d);});
+  const clave=ks.map(k=>A[k]).join('');
+  $('#cr1l2-clave').textContent=clave;
+  $('#cr1l2-txt').textContent=descifra(L,ks).slice(0,150)+'…';
+  const mi=IC[L-1];const o=$('#cr1l2-out');o.textContent='';const sp=document.createElement('span');
+  let tx='Con L = '+L+': IC medio = '+mi.toFixed(4).replace('.',',')+'. ';
+  if(mi>0.07)tx+='Cerca del 0,077 del español: cada columna es un solo César, así que L es la longitud de la clave o un múltiplo suyo. Clave que sale: '+clave+(L>4&&clave.startsWith('BETO')?' (BETO repetida: la clave real es la más corta).':'. ');
+  else if(mi>0.05)tx+='Entre el azar y el español: la longitud es un divisor de la real o se queda corta (cada columna mezcla varios Césares). ';
+  else tx+='Cerca del azar (0,0385) y lejos del español: las columnas mezclan desplazamientos distintos, el texto descifrado no tiene sentido.';
+  sp.textContent=tx;o.appendChild(sp);
+}
+$('#cr1l2-L').addEventListener('input',pinta);
+$('#cr1l2-mejor').addEventListener('click',()=>{let b=1;for(let L=1;L<=12;L++)if(IC[L-1]>IC[b-1]+0.0005)b=L;$('#cr1l2-L').value=b;pinta();});
+$('#cr1l2-uno').addEventListener('click',()=>{$('#cr1l2-L').value=1;pinta();});
+pinta();
+})();
+</script>
+</body>
+</html>

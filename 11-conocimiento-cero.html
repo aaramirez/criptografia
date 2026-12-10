@@ -1,0 +1,815 @@
+<!doctype html>
+<html lang="es">
+<head>
+<!-- Google Tag Manager -->
+<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','GTM-KX76XF8R');</script>
+<!-- End Google Tag Manager -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Conocimiento cero · Criptografía · Criptografía</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Las primitivas criptográficas, su matemática y sus protocolos: seguridad demostrable, AES y sus modos, funciones hash y MAC, Diffie-Hellman, RSA, curvas elípticas, firmas, TLS 1.3, pruebas de conocimiento cero y criptografía poscuántica.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400;1,8..60,600&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.css" integrity="sha384-nB0miv6/jRmo5UMMR1wu3Gz6NLsoTkbqJghGIsx//Rlm+ZU03BU6SQNC66uf4l5+" crossorigin="anonymous" referrerpolicy="no-referrer">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.js" integrity="sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-KX76XF8R"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->
+<div class="wrap" data-page="conocimiento-cero">
+<header class="topbar"><a class="brand" href="index.html"><b>Criptografía</b></a><span class="eyebrow">Curso visual e interactivo · Computación</span><a class="al-sitio" href="https://aaramirez.github.io/">← Todos los cursos</a></header>
+<div class="layout">
+<nav class="toc" id="toc" aria-label="Ruta de aprendizaje"></nav>
+<main>
+<header class="page-head"><span class="num">CAPÍTULO 11 DE 12</span><h1>Pruebas de conocimiento cero y cómputo entre varios</h1><p class="lede">Hasta ahora, para convencer a alguien de que sabías un secreto había que enseñárselo o, como mucho, usarlo delante de él: la contraseña viaja, la clave firma. Este capítulo muestra algo que parece imposible: demostrar que sabes una clave, un coloreo o un cómputo sin que quien te escucha aprenda nada de ello salvo que es cierto. Verás primero la idea con una cueva, la reescribirás con aritmética modular en el protocolo de Schnorr (con la demostración completa), la volverás una firma con el truco de Fiat y Shamir, la extenderás a todo problema difícil con un coloreo de grafos y recorrerás qué hacen hoy los SNARK y los STARK. Cierra con el reparto de secretos de Shamir y el cómputo entre varios, donde nadie ve el dato de nadie y todos calculan el total.</p></header>
+<p class="aviso-curado" role="note">El material de Computación está en proceso de curado: puede tener errores.</p>
+<section><h2>La cueva de Alí Babá: completitud, solidez y conocimiento cero</h2><div class="prose"><p>Imagina que Alicia conoce la palabra que abre una puerta mágica y quiere convencer a Beto de que la sabe, <b>sin decírsela</b> y sin que él pueda repetirla después ante nadie. Si la dice, Beto ya la sabe. Si hace abrir la puerta delante de él, Beto la ve abrirse pero eso no prueba nada que no pudiera ser un truco. Quisquater y sus colegas (<a href="https://link.springer.com/chapter/10.1007/0-387-34805-0_60" target="_blank" rel="noopener">«How to explain zero-knowledge protocols to your children»</a>, 1989) lo contaron con una cueva.</p></div><div class="analogia"><b>Imagínalo así</b><p>La cueva tiene forma de anillo: una sola entrada, dos pasillos, A y B, que se juntan al fondo en una puerta cerrada con una palabra secreta. Alicia entra por uno de los dos <b>sin que Beto vea por cuál</b>. Beto, que espera en la entrada, grita al azar «¡sal por A!» o «¡sal por B!». Si Alicia sabe la palabra, siempre sale por donde él pide: si entró por el otro lado, abre la puerta y cruza. Si no la sabe, solo sale bien cuando entró por el lado que Beto pidió, lo que ocurre la mitad de las veces. Tras diez rondas una mentirosa tiene una probabilidad entre 1024 de no haber fallado nunca.</p></div><figure class="fig fig-esquema" id="11-diagrama-1"><div class="lienzo"><svg viewBox="0 0 900 480" style="min-width:760px" role="img" aria-label="La cueva de Alí Babá. Una cueva en forma de anillo con dos pasillos, A y B, que se juntan al fondo en una puerta que solo abre una palabra secreta. Paso 1: Alicia, la probadora, entra por A o por B sin que Beto, el verificador, la vea. Paso 2: Beto se queda en la entrada y grita un lado al azar. Paso 3: Alicia sale por ese lado; si sabe la palabra, siempre puede, y si no, solo si entró por ese lado, con probabilidad un medio. Paso 4: se repite k veces y la probabilidad de que una mentirosa pase todas es uno entre dos a la k. Abajo, las tres propiedades: completitud, solidez y conocimiento cero." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f111-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f111-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker><marker id="f111-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f111-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f111-l" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--line)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">LA CUEVA DE ALÍ BABÁ</text>
+<path d="M200 250 C 70 250, 60 70, 200 70" fill="none" style="stroke:var(--line);stroke-width:22"/>
+<path d="M200 250 C 70 250, 60 70, 200 70" fill="none" style="stroke:var(--muted);stroke-width:1.4;stroke-dasharray:3 5"/>
+<path d="M200 250 C 330 250, 340 70, 200 70" fill="none" style="stroke:var(--line);stroke-width:22"/>
+<path d="M200 250 C 330 250, 340 70, 200 70" fill="none" style="stroke:var(--muted);stroke-width:1.4;stroke-dasharray:3 5"/>
+<text x="70" y="164" class="t t t-b" text-anchor="middle" style="font-size:20px">A</text>
+<text x="330" y="164" class="t t t-b" text-anchor="middle" style="font-size:20px">B</text>
+<rect x="176" y="38" width="48" height="30" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="200" y="57" class="t t-s t-b" text-anchor="middle">puerta</text>
+<text x="232" y="57" class="t t-xs t-m" text-anchor="start">se abre con la palabra secreta</text>
+<circle cx="200" cy="262" r="9" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="200" y="294" class="t t-s t-b" text-anchor="middle" style="fill:var(--good)">Beto, en la entrada</text>
+<circle cx="88" cy="190" r="9" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="88" y="214" class="t t-xs" text-anchor="middle" style="fill:var(--accent)">Alicia</text>
+<line x1="200" y1="252" x2="130" y2="200" style="stroke:var(--good);stroke-width:1.8" stroke-dasharray="5 4" marker-end="url(#f111-g)"/>
+<text x="236" y="200" class="t t-s t-b" text-anchor="middle" style="fill:var(--good)">«sal por A»</text>
+<circle cx="470" cy="70" r="11" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="470" y="74" class="t t-s t-b" text-anchor="middle">1</text>
+<text x="494" y="66" class="t t-s t-b" text-anchor="start">Alicia entra por A o por B</text>
+<text x="494" y="84" class="t t-s t-m" text-anchor="start">Beto no la ve: espera en la entrada</text>
+<circle cx="470" cy="132" r="11" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="470" y="136" class="t t-s t-b" text-anchor="middle">2</text>
+<text x="494" y="128" class="t t-s t-b" text-anchor="start">Beto grita un lado al azar</text>
+<text x="494" y="146" class="t t-s t-m" text-anchor="start">«sal por A» o «sal por B»</text>
+<circle cx="470" cy="194" r="11" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="470" y="198" class="t t-s t-b" text-anchor="middle">3</text>
+<text x="494" y="190" class="t t-s t-b" text-anchor="start">Alicia sale por ese lado</text>
+<text x="494" y="208" class="t t-s t-m" text-anchor="start">con la palabra: siempre; sin ella: la mitad de las veces</text>
+<circle cx="470" cy="256" r="11" class="caja"/>
+<text x="470" y="260" class="t t-s t-b" text-anchor="middle">4</text>
+<text x="494" y="252" class="t t-s t-b" text-anchor="start">Se repite k veces</text>
+<text x="494" y="270" class="t t-s t-m" text-anchor="start">una mentirosa pasa todas con probabilidad 1/2^k</text>
+<rect x="20" y="340" width="280" height="112" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="160" y="382" class="t t-s t-b" text-anchor="middle">Completitud</text>
+<text x="160" y="400" class="t t-s" text-anchor="middle">Si Alicia sabe la palabra y Beto es honesto,</text>
+<text x="160" y="418" class="t t-s" text-anchor="middle">Beto siempre acepta.</text>
+<rect x="315" y="340" width="280" height="112" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="455" y="382" class="t t-s t-b" text-anchor="middle">Solidez</text>
+<text x="455" y="400" class="t t-s" text-anchor="middle">Si Alicia no la sabe, Beto la rechaza</text>
+<text x="455" y="418" class="t t-s" text-anchor="middle">con probabilidad 1 − 1/2^k.</text>
+<rect x="610" y="340" width="280" height="112" rx="6" class="caja"/>
+<text x="750" y="382" class="t t-s t-b" text-anchor="middle">Conocimiento cero</text>
+<text x="750" y="400" class="t t-s" text-anchor="middle">Beto no aprende la palabra: una grabación</text>
+<text x="750" y="418" class="t t-s" text-anchor="middle">falsa, hecha sin ella, es indistinguible.</text>
+</svg></div><figcaption><b>La cueva y las tres propiedades.</b> Alicia entra por A o por B sin que Beto la vea; Beto grita un lado al azar; Alicia sale por ese lado (siempre si sabe la palabra, la mitad de las veces si no). Se repite <span class="math">k</span> veces. Debajo, las tres propiedades que definen una prueba de conocimiento cero: completitud, solidez y conocimiento cero.</figcaption></figure><div class="prose"><p>Las tres propiedades que se buscan, definidas para cualquier prueba interactiva entre una <b>probadora</b> (<i>prover</i>) y un <b>verificador</b> (<i>verifier</i>):</p><ul><li><b>Completitud</b> (<i>completeness</i>): si el enunciado es cierto y las dos partes siguen el protocolo, el verificador acepta. En la cueva, si Alicia sabe la palabra, nunca falla.</li><li><b>Solidez</b> (<i>soundness</i>): si el enunciado es falso, ninguna probadora, por astuta que sea, convence al verificador salvo con probabilidad despreciable. En la cueva, <span class="math">2^{-k}</span>.</li><li><b>Conocimiento cero</b> (<i>zero knowledge</i>): el verificador no aprende nada más que la verdad del enunciado. La definición es precisa y bella: existe un <b>simulador</b> (<i>simulator</i>), un algoritmo que <b>no conoce el secreto</b>, capaz de fabricar conversaciones que un observador no distingue de las reales. Si se pueden fabricar sin el secreto, las reales no pueden contenerlo.</li></ul><p>Mira cómo se fabrica en la cueva. Un guionista que no sabe la palabra graba una «prueba»: entra por un lado al azar, <b>adivina</b> qué pedirá Beto y, si adivinó, graba; si no, <b>rebobina</b> y repite hasta acertar. Cada ronda de la grabación acaba con «Alicia sale por donde Beto pidió», idéntica a la real. En promedio necesita dos tomas por ronda. Esa grabación no vale nada como prueba para un tercero, porque él sabe que se puede hacer sin la palabra: de ahí que Beto, aunque grabe todo, no pueda usarla para presumir de que Alicia sabe. Esa técnica, el <b>rebobinado</b> (<i>rewinding</i>), es la herramienta de todas las demostraciones de conocimiento cero que verás. Las tres propiedades vienen de Goldwasser, Micali y Rackoff (1985).</p></div><div class="lab" id="11-lab-1"><div class="lab-title"><span class="tag">Laboratorio</span><h3>La cueva: haz de verificador y mira cómo cae la probabilidad de que Alicia mienta, ronda tras ronda</h3></div><p class="hint">Elige si Alicia sabe la palabra o miente y pide por qué lado debe salir. Una mentirosa que entra al azar sale bien solo la mitad de las veces: la barra y el número muestran su probabilidad de seguir en pie, <span class="math">2^{-n}</span>. Prueba tres cosas. Primero, pide siempre «A»: la mentirosa que <b>adivina tu costumbre</b> entra siempre por A y no la pillas nunca; la solidez exige que elijas al azar. Segundo, pulsa «Simular 1000 mentirosas»: tras <span class="math">n</span> rondas quedan cerca de <span class="math">1000/2^n</span>. Tercero, mira los dos paneles de abajo: tu grabación y una fabricada sin el secreto son indistinguibles, que es el conocimiento cero.</p><style>
+[id="11-lab-1"] .cr11l1-caja{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px;min-width:0}
+[id="11-lab-1"] .cr11l1-rot{font:700 .7rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin:0 0 6px}
+[id="11-lab-1"] .cr11l1-sv{overflow-x:auto;max-width:100%}
+[id="11-lab-1"] svg.cr11l1-svg{display:block;width:100%;max-width:520px;margin:0 auto;height:auto;font-family:var(--f-display)}
+[id="11-lab-1"] .cr11l1-pan{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;align-items:start;margin-top:12px}
+[id="11-lab-1"] .cr11l1-cue{fill:none;stroke:var(--line);stroke-width:26;stroke-linecap:round}
+[id="11-lab-1"] .cr11l1-cue.sel{stroke:var(--accent-soft)}
+[id="11-lab-1"] .cr11l1-bor{fill:none;stroke:var(--muted);stroke-width:1.4}
+[id="11-lab-1"] .cr11l1-pu{fill:var(--card);stroke:var(--ink);stroke-width:1.5}
+[id="11-lab-1"] .cr11l1-pu.ab{fill:var(--good-soft);stroke:var(--good)}
+[id="11-lab-1"] .cr11l1-pu.ce{fill:var(--warm-soft);stroke:var(--warm)}
+[id="11-lab-1"] .cr11l1-tx{fill:var(--ink);font:600 12px var(--f-display)}
+[id="11-lab-1"] .cr11l1-ts{fill:var(--muted);font:500 10.5px var(--f-display)}
+[id="11-lab-1"] .cr11l1-al{fill:var(--accent);stroke:var(--card);stroke-width:2}
+[id="11-lab-1"] .cr11l1-lis{list-style:none;margin:0;padding:0;font:500 .8rem var(--f-mono);display:grid;gap:3px}
+[id="11-lab-1"] .cr11l1-lis li{padding:2px 8px;border-radius:6px;background:var(--paper)}
+[id="11-lab-1"] .cr11l1-lis li.no{background:var(--warm-soft);font-weight:700}
+[id="11-lab-1"] .cr11l1-lis li.tm{color:var(--muted)}
+[id="11-lab-1"] .cr11l1-tbl{width:100%;font:500 .76rem var(--f-mono);border-collapse:collapse}
+[id="11-lab-1"] .cr11l1-tbl th,[id="11-lab-1"] .cr11l1-tbl td{padding:2px 6px;border-bottom:1px solid var(--line);text-align:right}
+[id="11-lab-1"] .cr11l1-tbl th{font:700 .68rem var(--f-display);color:var(--muted)}
+[id="11-lab-1"] .cr11l1-barra{display:flex;height:20px;border-radius:5px;overflow:hidden;background:var(--paper);border:1px solid var(--line)}
+[id="11-lab-1"] .cr11l1-barra i{display:block;height:100%;background:var(--warm)}
+</style>
+<div class="opciones">
+  <label>Alicia (la probadora)
+    <select id="cr11l1-sabe"><option value="si">Sabe la palabra secreta</option><option value="no" selected>No la sabe y miente</option></select>
+  </label>
+  <label>Si miente, ¿cómo elige por dónde entrar?
+    <select id="cr11l1-estr"><option value="azar" selected>Al azar</option><option value="costumbre">Adivina tu costumbre (entra por donde más pides)</option></select>
+  </label>
+</div>
+<div class="btns" role="group" aria-label="Lo que gritas desde la entrada">
+  <button type="button" class="primary" id="cr11l1-pa">Pido que salga por A</button>
+  <button type="button" class="primary" id="cr11l1-pb">Pido que salga por B</button>
+  <button type="button" class="primary" id="cr11l1-pz">Pido al azar</button>
+  <button type="button" id="cr11l1-sim">Simular 1000 mentirosas</button>
+  <button type="button" id="cr11l1-rs">Reiniciar</button>
+</div>
+<div class="cr11l1-pan">
+  <div class="cr11l1-caja"><span class="cr11l1-rot">La cueva: tú eres Beto, en la entrada</span><div class="cr11l1-sv"><svg id="cr11l1-svg" class="cr11l1-svg" viewBox="0 0 420 330" role="img" aria-label="Cueva en forma de anillo con dos pasillos, A y B, que se juntan al fondo en una puerta cerrada con una palabra secreta. Alicia entra por uno sin que se vea y Beto grita por cuál debe salir"></svg></div></div>
+  <div class="cr11l1-caja">
+    <span class="cr11l1-rot">Rondas</span><ul class="cr11l1-lis" id="cr11l1-log"></ul>
+    <span class="cr11l1-rot" style="margin-top:10px">Una mentirosa llega hasta aquí con probabilidad</span>
+    <div class="cr11l1-barra" aria-hidden="true"><i id="cr11l1-bar" style="width:100%"></i></div>
+    <div id="cr11l1-pr" class="cr11l1-ts" style="font:600 .9rem var(--f-mono);margin-top:4px"></div>
+  </div>
+</div>
+<div class="cr11l1-pan">
+  <div class="cr11l1-caja"><span class="cr11l1-rot">La grabación de Beto (lo único que puede enseñar)</span><ul class="cr11l1-lis" id="cr11l1-real"></ul></div>
+  <div class="cr11l1-caja"><span class="cr11l1-rot">Una grabación fabricada sin saber el secreto</span><ul class="cr11l1-lis" id="cr11l1-falsa"></ul></div>
+</div>
+<div class="cr11l1-caja" style="margin-top:12px"><span class="cr11l1-rot">Mil mentirosas contra un verificador que elige al azar (semilla fija)</span><div style="overflow-x:auto"><table class="cr11l1-tbl" id="cr11l1-tbl"><tr><th>Ronda</th><th>Siguen en pie</th><th>Teoría 1000/2^n</th></tr></table></div></div>
+<div class="readout texto" id="cr11l1-out" aria-live="polite"><span>Cargando…</span></div>
+<p class="hint">Elige si Alicia sabe o no la palabra y pide por qué lado debe salir. Una Alicia sin el secreto solo sale si entró por el lado que pediste. Prueba pedir siempre «A» contra la que «adivina tu costumbre»: si no eliges al azar, la solidez desaparece. La grabación fabricada se hace sin secreto: el guionista rebobina hasta que el pedido coincide con la entrada. Semilla fija: la misma secuencia en cada reinicio.</p></div><div class="prose"><p>Hay dos matices que conviene dejar claros desde ahora. Primero, la solidez de la cueva es <b>estadística</b>: una mentirosa con suerte pasa una ronda, pero la probabilidad de que pase <span class="math">k</span> seguidas baja exponencialmente. Segundo, no se debe confundir esto con las reducciones de la <a href="https://aaramirez.github.io/teoria-de-la-computacion/10-reducciones.html" target="_blank" rel="noopener">teoría de la complejidad</a>: aquellas transforman un problema en otro; aquí, el conocimiento cero es una propiedad de un <b>protocolo</b>, y la seguridad depende de una suposición criptográfica (como que el logaritmo discreto es difícil) o de un compromiso, que es lo siguiente.</p></div></section>
+<section><h2>Compromisos: guardar un valor en un sobre cerrado</h2><div class="prose"><p>Para llevar la cueva a las matemáticas falta una pieza: la probadora debe <b>comprometerse</b> con algo antes de saber qué le pedirá el verificador, como Alicia que entra por un pasillo. Un <b>compromiso</b> (<i>commitment</i>) es el equivalente digital de meter un valor en un sobre cerrado y entregarlo: el sobre esconde el valor hasta que se abra, y quien lo selló no puede cambiarlo después. Tiene dos fases, <b>comprometer</b> y <b>abrir</b>, y dos propiedades:</p><ul><li><b>Ocultamiento</b> (<i>hiding</i>): el compromiso no revela nada del valor.</li><li><b>Ligadura</b> (<i>binding</i>): quien comprometió no puede abrirlo después como un valor distinto.</li></ul><p>La construcción más simple usa un hash del capítulo 5. Para comprometer el mensaje <span class="math">m</span>, Alicia elige un valor aleatorio <span class="math">r</span> y manda <span class="math">C = H(r \parallel m)</span>. Para abrir, revela <span class="math">r</span> y <span class="math">m</span>. La ligadura sale de la resistencia a colisiones; el ocultamiento, de que <span class="math">r</span> es aleatorio y largo (sin <span class="math">r</span>, quien adivine <span class="math">m</span> en un espacio chico, como «sí» o «no», lo comprobaría probando). Hay un detalle: sin el aleatorio, comprometer un bit con el hash es inútil. Con <span class="math">m = \text{«Sí»}</span> y <span class="math">r = \text{a3f9}</span>, <span class="math">H(\text{Sí}\mid\text{a3f9})</span> empieza por <code>ce5f841916553f29</code> (con <b>SHA-256</b>, <i>Secure Hash Algorithm</i> de 256 bits, sobre los bytes UTF-8 de <code>Sí|a3f9</code>; sin la tilde daría otro valor); sin el <span class="math">r</span>, bastaría hashear «Sí» y «No» para ver cuál coincide.</p><p>Hay otra construcción, con aritmética modular, que se lleva bien con Schnorr: el <b>compromiso de Pedersen</b> (1991). En el grupo del curso (<span class="math">p = 467</span>, <span class="math">q = 233</span>, <span class="math">g = 4</span> de orden <span class="math">q</span>), alguien elige un segundo generador <span class="math">h</span> <b>sin que nadie conozca <span class="math">\log_g h</span></b>. Para este ejemplo <span class="math">h = g^{100} = 229</span> (en la vida real nadie debe saber el 100). Para comprometer <span class="math">m</span> con el aleatorio <span class="math">r</span>:</p><div class="math-display">C = g^m \cdot h^r \bmod p</div><p>Con <span class="math">m = 5</span> y <span class="math">r = 77</span>: <span class="math">C = 4^5 \cdot 229^{77} \bmod 467 = 52</span>. Es <b>perfectamente ocultador</b>: para cualquier <span class="math">m'</span> existe un <span class="math">r'</span> con <span class="math">g^{m'} h^{r'} = C</span>, así que ni con poder de cómputo infinito se sabe cuál es el <span class="math">m</span> real. Es <b>computacionalmente ligante</b>: abrir <span class="math">C</span> de dos maneras, <span class="math">(m, r)</span> y <span class="math">(m', r')</span>, da <span class="math">\log_g h = (m - m')/(r' - r)</span>, es decir, resuelve el logaritmo discreto. Con el 100 a mano se ve: <span class="math">m' = 6</span> se abre con <span class="math">r' = 70</span>, porque <span class="math">4^6 \cdot 229^{70} \bmod 467 = 52</span>. Quien no conozca el 100 no puede hacerlo. Hay una <b>dualidad</b>: el compromiso con hash es ligante y ocultador solo de forma computacional, mientras que Pedersen oculta de forma perfecta y liga de forma computacional. Ninguno puede ser perfecto en las dos cosas a la vez.</p></div></section>
+<section><h2>El protocolo de identificación de Schnorr</h2><div class="prose"><p>Ahora la cueva en aritmética. Alicia tiene un secreto <span class="math">x</span> y publica <span class="math">y = g^x \bmod p</span>. Quiere probar que <b>conoce el <span class="math">x</span></b> que corresponde a <span class="math">y</span>, sin decirlo. Con el grupo del curso (<span class="math">p = 467</span>, <span class="math">q = 233</span>, <span class="math">g = 4</span>) y <span class="math">x = 57</span>: <span class="math">y = 4^{57} \bmod 467 = 366</span>. El protocolo de <b>Schnorr</b> (1989) tiene tres mensajes:</p><ol class="steps"><li><span><b>Compromiso.</b> Alicia elige <span class="math">k</span> al azar en <span class="math">\{0, \dots, q-1\}</span> y manda <span class="math">t = g^k \bmod p</span>. Con <span class="math">k = 100</span>: <span class="math">t = 229</span>.</span></li><li><span><b>Desafío.</b> Beto elige <span class="math">c</span> al azar en <span class="math">\{0, \dots, q-1\}</span> y lo manda. Con <span class="math">c = 77</span>.</span></li><li><span><b>Respuesta.</b> Alicia manda <span class="math">s = k + c\,x \bmod q</span>. Con los números: <span class="math">s = 100 + 77 \cdot 57 \bmod 233 = 62</span>.</span></li></ol><p>Beto comprueba <span class="math">g^s \overset{?}{=} t \cdot y^c \pmod p</span>. Aquí, <span class="math">4^{62} = 250</span> y <span class="math">229 \cdot 366^{77} = 250</span>: acepta. La correspondencia con la cueva es directa: <span class="math">t</span> es el sobre en el que Alicia se comprometió (el pasillo), <span class="math">c</span> es el grito de Beto y <span class="math">s</span> es la salida.</p></div><figure class="fig fig-flujo" id="11-diagrama-2"><div class="lienzo"><svg viewBox="0 0 900 560" style="min-width:760px" role="img" aria-label="El protocolo de identificación de Schnorr con los números del curso: grupo de orden q igual a 233 dentro de los enteros módulo p igual a 467, generador g igual a 4. Alicia, la probadora, conoce x igual a 57 y publica y igual a 4 a la 57 módulo 467, que es 366. Paso 1: elige un k al azar, 100, y manda el compromiso t igual a g a la k, que es 229. Paso 2: Beto, el verificador, manda un desafío al azar c igual a 77. Paso 3: Alicia responde s igual a k más c por x módulo q, que es 62. Paso 4: Beto comprueba que g a la s, 250, es igual a t por y a la c, también 250, y acepta. Debajo, la extracción de x con dos respuestas al mismo compromiso y el simulador sin x." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f112-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f112-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker><marker id="f112-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f112-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f112-l" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--line)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">SCHNORR: PROBAR QUE CONOCES X TAL QUE Y = G^X, SIN DECIR X</text>
+<rect x="35" y="38" width="250" height="30" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="160" y="58" class="t t-s t-b" text-anchor="middle">Alicia (probadora)</text>
+<rect x="615" y="38" width="250" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="740" y="58" class="t t-s t-b" text-anchor="middle">Beto (verificador)</text>
+<line x1="160" y1="72" x2="160" y2="410" class="vida"/>
+<line x1="740" y1="72" x2="740" y2="410" class="vida"/>
+<text x="20" y="100" class="t t-s t-b" text-anchor="start" style="fill:var(--accent)">Sabe x = 57 (secreta)</text>
+<text x="20" y="117" class="t t-s t-mono" text-anchor="start">Publica y = 4^57 mod 467 = 366</text>
+<text x="880" y="100" class="t t-s t-mono" text-anchor="end">Conoce y = 366, g = 4, p = 467, q = 233</text>
+<line x1="163" y1="168" x2="737" y2="168" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#f112-a)"/>
+<circle cx="182" cy="154" r="10" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="182" y="158" class="t t-s t-b" text-anchor="middle">1</text>
+<text x="450" y="163" class="t t-xs" text-anchor="middle">compromiso: t = g^k mod p</text>
+<text x="450" y="181" class="t t-xs t-m" text-anchor="middle">k = 100 al azar (secreto); t = 4^100 mod 467 = 229</text>
+<line x1="737" y1="238" x2="163" y2="238" style="stroke:var(--good);stroke-width:1.8" marker-end="url(#f112-g)"/>
+<circle cx="718" cy="224" r="10" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="718" y="228" class="t t-s t-b" text-anchor="middle">2</text>
+<text x="450" y="233" class="t t-xs" text-anchor="middle">desafío: c al azar en {0, …, q−1}</text>
+<text x="450" y="251" class="t t-xs t-m" text-anchor="middle">c = 77</text>
+<line x1="163" y1="308" x2="737" y2="308" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#f112-a)"/>
+<circle cx="182" cy="294" r="10" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="182" y="298" class="t t-s t-b" text-anchor="middle">3</text>
+<text x="450" y="303" class="t t-xs" text-anchor="middle">respuesta: s = k + c·x mod q</text>
+<text x="450" y="321" class="t t-xs t-m" text-anchor="middle">s = 100 + 77·57 mod 233 = 62</text>
+<rect x="380" y="340" width="360" height="52" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="560" y="362.5" class="t t-s t-b" text-anchor="middle">4. Beto comprueba g^s = t · y^c (mod p)</text>
+<text x="560" y="377.5" class="t t-s" text-anchor="middle">4^62 = 250   y   229 · 366^77 = 250: acepta</text>
+<rect x="20" y="420" width="280" height="126" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="32" y="451" class="t t-s t-b" text-anchor="start">Solidez (extractor)</text>
+<text x="32" y="469" class="t t-s" text-anchor="start">Dos respuestas al mismo t con c ≠ c':</text>
+<text x="32" y="487" class="t t-s" text-anchor="start">x = (s − s')/(c − c') mod q</text>
+<text x="32" y="505" class="t t-s" text-anchor="start">c' = 200 → s' = 83:</text>
+<text x="32" y="523" class="t t-s" text-anchor="start">(62 − 83)/(77 − 200) = 57</text>
+<rect x="310" y="420" width="280" height="126" rx="6" class="caja"/>
+<text x="322" y="451" class="t t-s t-b" text-anchor="start">Conocimiento cero (simulador)</text>
+<text x="322" y="469" class="t t-s" text-anchor="start">Sin x: elige s = 90 y c = 150 y</text>
+<text x="322" y="487" class="t t-s" text-anchor="start">fija t = g^s · y^(−c) = 69.</text>
+<text x="322" y="505" class="t t-s" text-anchor="start">Pasa la comprobación: 4^90 = 364</text>
+<text x="322" y="523" class="t t-s" text-anchor="start">= 69 · 366^150: indistinguible.</text>
+<rect x="600" y="420" width="280" height="126" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="612" y="451" class="t t-s t-b" text-anchor="start">Qué NO viaja</text>
+<text x="612" y="469" class="t t-s" text-anchor="start">x ni k. Solo t, c, s:</text>
+<text x="612" y="487" class="t t-s" text-anchor="start">con k al azar, s es uniforme</text>
+<text x="612" y="505" class="t t-s" text-anchor="start">y no dice nada de x.</text>
+<text x="612" y="523" class="t t-s" text-anchor="start">Si k se repite, x se escapa.</text>
+</svg></div><figcaption><b>Schnorr con los números del curso.</b> Alicia conoce <span class="math">x = 57</span> y publica <span class="math">y = 366</span>. (1) <span class="math">t = 4^{100} = 229</span>; (2) <span class="math">c = 77</span>; (3) <span class="math">s = 62</span>; (4) Beto comprueba <span class="math">4^{62} = 250 = 229 \cdot 366^{77}</span>. Abajo, las tres propiedades hechas cuenta: el extractor que recupera <span class="math">x</span> de dos respuestas, el simulador que fabrica una conversación válida sin <span class="math">x</span>, y lo que no viaja.</figcaption></figure><div class="prose"><p>Las tres propiedades, <b>demostradas</b>:</p><p><b>Completitud.</b> Si Alicia sigue el protocolo, <span class="math">g^s = g^{k + c x} = g^k \cdot (g^x)^c = t \cdot y^c</span>. El exponente se reduce módulo <span class="math">q</span> porque <span class="math">g</span> tiene orden <span class="math">q</span>.</p><p><b>Solidez (extracción por dos conversaciones).</b> Supón que una probadora cualquiera convence a Beto con probabilidad no despreciable. Se la corre una vez, obtiene <span class="math">(t, c, s)</span>; se <b>rebobina</b> hasta justo después de que mandó <span class="math">t</span> y se le pide otro desafío <span class="math">c' \neq c</span>, obteniendo <span class="math">(t, c', s')</span> con el <b>mismo</b> <span class="math">t</span>. Ambas aceptan, así que <span class="math">g^s = t\,y^c</span> y <span class="math">g^{s'} = t\,y^{c'}</span>. Dividiéndolas, <span class="math">g^{s - s'} = y^{c - c'}</span>, y como <span class="math">c - c'</span> es invertible módulo <span class="math">q</span> (es primo),</p><div class="math-display">x = (s - s')\,(c - c')^{-1} \bmod q.</div><p>La probadora <b>conocía</b> <span class="math">x</span>: lo acabamos de sacar de ella. Con números: con el mismo <span class="math">k = 100</span> y <span class="math">c' = 200</span>, <span class="math">s' = 100 + 200 \cdot 57 \bmod 233 = 83</span> y <span class="math">(62 - 83)(77 - 200)^{-1} \bmod 233 = 57</span>. Esta propiedad, que dos respuestas a un mismo compromiso delatan el secreto, se llama <b>solidez especial</b> (<i>special soundness</i>) y es la versión exacta de «si no sabe, la cueva la pilla».</p><p><b>Conocimiento cero (frente a un verificador honesto).</b> El simulador no conoce <span class="math">x</span>: elige <span class="math">c</span> y <span class="math">s</span> al azar y <b>fija</b> <span class="math">t = g^s\,y^{-c} \bmod p</span>. Con <span class="math">c = 150</span> y <span class="math">s = 90</span> sale <span class="math">t = 69</span> y la comprobación pasa: <span class="math">4^{90} = 364 = 69 \cdot 366^{150}</span>. La conversación <span class="math">(69, 150, 90)</span> es válida y la forma de fabricarla no usó <span class="math">x</span>. Y su distribución es <b>la misma</b> que la real: en una conversación real, <span class="math">c</span> es uniforme, <span class="math">s = k + c x</span> es uniforme porque <span class="math">k</span> lo es (tapa a <span class="math">x</span> como una libreta de un solo uso) y <span class="math">t</span> queda determinado por los dos. En la simulada, <span class="math">c</span> y <span class="math">s</span> son uniformes y <span class="math">t</span> queda determinado igual. Es un conocimiento cero para verificador honesto (<b>HVZK</b>, <i>honest-verifier zero knowledge</i>); contra uno tramposo que elija <span class="math">c</span> según <span class="math">t</span> hay que enrollar más el protocolo, pero para lo que sigue basta con esto.</p><p>Ten presente un detalle que casi derribó firmas reales. <b><span class="math">k</span> debe ser nuevo y aleatorio cada vez.</b> Si Alicia usa el mismo <span class="math">k</span> para dos desafíos, cualquiera que vea las dos respuestas aplica el extractor y sale <span class="math">x</span>: es la misma ruptura que el <i>nonce</i> repetido de <b>ECDSA</b> (<i>Elliptic Curve Digital Signature Algorithm</i>) del <a href="09-firmas-digitales.html">capítulo 9</a>, con la misma fórmula.</p></div></section>
+<section><h2>Fiat-Shamir: de interactiva a no interactiva</h2><div class="prose"><p>Schnorr necesita a Beto en vivo y que su desafío sea realmente aleatorio. Fiat y Shamir (1986) encontraron un truco que lo evita: que el desafío no lo elija Beto sino <b>una función hash</b> aplicada a lo que Alicia acaba de mandar. Si el hash se comporta como un oráculo aleatorio, Alicia no puede elegir <span class="math">t</span> para que salga un <span class="math">c</span> cómodo: cualquier cambio de <span class="math">t</span> cambia <span class="math">c</span> a algo imprevisible.</p><div class="math-display">c = H(g, y, t, \text{mensaje}), \quad s = k + c\,x \bmod q</div><p>Alicia manda el par <span class="math">(t, s)</span> y Beto recalcula <span class="math">c</span> con el mismo hash y comprueba <span class="math">g^s = t\,y^c</span>. Con los números del curso y el mensaje <code>Paga $100 a Beto</code>, <span class="math">c = 132</span> (SHA-256 módulo <span class="math">q</span>) y <span class="math">s = 168</span>; la comprobación <span class="math">4^{168} = 356 = 229 \cdot 366^{132}</span> pasa. Lo que Alicia manda es una <b>firma de Schnorr</b>: una prueba de que conoce <span class="math">x</span> <b>atada a un mensaje</b> y que cualquiera puede verificar sin hablar con ella. Es la raíz de <b>EdDSA</b> (<i>Edwards-curve Digital Signature Algorithm</i>, capítulo 9) y de las firmas Schnorr que usa Bitcoin desde 2021.</p><p>Un detalle para quien compare con el capítulo 9: allí el mismo mensaje daba <span class="math">e = 10</span> y aquí <span class="math">c = 132</span>. No es un error: las entradas del hash difieren (allí <span class="math">H(r \,\|\, m)</span> con <span class="math">k = 150</span> y <span class="math">r = 317</span>; aquí <span class="math">H(g, y, t, m)</span> con <span class="math">k = 100</span> y <span class="math">t = 229</span>), y otro hash o un compromiso distinto dan otro desafío. Lo que cuenta es que el mismo <span class="math">c</span> se recalcule al verificar.</p></div><figure class="fig fig-comparacion" id="11-diagrama-3"><div class="lienzo"><svg viewBox="0 0 900 520" style="min-width:760px" role="img" aria-label="De una prueba interactiva a una no interactiva con Fiat-Shamir. A la izquierda, Schnorr interactivo: Alicia manda t, Beto contesta con un desafío c al azar y Alicia responde s; tres mensajes y Beto debe estar presente. A la derecha, Fiat-Shamir: Alicia calcula ella misma el desafío como el hash de g, y, t y del mensaje Paga 100 dólares a Beto, c igual a 132 con los números del curso, responde s igual a 168 y manda la pareja t, s. Beto recalcula el desafío con el hash y comprueba la misma ecuación. El resultado es una firma de Schnorr: una prueba atada al mensaje." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f113-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f113-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker><marker id="f113-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f113-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f113-l" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--line)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">FIAT-SHAMIR: EL HASH HACE DE VERIFICADOR</text>
+<rect x="20" y="40" width="425" height="420" rx="6" class="caja"/>
+<rect x="455" y="40" width="425" height="420" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="34" y="62" class="t t-s t-b" text-anchor="start">Interactivo: Beto elige el desafío</text>
+<text x="469" y="62" class="t t-s t-b" text-anchor="start" style="fill:var(--accent)">No interactivo: el hash elige el desafío</text>
+<rect x="35" y="80" width="130" height="30" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="100" y="100" class="t t-s t-b" text-anchor="middle">Alicia</text>
+<rect x="305" y="80" width="130" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="370" y="100" class="t t-s t-b" text-anchor="middle">Beto</text>
+<line x1="100" y1="114" x2="100" y2="330" class="vida"/>
+<line x1="370" y1="114" x2="370" y2="330" class="vida"/>
+<line x1="103" y1="150" x2="367" y2="150" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#f113-a)"/>
+<circle cx="122" cy="136" r="10" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="122" y="140" class="t t-s t-b" text-anchor="middle">1</text>
+<text x="235" y="145" class="t t-xs" text-anchor="middle">t = g^k</text>
+<line x1="367" y1="205" x2="103" y2="205" style="stroke:var(--good);stroke-width:1.8" marker-end="url(#f113-g)"/>
+<circle cx="348" cy="191" r="10" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="348" y="195" class="t t-s t-b" text-anchor="middle">2</text>
+<text x="235" y="200" class="t t-xs" text-anchor="middle">c al azar</text>
+<line x1="103" y1="260" x2="367" y2="260" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#f113-a)"/>
+<circle cx="122" cy="246" r="10" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="122" y="250" class="t t-s t-b" text-anchor="middle">3</text>
+<text x="235" y="255" class="t t-xs" text-anchor="middle">s = k + c·x mod q</text>
+<text x="34" y="316" class="t t-s" text-anchor="start">Tres mensajes. Beto debe estar presente</text>
+<text x="34" y="334" class="t t-s" text-anchor="start">y su desafío debe ser realmente aleatorio.</text>
+<rect x="480" y="80" width="150" height="30" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="555" y="100" class="t t-s t-b" text-anchor="middle">Alicia</text>
+<rect x="725" y="80" width="150" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="800" y="100" class="t t-s t-b" text-anchor="middle">Beto</text>
+<line x1="555" y1="114" x2="555" y2="330" class="vida"/>
+<line x1="800" y1="114" x2="800" y2="330" class="vida"/>
+<rect x="470" y="128" width="205" height="74" rx="6" class="caja"/>
+<text x="478" y="145" class="t t-xs t-b" text-anchor="start">Alicia calcula sola:</text>
+<text x="478" y="161" class="t t-xs" text-anchor="start">t = 4^100 mod 467 = 229</text>
+<text x="478" y="177" class="t t-xs" text-anchor="start">c = H(g, y, t, mensaje) = 132</text>
+<text x="478" y="193" class="t t-xs" text-anchor="start">s = 100 + 132·57 mod 233 = 168</text>
+<line x1="558" y1="236" x2="797" y2="236" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#f113-a)"/>
+<circle cx="577" cy="222" r="10" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="577" y="226" class="t t-s t-b" text-anchor="middle">1</text>
+<text x="677.5" y="231" class="t t-xs" text-anchor="middle">manda (t, s) y el mensaje</text>
+<text x="677.5" y="249" class="t t-xs t-m" text-anchor="middle">«Paga $100 a Beto»</text>
+<rect x="704" y="262" width="168" height="60" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="712" y="280" class="t t-xs t-b" text-anchor="start">Beto recalcula</text>
+<text x="712" y="296" class="t t-xs" text-anchor="start">c = H(g, y, t, mensaje)</text>
+<text x="712" y="312" class="t t-xs" text-anchor="start">4^168 = 356 = t·y^c: acepta</text>
+<rect x="20" y="474" width="860" height="36" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="450" y="496" class="t t-s" text-anchor="middle">El hash H (por ejemplo SHA-256, módulo q) debe incluir g, y, t y el mensaje: si omite algo, hay ataques (sección «Fiat-Shamir»).</text>
+</svg></div><figcaption><b>Fiat-Shamir.</b> A la izquierda, Schnorr interactivo: tres mensajes y Beto debe estar presente. A la derecha, Alicia calcula ella misma el desafío como un hash de <span class="math">g</span>, <span class="math">y</span>, <span class="math">t</span> y el mensaje y manda solo <span class="math">(t, s)</span>: nadie tiene que estar en línea y la prueba queda atada al mensaje.</figcaption></figure><div class="prose"><p>El detalle fino es <b>qué meter en el hash</b>. Si Alicia deja fuera el mensaje, la prueba sirve para cualquier texto. Si deja fuera <span class="math">y</span> o <span class="math">g</span> (la «versión débil» de Fiat-Shamir), hay ataques reales: varias implementaciones de pruebas de conocimiento cero fueron rotas porque el hash no incluía todo lo que el verificador había visto. Toda Fiat-Shamir necesita además que el hash sea tratado como un oráculo aleatorio, una suposición del capítulo 5 que no se puede demostrar con una función concreta pero que ha sobrevivido décadas. Y la ganancia es enorme: la prueba <b>no interactiva</b> se puede publicar, guardar y verificar mil veces, que es lo que se necesita en una cadena de bloques.</p></div></section>
+<section><h2>Coloreo de grafos: todo problema en NP tiene una prueba de conocimiento cero</h2><div class="prose"><p>Schnorr prueba un enunciado concreto sobre logaritmos. ¿Hay una prueba de conocimiento cero para <b>cualquier</b> enunciado difícil? Goldreich, Micali y Wigderson (1986, publicado en 1991) demostraron que sí: si existen compromisos, <b>todo problema de NP</b> (<i>Nondeterministic Polynomial time</i>, aquellos cuya solución se comprueba rápido) tiene una prueba de conocimiento cero. Para eso basta una prueba del <b>3-coloreo</b> de un grafo, porque el 3-coloreo es NP-completo (la <a href="https://aaramirez.github.io/teoria-de-la-computacion/12-np-completitud.html" target="_blank" rel="noopener">completitud NP</a> permite traducir cualquier otro problema a él).</p><p>Usa el mapa de Ciudad Ejemplo: ocho barrios (vértices) y catorce avenidas (aristas). Alicia dice que <b>sabe colorear los barrios con tres colores</b> de modo que dos barrios unidos por una avenida tengan colores distintos (un coloreo propio, para repartir tres tipos de antena sin que dos barrios vecinos usen la misma). No quiere mostrar el coloreo, que es el secreto. Una ronda:</p><ol class="steps"><li><span>Alicia <b>permuta los tres colores al azar</b> (por ejemplo, azul pasa a verde, verde a rojo y rojo a azul) y mete el color de cada barrio en un <b>sobre sellado</b> (un compromiso de cada color).</span></li><li><span>Beto elige <b>una avenida al azar</b> (dos barrios unidos).</span></li><li><span>Alicia <b>abre los dos sobres</b> de esa avenida y solo esos.</span></li><li><span>Beto comprueba que los dos colores son <b>distintos</b>.</span></li></ol></div><figure class="fig fig-flujo" id="11-diagrama-4"><div class="lienzo"><svg viewBox="0 0 900 545" style="min-width:760px" role="img" aria-label="Prueba de conocimiento cero de que un grafo se puede colorear con tres colores, con el mapa de Ciudad Ejemplo: ocho barrios y catorce avenidas. A la izquierda, el grafo con todos los barrios en sobres cerrados salvo los dos de la avenida escogida, La Vega y San Rafael, que se abren: tienen colores distintos. Paso 1: Alicia permuta los tres colores al azar y mete el color de cada barrio en un sobre sellado, que es un compromiso. Paso 2: Beto escoge una avenida al azar, aquí La Vega con San Rafael. Paso 3: Alicia abre los dos sobres. Paso 4: Beto comprueba que los colores son distintos. Si el coloreo fuera inválido, alguna avenida tendría dos colores iguales y Beto la escogería con probabilidad al menos uno entre catorce." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f114-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f114-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker><marker id="f114-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f114-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f114-l" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--line)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">COLOREO DE GRAFOS: UNA RONDA DE LA PRUEBA</text>
+<line x1="150" y1="280" x2="110" y2="120" style="stroke:var(--line);stroke-width:1.8"/>
+<line x1="150" y1="280" x2="310" y2="180" style="stroke:var(--line);stroke-width:1.8"/>
+<line x1="150" y1="280" x2="310" y2="340" style="stroke:var(--line);stroke-width:1.8"/>
+<line x1="150" y1="280" x2="190" y2="440" style="stroke:var(--line);stroke-width:1.8"/>
+<line x1="110" y1="120" x2="310" y2="180" style="stroke:var(--line);stroke-width:1.8"/>
+<line x1="110" y1="120" x2="630" y2="120" style="stroke:var(--line);stroke-width:1.8"/>
+<line x1="310" y1="180" x2="310" y2="340" style="stroke:var(--line);stroke-width:1.8"/>
+<line x1="310" y1="340" x2="190" y2="440" style="stroke:var(--line);stroke-width:1.8"/>
+<line x1="310" y1="340" x2="490" y2="260" style="stroke:var(--accent);stroke-width:4"/>
+<line x1="190" y1="440" x2="510" y2="440" style="stroke:var(--line);stroke-width:1.8"/>
+<line x1="490" y1="260" x2="510" y2="440" style="stroke:var(--line);stroke-width:1.8"/>
+<line x1="490" y1="260" x2="630" y2="120" style="stroke:var(--line);stroke-width:1.8"/>
+<line x1="510" y1="440" x2="630" y2="120" style="stroke:var(--line);stroke-width:1.8"/>
+<line x1="310" y1="180" x2="490" y2="260" style="stroke:var(--line);stroke-width:1.8"/>
+<circle cx="110" cy="120" r="17" class="caja"/>
+<text x="110" y="124" class="t t-s t-b" text-anchor="middle">?</text>
+<text x="110" y="154" class="t t-xs" text-anchor="middle">Puerto</text>
+<circle cx="310" cy="180" r="17" class="caja"/>
+<text x="310" y="184" class="t t-s t-b" text-anchor="middle">?</text>
+<text x="310" y="214" class="t t-xs" text-anchor="middle">Mirador</text>
+<circle cx="630" cy="120" r="17" class="caja"/>
+<text x="630" y="124" class="t t-s t-b" text-anchor="middle">?</text>
+<text x="630" y="154" class="t t-xs" text-anchor="middle">Bellavista</text>
+<circle cx="490" cy="260" r="17" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="490" y="264" class="t t-s t-b" text-anchor="middle">3</text>
+<text x="490" y="294" class="t t-xs" text-anchor="middle">San Rafael</text>
+<circle cx="150" cy="280" r="17" class="caja"/>
+<text x="150" y="284" class="t t-s t-b" text-anchor="middle">?</text>
+<text x="150" y="314" class="t t-xs" text-anchor="middle">Centro</text>
+<circle cx="310" cy="340" r="17" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="310" y="344" class="t t-s t-b" text-anchor="middle">1</text>
+<text x="310" y="374" class="t t-xs" text-anchor="middle">La Vega</text>
+<circle cx="190" cy="440" r="17" class="caja"/>
+<text x="190" y="444" class="t t-s t-b" text-anchor="middle">?</text>
+<text x="190" y="474" class="t t-xs" text-anchor="middle">El Prado</text>
+<circle cx="510" cy="440" r="17" class="caja"/>
+<text x="510" y="444" class="t t-s t-b" text-anchor="middle">?</text>
+<text x="510" y="474" class="t t-xs" text-anchor="middle">Los Cedros</text>
+<text x="20" y="508" class="t t-xs t-m" text-anchor="start">Cada «?» es un sobre sellado. Colores: 1 = azul, 2 = verde, 3 = rojo.</text>
+<text x="20" y="526" class="t t-xs t-m" text-anchor="start">Tras la permutación, La Vega tiene el color 1 y San Rafael el 3: distintos.</text>
+<circle cx="672" cy="80" r="11" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="672" y="84" class="t t-s t-b" text-anchor="middle">1</text>
+<text x="692" y="76" class="t t-s t-b" text-anchor="start">Alicia permuta los colores</text>
+<text x="692" y="94" class="t t-s t-m" text-anchor="start">y sella el color de cada barrio</text>
+<circle cx="672" cy="150" r="11" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="672" y="154" class="t t-s t-b" text-anchor="middle">2</text>
+<text x="692" y="146" class="t t-s t-b" text-anchor="start">Beto escoge una avenida</text>
+<text x="692" y="164" class="t t-s t-m" text-anchor="start">al azar (aquí, La Vega–San Rafael)</text>
+<circle cx="672" cy="220" r="11" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="672" y="224" class="t t-s t-b" text-anchor="middle">3</text>
+<text x="692" y="216" class="t t-s t-b" text-anchor="start">Alicia abre los dos sobres</text>
+<text x="692" y="234" class="t t-s t-m" text-anchor="start">y solo esos dos</text>
+<circle cx="672" cy="290" r="11" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="672" y="294" class="t t-s t-b" text-anchor="middle">4</text>
+<text x="692" y="286" class="t t-s t-b" text-anchor="start">Beto comprueba</text>
+<text x="692" y="304" class="t t-s t-m" text-anchor="start">que los dos colores son distintos</text>
+<rect x="650" y="350" width="230" height="150" rx="6" class="caja"/>
+<text x="660" y="381.5" class="t t-xs t-b" text-anchor="start">Probabilidad de engaño</text>
+<text x="660" y="400.5" class="t t-xs" text-anchor="start">Si el coloreo es inválido, hay al</text>
+<text x="660" y="419.5" class="t t-xs" text-anchor="start">menos 1 avenida mala de 14:</text>
+<text x="660" y="438.5" class="t t-xs" text-anchor="start">Beto la escoge con p ≥ 1/14.</text>
+<text x="660" y="457.5" class="t t-xs" text-anchor="start">Tras k rondas: (13/14)^k.</text>
+<text x="660" y="476.5" class="t t-xs" text-anchor="start">k = 749 rondas → menos de 2^-80.</text>
+</svg></div><figcaption><b>Una ronda del coloreo de grafos.</b> El mapa de Ciudad Ejemplo con todos los barrios en sobres sellados salvo los dos de la avenida que Beto escogió (La Vega y San Rafael), que Alicia abrió: tienen colores distintos. A la derecha, los cuatro pasos y la probabilidad de engaño tras <span class="math">k</span> rondas.</figcaption></figure><div class="prose"><p>Las tres propiedades salen igual que en la cueva. <b>Completitud</b>: con un coloreo propio, los dos colores de cualquier avenida son distintos, y la permutación los mantiene distintos. <b>Solidez</b>: si el coloreo no es propio, alguna avenida tiene dos barrios del mismo color y Beto la escoge con probabilidad al menos <span class="math">1/14</span>; en cada ronda la probadora falla con esa probabilidad, y tras <span class="math">k</span> rondas sigue en pie con probabilidad a lo sumo <span class="math">(13/14)^k</span>. Con <span class="math">k = 749</span>, es menos de <span class="math">2^{-80}</span>. <b>Conocimiento cero</b>: Beto ve solo dos colores distintos de entre tres, y como la permutación fue al azar, son una pareja cualquiera de colores distintos, igual de probables siempre. El simulador escoge él mismo la avenida, le pone dos colores distintos al azar y a los demás sobres, cualquier cosa (con ocultamiento perfecto, no se distinguen), y rebobina si Beto pide otra avenida. Fíjate en que cada ronda <b>permuta de nuevo</b>: si Alicia reutilizara los colores, Beto juntaría información de las rondas y reconstruiría el coloreo avenida por avenida.</p><p>La conclusión es teórica pero profunda. Un enunciado cualquiera de NP («existe una solución de este problema», «conozco una clave que abre este cifrado») se traduce a un 3-coloreo con una reducción y se prueba con este protocolo. Es una prueba de <b>factibilidad</b>, no de eficiencia: la traducción es enorme y las rondas son miles. Hace falta mucha ingeniería para que sea práctico, que es lo que sigue.</p></div></section>
+<section><h2>SNARK y STARK a grandes rasgos, y dónde se usan</h2><div class="prose"><p>Una <b>prueba sucinta no interactiva de conocimiento</b> (<b>SNARK</b>, <i>Succinct Non-interactive ARgument of Knowledge</i>) es una prueba <b>corta</b> que se verifica <b>rápido</b>, sin importar cuán grande fue el cómputo que prueba. Alicia ejecuta un programa de un millón de pasos y le entrega a Beto una prueba de unos 128 bytes que él verifica en milisegundos sin rehacer ningún paso. Con <b>conocimiento cero</b> (el «zk» de los <i>zk-SNARK</i>), además esconde los datos de entrada.</p><p>La tubería, en cuatro pasos, es siempre la misma: el programa se escribe como un <b>circuito aritmético</b> (sumas y productos módulo un primo); el circuito se vuelve un <b>sistema de restricciones</b>; las restricciones se codifican como una igualdad entre <b>polinomios</b>; y la prueba muestra que esa igualdad se cumple evaluando los polinomios en un punto al azar (si dos polinomios distintos de grado bajo coinciden en un punto aleatorio, fue casualidad con probabilidad despreciable). El punto al azar sale de Fiat-Shamir.</p></div><figure class="fig fig-comparacion" id="11-diagrama-5"><div class="lienzo"><svg viewBox="0 0 900 520" style="min-width:760px" role="img" aria-label="SNARK y STARK a grandes rasgos. Arriba, la tubería común: un programa que Alicia ejecutó sobre un dato secreto se convierte en un circuito de restricciones aritméticas, luego en polinomios y finalmente en una prueba corta que Beto verifica sin volver a ejecutar el programa. Abajo, una comparación entre SNARK de tipo Groth16 y STARK: la prueba mide unos 128 bytes frente a decenas o cientos de kilobytes; el SNARK necesita una configuración confiable y se apoya en emparejamientos de curvas elípticas, que un computador cuántico rompería; el STARK es transparente y solo usa funciones hash, por lo que se cree resistente a lo cuántico. Usos: Zcash y otros con SNARK; cadenas de bloques con STARK." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f115-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f115-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker><marker id="f115-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f115-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f115-l" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--line)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">SNARK Y STARK: PROBAR QUE UN CÓMPUTO SE HIZO BIEN, CON UNA PRUEBA CORTA</text>
+<rect x="20" y="44" width="200" height="80" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="120" y="71" class="t t-s t-b" text-anchor="middle">Programa y dato secreto</text>
+<text x="120" y="88" class="t t-s" text-anchor="middle">«tengo x con</text>
+<text x="120" y="105" class="t t-s" text-anchor="middle">hash(x) = h»</text>
+<line x1="222" y1="84" x2="238" y2="84" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#f115-m)"/>
+<rect x="242" y="44" width="200" height="80" rx="6" class="caja"/>
+<text x="342" y="71" class="t t-s t-b" text-anchor="middle">Circuito aritmético</text>
+<text x="342" y="88" class="t t-s" text-anchor="middle">miles de sumas y</text>
+<text x="342" y="105" class="t t-s" text-anchor="middle">productos (restricciones)</text>
+<line x1="444" y1="84" x2="460" y2="84" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#f115-m)"/>
+<rect x="464" y="44" width="200" height="80" rx="6" class="caja"/>
+<text x="564" y="71" class="t t-s t-b" text-anchor="middle">Polinomios</text>
+<text x="564" y="88" class="t t-s" text-anchor="middle">las restricciones son</text>
+<text x="564" y="105" class="t t-s" text-anchor="middle">una igualdad de polinomios</text>
+<line x1="666" y1="84" x2="682" y2="84" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#f115-m)"/>
+<rect x="686" y="44" width="200" height="80" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="786" y="71" class="t t-s t-b" text-anchor="middle">Prueba corta</text>
+<text x="786" y="88" class="t t-s" text-anchor="middle">Beto verifica sin</text>
+<text x="786" y="105" class="t t-s" text-anchor="middle">rehacer el cómputo</text>
+<text x="20" y="154" class="t t-xs t-m" text-anchor="start">Alicia produce la prueba (cuesta mucho)</text>
+<text x="880" y="154" class="t t-xs t-m" text-anchor="end">Beto la verifica (cuesta poco)</text>
+<rect x="20" y="170" width="190" height="40" rx="6" class="caja"/>
+<text x="115" y="194" class="t t-s t-b" text-anchor="middle"></text>
+<rect x="210" y="170" width="330" height="40" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="375" y="194" class="t t-s t-b" text-anchor="middle">SNARK (tipo Groth16, 2016)</text>
+<rect x="540" y="170" width="340" height="40" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="710" y="194" class="t t-s t-b" text-anchor="middle">STARK (Ben-Sasson y otros, 2018)</text>
+<rect x="20" y="210" width="190" height="46" rx="6" class="caja"/>
+<text x="115" y="237" class="t t-s t-b" text-anchor="middle">Tamaño de la prueba</text>
+<rect x="210" y="210" width="330" height="46" rx="6" class="caja"/>
+<text x="375" y="237" class="t t-s" text-anchor="middle">≈ 128 bytes (3 elementos de BN254)</text>
+<rect x="540" y="210" width="340" height="46" rx="6" class="caja"/>
+<text x="710" y="237" class="t t-s" text-anchor="middle">decenas a cientos de KB</text>
+<rect x="20" y="256" width="190" height="46" rx="6" class="caja"/>
+<text x="115" y="283" class="t t-s t-b" text-anchor="middle">Verificar</text>
+<rect x="210" y="256" width="330" height="46" rx="6" class="caja"/>
+<text x="375" y="283" class="t t-s" text-anchor="middle">milisegundos</text>
+<rect x="540" y="256" width="340" height="46" rx="6" class="caja"/>
+<text x="710" y="283" class="t t-s" text-anchor="middle">rápido, pero más que un SNARK</text>
+<rect x="20" y="302" width="190" height="46" rx="6" class="caja"/>
+<text x="115" y="329" class="t t-s t-b" text-anchor="middle">Configuración confiable</text>
+<rect x="210" y="302" width="330" height="46" rx="6" class="caja"/>
+<text x="375" y="329" class="t t-s" text-anchor="middle">sí: ceremonia con «residuo tóxico»</text>
+<rect x="540" y="302" width="340" height="46" rx="6" class="caja"/>
+<text x="710" y="329" class="t t-s" text-anchor="middle">no: transparente</text>
+<rect x="20" y="348" width="190" height="46" rx="6" class="caja"/>
+<text x="115" y="375" class="t t-s t-b" text-anchor="middle">Se apoya en</text>
+<rect x="210" y="348" width="330" height="46" rx="6" class="caja"/>
+<text x="375" y="375" class="t t-s" text-anchor="middle">emparejamientos de curvas elípticas</text>
+<rect x="540" y="348" width="340" height="46" rx="6" class="caja"/>
+<text x="710" y="375" class="t t-s" text-anchor="middle">solo funciones hash</text>
+<rect x="20" y="394" width="190" height="46" rx="6" class="caja"/>
+<text x="115" y="421" class="t t-s t-b" text-anchor="middle">Frente a lo cuántico</text>
+<rect x="210" y="394" width="330" height="46" rx="6" class="caja"/>
+<text x="375" y="421" class="t t-s" text-anchor="middle">no resiste (Shor)</text>
+<rect x="540" y="394" width="340" height="46" rx="6" class="caja"/>
+<text x="710" y="421" class="t t-s" text-anchor="middle">se cree resistente</text>
+<rect x="20" y="440" width="190" height="46" rx="6" class="caja"/>
+<text x="115" y="467" class="t t-s t-b" text-anchor="middle">Dónde se usa</text>
+<rect x="210" y="440" width="330" height="46" rx="6" class="caja"/>
+<text x="375" y="467" class="t t-s" text-anchor="middle">Zcash (Sapling), muchas apps de cadena</text>
+<rect x="540" y="440" width="340" height="46" rx="6" class="caja"/>
+<text x="710" y="467" class="t t-s" text-anchor="middle">rollups de cadenas de bloques (StarkNet)</text>
+</svg></div><figcaption><b>SNARK y STARK.</b> Arriba, la tubería común: programa y dato secreto, circuito aritmético, polinomios, prueba corta. Abajo, la comparación entre el SNARK de tipo Groth16 y el STARK: tamaño, configuración confiable, qué los sostiene y qué pasa frente a lo cuántico.</figcaption></figure><div class="prose"><p>Hay dos familias que conviene distinguir:</p><ul><li><b>SNARK de tipo Groth16</b> (Jens Groth, 2016): la prueba mide unos 128 bytes (tres elementos de una curva elíptica) y se verifica en milisegundos. Necesita una <b>configuración confiable</b> (<i>trusted setup</i>): una ceremonia inicial que genera parámetros y deja un «residuo tóxico» que, si alguien lo conserva, le permite falsificar pruebas. Se apoya en <b>emparejamientos de curvas elípticas</b>, que un computador cuántico rompería (capítulo siguiente). Se usa en Zcash (el esquema Sapling, 2018) para transacciones privadas, y en muchas aplicaciones de cadenas de bloques.</li><li><b>STARK</b> (<i>Scalable Transparent ARgument of Knowledge</i>, Ben-Sasson y otros, 2018): la prueba es mucho más grande, de decenas a cientos de kilobytes, pero <b>no necesita configuración confiable</b> (es <i>transparente</i>: los parámetros salen de aleatoriedad pública) y solo usa <b>funciones hash</b>, por lo que se cree resistente a lo cuántico. Se usa en los «rollups» de cadenas de bloques, que prueban miles de transacciones con una prueba que verifica la cadena.</li></ul><p>Fuera de las cadenas de bloques el uso es más modesto pero crece: probar que tienes más de 18 años sin mostrar la fecha de nacimiento, que un saldo supera un umbral sin mostrarlo, que un modelo se ejecutó correctamente sobre unos datos. Dos advertencias de oficio. Primero, <b>no uses uno sin una biblioteca revisada y un auditor</b>: los errores típicos no están en la criptografía sino en el circuito, que puede dejar sin restringir una variable y permitir probar algo falso. Segundo, los SNARK son una zona en rápido movimiento (Plonk, Halo2, Nova, STARK de segunda generación): las cifras de arriba son órdenes de magnitud de las dos familias clásicas.</p></div></section>
+<section><h2>Compartir secretos con el esquema de Shamir y el cómputo multipartito</h2><div class="prose"><p>La otra mitad del capítulo cambia de problema: ya no es probar que sabes un secreto sino <b>repartir</b> un secreto entre varios para que ninguno lo tenga entero. Es lo que se necesita para una clave maestra de una empresa, que no debe vivir en un solo disco ni en una sola persona. Shamir (1979) lo resolvió con un hecho de la escuela: <b>por dos puntos pasa una recta; por tres, una parábola</b>. En general, por <span class="math">t</span> puntos pasa un único polinomio de grado <span class="math">t - 1</span>.</p><p><b>El esquema <span class="math">(t, n)</span>.</b> Para repartir un secreto <span class="math">s</span> entre <span class="math">n</span> personas de modo que <b>cualesquiera <span class="math">t</span></b> lo recuperen y <b>menos de <span class="math">t</span> no sepan nada</b>:</p><ol class="steps"><li><span>Se elige un primo <span class="math">p</span> mayor que <span class="math">s</span> y que <span class="math">n</span>, y un polinomio de grado <span class="math">t - 1</span> con <b>término independiente <span class="math">s</span></b> y los demás coeficientes al azar: <span class="math">f(x) = s + a_1 x + \dots + a_{t-1} x^{t-1} \bmod p</span>.</span></li><li><span>La parte de la persona <span class="math">i</span> es el punto <span class="math">(i, f(i))</span>.</span></li><li><span>Para recuperar, <span class="math">t</span> personas juntan sus puntos e <b>interpolan</b> con la fórmula de Lagrange, que da <span class="math">f(0)</span>:</span></li></ol><div class="math-display">f(0) = \sum_i y_i \prod_{j \neq i} \frac{-x_j}{x_i - x_j} \bmod p.</div><p>Con los números del curso, <span class="math">p = 1613</span>, secreto <span class="math">1234</span>, umbral <span class="math">t = 3</span> y <span class="math">f(x) = 1234 + 166x + 94x^2</span>, las cinco partes son <span class="math">(1, 1494)</span>, <span class="math">(2, 329)</span>, <span class="math">(3, 965)</span>, <span class="math">(4, 176)</span> y <span class="math">(5, 1188)</span>. Con las partes 1, 2 y 3, los coeficientes de Lagrange en 0 son <span class="math">3</span>, <span class="math">-3</span> y <span class="math">1</span> (es decir, <span class="math">3</span>, <span class="math">1610</span> y <span class="math">1</span> módulo 1613) y <span class="math">3 \cdot 1494 - 3 \cdot 329 + 1 \cdot 965 = 4460 \equiv 1234 \pmod{1613}</span>. El secreto sale. Con las partes 2, 4 y 5 también sale. Cualquier tres, el mismo resultado.</p><p><b>Por qué con dos no se sabe nada</b> (demostración). Con solo dos partes, <span class="math">(x_1, y_1)</span> y <span class="math">(x_2, y_2)</span>, y <b>cualquier</b> candidato <span class="math">s'</span> para el secreto, existe <b>exactamente un</b> polinomio de grado 2 que pasa por <span class="math">(0, s')</span>, <span class="math">(x_1, y_1)</span> y <span class="math">(x_2, y_2)</span> (tres puntos con <span class="math">x</span> distintas determinan una parábola). Esa parábola es igual de verosímil que la real, porque los coeficientes <span class="math">a_1</span> y <span class="math">a_2</span> eran uniformes. Así, para cada uno de los <span class="math">p</span> valores posibles del secreto hay exactamente <b>una</b> forma de completar las dos partes, y todas son igual de probables: las dos partes no dan información, ni siquiera con poder de cómputo infinito. Es <b>secreto perfecto</b>, el del capítulo 2, repartido.</p></div><figure class="fig fig-comparacion" id="11-diagrama-6"><div class="lienzo"><svg viewBox="0 0 900 480" style="min-width:760px" role="img" aria-label="El esquema de Shamir con umbral 3 de 5. A la izquierda, con tres partes pasa una única parábola, y su valor en x igual a cero es el secreto. A la derecha, con solo dos partes pasan infinitas parábolas, una por cada secreto candidato: se dibujan tres, con secretos distintos, todas consistentes con las dos partes. Ilustración sobre los números reales; en el curso el cálculo es módulo el primo 1613, donde los puntos no forman una curva suave pero el argumento es el mismo." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f116-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f116-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker><marker id="f116-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f116-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f116-l" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--line)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">SHAMIR: TRES PARTES FIJAN LA PARÁBOLA; DOS DEJAN PASAR CUALQUIERA</text>
+<rect x="20" y="40" width="425" height="380" rx="6" class="caja"/>
+<text x="34" y="62" class="t t-s t-b" text-anchor="start">Con tres partes: una sola parábola</text>
+<line x1="70" y1="380" x2="430" y2="380" style="stroke:var(--muted);stroke-width:1.4" marker-end="url(#f116-m)"/>
+<line x1="70" y1="380" x2="70" y2="80" style="stroke:var(--muted);stroke-width:1.4" marker-end="url(#f116-m)"/>
+<text x="70" y="398" class="t t-xs t-m" text-anchor="middle">x = 0</text>
+<text x="140" y="398" class="t t-xs t-m" text-anchor="middle">x = 1</text>
+<text x="210" y="398" class="t t-xs t-m" text-anchor="middle">x = 2</text>
+<text x="280" y="398" class="t t-xs t-m" text-anchor="middle">x = 3</text>
+<text x="350" y="398" class="t t-xs t-m" text-anchor="middle">x = 4</text>
+<polyline points="70.0,172.0 71.2,174.8 72.3,177.6 73.5,180.3 74.7,183.1 75.8,185.8 77.0,188.5 78.2,191.1 79.3,193.7 80.5,196.4 81.7,198.9 82.8,201.5 84.0,204.0 85.2,206.5 86.3,209.0 87.5,211.5 88.7,213.9 89.8,216.3 91.0,218.7 92.2,221.1 93.3,223.4 94.5,225.7 95.7,228.0 96.8,230.3 98.0,232.5 99.2,234.7 100.3,236.9 101.5,239.1 102.7,241.2 103.8,243.4 105.0,245.5 106.2,247.5 107.3,249.6 108.5,251.6 109.7,253.6 110.8,255.5 112.0,257.5 113.2,259.4 114.3,261.3 115.5,263.2 116.7,265.0 117.8,266.8 119.0,268.6 120.2,270.4 121.3,272.2 122.5,273.9 123.7,275.6 124.8,277.3 126.0,278.9 127.2,280.5 128.3,282.1 129.5,283.7 130.7,285.3 131.8,286.8 133.0,288.3 134.2,289.8 135.3,291.2 136.5,292.7 137.7,294.1 138.8,295.4 140.0,296.8 141.2,298.1 142.3,299.4 143.5,300.7 144.7,302.0 145.8,303.2 147.0,304.4 148.2,305.6 149.3,306.8 150.5,307.9 151.7,309.0 152.8,310.1 154.0,311.2 155.2,312.2 156.3,313.2 157.5,314.2 158.7,315.2 159.8,316.1 161.0,317.0 162.2,317.9 163.3,318.8 164.5,319.6 165.7,320.4 166.8,321.2 168.0,322.0 169.2,322.7 170.3,323.4 171.5,324.1 172.7,324.8 173.8,325.4 175.0,326.1 176.2,326.6 177.3,327.2 178.5,327.8 179.7,328.3 180.8,328.8 182.0,329.2 183.2,329.7 184.3,330.1 185.5,330.5 186.7,330.9 187.8,331.2 189.0,331.6 190.2,331.9 191.3,332.1 192.5,332.4 193.7,332.6 194.8,332.8 196.0,333.0 197.2,333.1 198.3,333.3 199.5,333.4 200.7,333.5 201.8,333.5 203.0,333.5 204.2,333.5 205.3,333.5 206.5,333.5 207.7,333.4 208.8,333.3 210.0,333.2 211.2,333.1 212.3,332.9 213.5,332.7 214.7,332.5 215.8,332.2 217.0,332.0 218.2,331.7 219.3,331.4 220.5,331.0 221.7,330.7 222.8,330.3 224.0,329.9 225.2,329.4 226.3,329.0 227.5,328.5 228.7,328.0 229.8,327.4 231.0,326.9 232.2,326.3 233.3,325.7 234.5,325.1 235.7,324.4 236.8,323.7 238.0,323.0 239.2,322.3 240.3,321.5 241.5,320.7 242.7,319.9 243.8,319.1 245.0,318.3 246.2,317.4 247.3,316.5 248.5,315.5 249.7,314.6 250.8,313.6 252.0,312.6 253.2,311.6 254.3,310.5 255.5,309.5 256.7,308.4 257.8,307.2 259.0,306.1 260.2,304.9 261.3,303.7 262.5,302.5 263.7,301.2 264.8,300.0 266.0,298.7 267.2,297.4 268.3,296.0 269.5,294.6 270.7,293.2 271.8,291.8 273.0,290.4 274.2,288.9 275.3,287.4 276.5,285.9 277.7,284.4 278.8,282.8 280.0,281.2 281.2,279.6 282.3,277.9 283.5,276.3 284.7,274.6 285.8,272.9 287.0,271.1 288.2,269.4 289.3,267.6 290.5,265.8 291.7,263.9 292.8,262.1 294.0,260.2 295.2,258.3 296.3,256.3 297.5,254.4 298.7,252.4 299.8,250.4 301.0,248.4 302.2,246.3 303.3,244.2 304.5,242.1 305.7,240.0 306.8,237.8 308.0,235.6 309.2,233.4 310.3,231.2 311.5,229.0 312.7,226.7 313.8,224.4 315.0,222.1 316.2,219.7 317.3,217.3 318.5,214.9 319.7,212.5 320.8,210.0 322.0,207.6 323.2,205.1 324.3,202.5 325.5,200.0 326.7,197.4 327.8,194.8 329.0,192.2 330.2,189.6 331.3,186.9 332.5,184.2 333.7,181.5 334.8,178.7 336.0,176.0 337.2,173.2 338.3,170.3 339.5,167.5 340.7,164.6 341.8,161.7 343.0,158.8 344.2,155.9 345.3,152.9 346.5,149.9 347.7,146.9 348.8,143.9 350.0,140.8" fill="none" style="stroke:var(--good);stroke-width:2"/>
+<circle cx="140" cy="296.8" r="7" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="210" cy="333.2" r="7" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="280" cy="281.2" r="7" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="70" cy="172" r="7" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="82" y="176" class="t t-xs t-b" text-anchor="start" style="fill:var(--good)">secreto</text>
+<rect x="455" y="40" width="425" height="380" rx="6" class="caja"/>
+<text x="469" y="62" class="t t-s t-b" text-anchor="start">Con dos partes: cualquier secreto es posible</text>
+<line x1="505" y1="380" x2="865" y2="380" style="stroke:var(--muted);stroke-width:1.4" marker-end="url(#f116-m)"/>
+<line x1="505" y1="380" x2="505" y2="80" style="stroke:var(--muted);stroke-width:1.4" marker-end="url(#f116-m)"/>
+<text x="505" y="398" class="t t-xs t-m" text-anchor="middle">x = 0</text>
+<text x="575" y="398" class="t t-xs t-m" text-anchor="middle">x = 1</text>
+<text x="645" y="398" class="t t-xs t-m" text-anchor="middle">x = 2</text>
+<text x="715" y="398" class="t t-xs t-m" text-anchor="middle">x = 3</text>
+<text x="785" y="398" class="t t-xs t-m" text-anchor="middle">x = 4</text>
+<polyline points="505.0,348.8 506.2,347.2 507.3,345.6 508.5,344.1 509.7,342.6 510.8,341.1 512.0,339.6 513.2,338.2 514.3,336.8 515.5,335.4 516.7,334.0 517.8,332.6 519.0,331.3 520.2,330.0 521.3,328.8 522.5,327.5 523.7,326.3 524.8,325.1 526.0,323.9 527.2,322.8 528.3,321.6 529.5,320.5 530.7,319.5 531.8,318.4 533.0,317.4 534.2,316.4 535.3,315.4 536.5,314.5 537.7,313.5 538.8,312.6 540.0,311.8 541.2,310.9 542.3,310.1 543.5,309.3 544.7,308.5 545.8,307.7 547.0,307.0 548.2,306.3 549.3,305.6 550.5,304.9 551.7,304.3 552.8,303.7 554.0,303.1 555.2,302.6 556.3,302.0 557.5,301.5 558.7,301.0 559.8,300.6 561.0,300.1 562.2,299.7 563.3,299.3 564.5,299.0 565.7,298.6 566.8,298.3 568.0,298.0 569.2,297.8 570.3,297.5 571.5,297.3 572.7,297.1 573.8,296.9 575.0,296.8 576.2,296.7 577.3,296.6 578.5,296.5 579.7,296.5 580.8,296.5 582.0,296.5 583.2,296.5 584.3,296.5 585.5,296.6 586.7,296.7 587.8,296.9 589.0,297.0 590.2,297.2 591.3,297.4 592.5,297.6 593.7,297.9 594.8,298.1 596.0,298.4 597.2,298.8 598.3,299.1 599.5,299.5 600.7,299.9 601.8,300.3 603.0,300.8 604.2,301.2 605.3,301.7 606.5,302.2 607.7,302.8 608.8,303.4 610.0,303.9 611.2,304.6 612.3,305.2 613.5,305.9 614.7,306.6 615.8,307.3 617.0,308.0 618.2,308.8 619.3,309.6 620.5,310.4 621.7,311.2 622.8,312.1 624.0,313.0 625.2,313.9 626.3,314.8 627.5,315.8 628.7,316.8 629.8,317.8 631.0,318.8 632.2,319.9 633.3,321.0 634.5,322.1 635.7,323.2 636.8,324.4 638.0,325.6 639.2,326.8 640.3,328.0 641.5,329.3 642.7,330.6 643.8,331.9 645.0,333.2 646.2,334.6 647.3,335.9 648.5,337.3 649.7,338.8 650.8,340.2 652.0,341.7 653.2,343.2 654.3,344.7 655.5,346.3 656.7,347.9 657.8,349.5 659.0,351.1 660.2,352.7 661.3,354.4 662.5,356.1 663.7,357.8 664.8,359.6 666.0,361.4 667.2,363.2 668.3,365.0 669.5,366.8 670.7,368.7 671.8,370.6 673.0,372.5 674.2,374.5 675.3,376.4 676.5,378.4" fill="none" style="stroke:var(--warm);stroke-width:2;stroke-dasharray:6 4"/>
+<polyline points="505.0,276.0 506.2,276.2 507.3,276.4 508.5,276.7 509.7,276.9 510.8,277.1 512.0,277.4 513.2,277.6 514.3,277.9 515.5,278.1 516.7,278.4 517.8,278.6 519.0,278.9 520.2,279.2 521.3,279.5 522.5,279.7 523.7,280.0 524.8,280.3 526.0,280.6 527.2,280.9 528.3,281.2 529.5,281.5 530.7,281.8 531.8,282.1 533.0,282.4 534.2,282.8 535.3,283.1 536.5,283.4 537.7,283.8 538.8,284.1 540.0,284.4 541.2,284.8 542.3,285.2 543.5,285.5 544.7,285.9 545.8,286.2 547.0,286.6 548.2,287.0 549.3,287.4 550.5,287.7 551.7,288.1 552.8,288.5 554.0,288.9 555.2,289.3 556.3,289.7 557.5,290.1 558.7,290.6 559.8,291.0 561.0,291.4 562.2,291.8 563.3,292.2 564.5,292.7 565.7,293.1 566.8,293.6 568.0,294.0 569.2,294.5 570.3,294.9 571.5,295.4 572.7,295.9 573.8,296.3 575.0,296.8 576.2,297.3 577.3,297.8 578.5,298.2 579.7,298.7 580.8,299.2 582.0,299.7 583.2,300.2 584.3,300.8 585.5,301.3 586.7,301.8 587.8,302.3 589.0,302.8 590.2,303.4 591.3,303.9 592.5,304.4 593.7,305.0 594.8,305.5 596.0,306.1 597.2,306.6 598.3,307.2 599.5,307.8 600.7,308.3 601.8,308.9 603.0,309.5 604.2,310.1 605.3,310.7 606.5,311.2 607.7,311.8 608.8,312.4 610.0,313.1 611.2,313.7 612.3,314.3 613.5,314.9 614.7,315.5 615.8,316.1 617.0,316.8 618.2,317.4 619.3,318.0 620.5,318.7 621.7,319.3 622.8,320.0 624.0,320.6 625.2,321.3 626.3,322.0 627.5,322.6 628.7,323.3 629.8,324.0 631.0,324.7 632.2,325.4 633.3,326.1 634.5,326.7 635.7,327.4 636.8,328.1 638.0,328.9 639.2,329.6 640.3,330.3 641.5,331.0 642.7,331.7 643.8,332.5 645.0,333.2 646.2,333.9 647.3,334.7 648.5,335.4 649.7,336.2 650.8,336.9 652.0,337.7 653.2,338.5 654.3,339.2 655.5,340.0 656.7,340.8 657.8,341.6 659.0,342.4 660.2,343.1 661.3,343.9 662.5,344.7 663.7,345.5 664.8,346.3 666.0,347.2 667.2,348.0 668.3,348.8 669.5,349.6 670.7,350.5 671.8,351.3 673.0,352.1 674.2,353.0 675.3,353.8 676.5,354.7 677.7,355.5 678.8,356.4 680.0,357.2 681.2,358.1 682.3,359.0 683.5,359.9 684.7,360.8 685.8,361.6 687.0,362.5 688.2,363.4 689.3,364.3 690.5,365.2 691.7,366.1 692.8,367.0 694.0,368.0 695.2,368.9 696.3,369.8 697.5,370.7 698.7,371.7 699.8,372.6 701.0,373.6 702.2,374.5 703.3,375.4 704.5,376.4 705.7,377.4 706.8,378.3 708.0,379.3" fill="none" style="stroke:var(--warm);stroke-width:2;stroke-dasharray:6 4"/>
+<polyline points="505.0,203.2 506.2,205.2 507.3,207.2 508.5,209.2 509.7,211.2 510.8,213.2 512.0,215.1 513.2,217.1 514.3,219.0 515.5,220.9 516.7,222.8 517.8,224.6 519.0,226.5 520.2,228.3 521.3,230.2 522.5,232.0 523.7,233.8 524.8,235.5 526.0,237.3 527.2,239.0 528.3,240.8 529.5,242.5 530.7,244.2 531.8,245.8 533.0,247.5 534.2,249.2 535.3,250.8 536.5,252.4 537.7,254.0 538.8,255.6 540.0,257.1 541.2,258.7 542.3,260.2 543.5,261.8 544.7,263.3 545.8,264.8 547.0,266.2 548.2,267.7 549.3,269.1 550.5,270.5 551.7,272.0 552.8,273.3 554.0,274.7 555.2,276.1 556.3,277.4 557.5,278.8 558.7,280.1 559.8,281.4 561.0,282.7 562.2,283.9 563.3,285.2 564.5,286.4 565.7,287.6 566.8,288.8 568.0,290.0 569.2,291.2 570.3,292.3 571.5,293.5 572.7,294.6 573.8,295.7 575.0,296.8 576.2,297.9 577.3,298.9 578.5,300.0 579.7,301.0 580.8,302.0 582.0,303.0 583.2,304.0 584.3,305.0 585.5,305.9 586.7,306.8 587.8,307.8 589.0,308.7 590.2,309.5 591.3,310.4 592.5,311.3 593.7,312.1 594.8,312.9 596.0,313.7 597.2,314.5 598.3,315.3 599.5,316.0 600.7,316.8 601.8,317.5 603.0,318.2 604.2,318.9 605.3,319.6 606.5,320.3 607.7,320.9 608.8,321.5 610.0,322.1 611.2,322.7 612.3,323.3 613.5,323.9 614.7,324.4 615.8,325.0 617.0,325.5 618.2,326.0 619.3,326.5 620.5,327.0 621.7,327.4 622.8,327.9 624.0,328.3 625.2,328.7 626.3,329.1 627.5,329.5 628.7,329.8 629.8,330.2 631.0,330.5 632.2,330.8 633.3,331.1 634.5,331.4 635.7,331.7 636.8,331.9 638.0,332.1 639.2,332.4 640.3,332.6 641.5,332.7 642.7,332.9 643.8,333.1 645.0,333.2 646.2,333.3 647.3,333.4 648.5,333.5 649.7,333.6 650.8,333.7 652.0,333.7 653.2,333.7 654.3,333.7 655.5,333.7 656.7,333.7 657.8,333.7 659.0,333.6 660.2,333.5 661.3,333.5 662.5,333.4 663.7,333.2 664.8,333.1 666.0,333.0 667.2,332.8 668.3,332.6 669.5,332.4 670.7,332.2 671.8,332.0 673.0,331.7 674.2,331.5 675.3,331.2 676.5,330.9 677.7,330.6 678.8,330.3 680.0,329.9 681.2,329.6 682.3,329.2 683.5,328.8 684.7,328.4 685.8,328.0 687.0,327.6 688.2,327.1 689.3,326.7 690.5,326.2 691.7,325.7 692.8,325.2 694.0,324.6 695.2,324.1 696.3,323.5 697.5,323.0 698.7,322.4 699.8,321.8 701.0,321.1 702.2,320.5 703.3,319.8 704.5,319.2 705.7,318.5 706.8,317.8 708.0,317.1 709.2,316.3 710.3,315.6 711.5,314.8 712.7,314.0 713.8,313.2 715.0,312.4 716.2,311.6 717.3,310.7 718.5,309.9 719.7,309.0 720.8,308.1 722.0,307.2 723.2,306.2 724.3,305.3 725.5,304.3 726.7,303.4 727.8,302.4 729.0,301.4 730.2,300.4 731.3,299.3 732.5,298.3 733.7,297.2 734.8,296.1 736.0,295.0 737.2,293.9 738.3,292.8 739.5,291.6 740.7,290.4 741.8,289.3 743.0,288.1 744.2,286.9 745.3,285.6 746.5,284.4 747.7,283.1 748.8,281.8 750.0,280.5 751.2,279.2 752.3,277.9 753.5,276.6 754.7,275.2 755.8,273.9 757.0,272.5 758.2,271.1 759.3,269.6 760.5,268.2 761.7,266.8 762.8,265.3 764.0,263.8 765.2,262.3 766.3,260.8 767.5,259.3 768.7,257.7 769.8,256.2 771.0,254.6 772.2,253.0 773.3,251.4 774.5,249.7 775.7,248.1 776.8,246.4 778.0,244.8 779.2,243.1 780.3,241.4 781.5,239.7 782.7,237.9 783.8,236.2 785.0,234.4" fill="none" style="stroke:var(--warm);stroke-width:2;stroke-dasharray:6 4"/>
+<circle cx="575" cy="296.8" r="7" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="645" cy="333.2" r="7" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="505" cy="348.8" r="7" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="517" y="352.8" class="t t-xs t-b" text-anchor="start" style="fill:var(--warm)">¿0,6?</text>
+<circle cx="505" cy="276" r="7" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="517" y="280" class="t t-xs t-b" text-anchor="start" style="fill:var(--warm)">¿2,0?</text>
+<circle cx="505" cy="203.2" r="7" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="517" y="207.2" class="t t-xs t-b" text-anchor="start" style="fill:var(--warm)">¿3,4?</text>
+<text x="20" y="446" class="t t-xs t-m" text-anchor="start">Las partes son los puntos azules. Cada secreto candidato (x = 0) determina una parábola distinta que pasa por las dos partes.</text>
+<text x="20" y="464" class="t t-xs t-m" text-anchor="start">Con una tercera parte solo una de ellas queda en pie: por eso el umbral es 3.</text>
+</svg></div><figcaption><b>Shamir con umbral 3 de 5.</b> Con tres partes pasa una sola parábola y su valor en <span class="math">x = 0</span> es el secreto. Con dos partes pasan infinitas parábolas, una por cada secreto candidato: las tres curvas punteadas son tres de las 1613 posibilidades (en el curso los cálculos son módulo un primo y los puntos no forman una curva suave, pero el argumento es idéntico).</figcaption></figure><div class="lab" id="11-lab-2"><div class="lab-title"><span class="tag">Laboratorio</span><h3>El esquema de Shamir: reparte un secreto en cinco partes con un polinomio y reconstrúyelo con tres; con dos, mira por qué cualquier secreto es posible</h3></div><p class="hint">Cambia el secreto y los coeficientes del polinomio y mira las cinco partes. Marca los botones de las partes que se juntan: con tres, la tabla hace la interpolación de Lagrange paso a paso y recupera el secreto (prueba con cualquier terna). Con dos, aparece un deslizador: elige un secreto candidato cualquiera y el laboratorio te muestra el polinomio que lo hace consistente con tus dos partes y los valores que predice para las partes que te faltan. Mueve el deslizador y comprueba que <b>siempre</b> existe uno: ninguno de los 1613 secretos queda descartado.</p><style>
+[id="11-lab-2"] .cr11l2-caja{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px;min-width:0}
+[id="11-lab-2"] .cr11l2-rot{font:700 .7rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin:0 0 6px}
+[id="11-lab-2"] .cr11l2-sv{overflow-x:auto;max-width:100%}
+[id="11-lab-2"] svg.cr11l2-svg{display:block;width:100%;min-width:520px;height:auto;font-family:var(--f-display)}
+[id="11-lab-2"] .cr11l2-pan{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px;align-items:start;margin-top:12px}
+[id="11-lab-2"] .cr11l2-eje{stroke:var(--line);stroke-width:1.3;fill:none}
+[id="11-lab-2"] .cr11l2-tx{fill:var(--ink);font:600 11px var(--f-display)}
+[id="11-lab-2"] .cr11l2-ts{fill:var(--muted);font:500 10px var(--f-mono)}
+[id="11-lab-2"] .cr11l2-p{fill:var(--accent);stroke:var(--card);stroke-width:1.5}
+[id="11-lab-2"] .cr11l2-p.oc{fill:var(--card);stroke:var(--muted);stroke-width:1.5}
+[id="11-lab-2"] .cr11l2-p.pr{fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.8}
+[id="11-lab-2"] .cr11l2-p.sec{fill:var(--good);stroke:var(--card);stroke-width:1.5}
+[id="11-lab-2"] .cr11l2-p.can{fill:var(--card);stroke:var(--warm);stroke-width:2}
+[id="11-lab-2"] .cr11l2-tbl{width:100%;font:500 .76rem var(--f-mono);border-collapse:collapse}
+[id="11-lab-2"] .cr11l2-tbl th,[id="11-lab-2"] .cr11l2-tbl td{padding:2px 6px;border-bottom:1px solid var(--line);text-align:left;overflow-wrap:anywhere}
+[id="11-lab-2"] .cr11l2-tbl th{font:700 .68rem var(--f-display);color:var(--muted)}
+[id="11-lab-2"] .cr11l2-tbl td.g{color:var(--good);font-weight:700}
+[id="11-lab-2"] .cr11l2-tbl td.w{color:var(--warm);font-weight:700}
+[id="11-lab-2"] .cr11l2-sel{display:flex;flex-wrap:wrap;gap:6px}
+</style>
+<div class="opciones">
+  <label>Secreto (0 a 1612)
+    <input type="number" id="cr11l2-s" value="1234" min="0" max="1612" step="1">
+  </label>
+  <label>Coeficiente a₁ (de x)
+    <input type="number" id="cr11l2-a1" value="166" min="0" max="1612" step="1">
+  </label>
+  <label>Coeficiente a₂ (de x²)
+    <input type="number" id="cr11l2-a2" value="94" min="1" max="1612" step="1">
+  </label>
+</div>
+<div class="cr11l2-caja" style="margin-top:10px">
+  <span class="cr11l2-rot">Quién junta sus partes (umbral t = 3 de n = 5, aritmética módulo p = 1613)</span>
+  <div class="cr11l2-sel" id="cr11l2-sel" role="group" aria-label="Partes que se juntan"></div>
+</div>
+<div class="opciones" style="margin-top:10px" id="cr11l2-cand-w">
+  <label>Si solo hay dos partes, un secreto candidato: <output id="cr11l2-cv">0</output>
+    <input type="range" id="cr11l2-c" min="0" max="1612" value="0" step="1">
+  </label>
+</div>
+<div class="btns" role="group" aria-label="Acciones">
+  <button type="button" id="cr11l2-ver">Mostrar las partes ocultas</button>
+  <button type="button" id="cr11l2-rs">Reiniciar</button>
+</div>
+<div class="cr11l2-pan">
+  <div class="cr11l2-caja" style="grid-column:1/-1"><span class="cr11l2-rot">Las cinco partes: puntos (x, f(x) mod 1613)</span><div class="cr11l2-sv"><svg id="cr11l2-svg" class="cr11l2-svg" viewBox="0 0 560 290" role="img" aria-label="Gráfica con las cinco partes del secreto como puntos, la posición del secreto en x igual a cero y, cuando solo hay dos partes, los valores que cada secreto candidato predeciría para las otras partes"></svg></div></div>
+  <div class="cr11l2-caja"><span class="cr11l2-rot">El cálculo con las partes que se juntaron</span><table class="cr11l2-tbl" id="cr11l2-tbl"></table></div>
+</div>
+<div class="readout texto" id="cr11l2-out" aria-live="polite"><span>Cargando…</span></div>
+<p class="hint">El reparto usa el polinomio f(x) = secreto + a₁x + a₂x² en los enteros módulo 1613 (un primo). Con tres partes cualesquiera, la interpolación de Lagrange recupera f(0). Con dos, para <b>cada</b> secreto candidato existe un único polinomio de grado 2 que pasa por esas dos partes y por (0, candidato): todos los secretos son igual de posibles, y el candidato que mueves es solo uno de los 1613. Valores por defecto: secreto 1234, f(x) = 1234 + 166x + 94x², partes (1, 1494), (2, 329), (3, 965), (4, 176), (5, 1188).</p></div><div class="prose"><p><b>Dos usos reales.</b> Primero, la <b>clave maestra</b> de una autoridad de certificación o de un servicio de custodia: se reparte en <span class="math">n</span> tarjetas y cualesquiera <span class="math">t</span> las juntan en una ceremonia, de modo que ni la pérdida de algunas ni la traición de unas pocas comprometen la clave. Segundo, el <b>respaldo de una clave de cartera</b>. Dos cuidados: el reparto es del secreto, pero al <b>reconstruir</b> alguien lo ve entero; y las partes no se pueden verificar sin más, un repartidor tramposo puede entregar partes que no encajan (para eso existen los esquemas verificables, de Feldman y de Pedersen, que usan compromisos como los de arriba).</p><p><b>Cómputo multipartito.</b> La misma idea sirve para algo más ambicioso: que varios <b>calculen una función de sus datos sin enseñarse los datos</b>. Es el <b>cómputo multipartito seguro</b> (<i>secure multi-party computation</i>, MPC), que nace con el problema de los millonarios de Yao (1982): dos personas quieren saber quién es más rica sin revelar su riqueza. El ejemplo más simple es una suma. Tres áreas de la misma empresa, con ventas de 9, 5 y 8 millones, quieren saber el <b>total</b> sin que ninguna conozca las cifras de las otras:</p><ol class="steps"><li><span>Cada una <b>reparte su dato en tres partes aditivas</b>, que suman su valor módulo 1000 (por ejemplo, <span class="math">9 \equiv 417 + 902 + 690</span>): dos partes al azar y la tercera, la que falta.</span></li><li><span>Cada una manda una parte a cada otra y se queda con la suya.</span></li><li><span>Cada una <b>suma las tres partes que recibió</b> (una de cada participante) y publica esa suma.</span></li><li><span>La suma de las tres sumas parciales es el total, 22. Nadie ha visto el dato de nadie: lo que cada una vio es un número uniforme.</span></li></ol></div><figure class="fig fig-flujo" id="11-diagrama-7"><div class="lienzo"><svg viewBox="0 0 900 570" style="min-width:760px" role="img" aria-label="Suma entre tres áreas con partes aditivas, módulo 1000. Tres áreas, A, B y C, tienen ventas de 9, 5 y 8 millones y quieren saber el total sin enseñarse sus cifras. Paso 1: cada área parte su dato en tres partes que suman su valor módulo 1000: A, 417 más 902 más 690; B, 123 más 456 más 426; C, 250 más 300 más 458. Paso 2: cada área se queda con una parte y manda las otras dos: A manda 902 a B y 690 a C; B manda 123 a A y 426 a C; C manda 250 a A y 300 a B. Paso 3: cada área suma las tres partes que tiene: A, 790; B, 1658, que es 658 módulo 1000; C, 1574, que es 574. Paso 4: se publican las tres sumas parciales y su suma, 2022, que es 22 módulo 1000, es el total 9 más 5 más 8. A la derecha, las cuatro fases." xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="f117-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f117-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f117-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">SUMA ENTRE TRES ÁREAS: NADIE VE EL DATO DE NADIE</text>
+<rect x="10" y="38" width="220" height="30" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="120" y="58" class="t t-s t-b" text-anchor="middle">Área A (9)</text>
+<line x1="120" y1="72" x2="120" y2="548" class="vida"/>
+<rect x="270" y="38" width="220" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="380" y="58" class="t t-s t-b" text-anchor="middle">Área B (5)</text>
+<line x1="380" y1="72" x2="380" y2="548" class="vida"/>
+<rect x="530" y="38" width="220" height="30" rx="6" class="caja"/>
+<text x="640" y="58" class="t t-s t-b" text-anchor="middle">Área C (8)</text>
+<line x1="640" y1="72" x2="640" y2="548" class="vida"/>
+<rect x="10" y="88" width="220" height="48" rx="6" class="caja"/>
+<text x="120" y="108" class="t t-s t-b" text-anchor="middle">Reparte 9 en tres partes</text>
+<text x="120" y="126" class="t t-s t-mono" text-anchor="middle">417 + 902 + 690 = 2009 ≡ 9</text>
+<rect x="270" y="88" width="220" height="48" rx="6" class="caja"/>
+<text x="380" y="108" class="t t-s t-b" text-anchor="middle">Reparte 5 en tres partes</text>
+<text x="380" y="126" class="t t-s t-mono" text-anchor="middle">123 + 456 + 426 = 1005 ≡ 5</text>
+<rect x="530" y="88" width="220" height="48" rx="6" class="caja"/>
+<text x="640" y="108" class="t t-s t-b" text-anchor="middle">Reparte 8 en tres partes</text>
+<text x="640" y="126" class="t t-s t-mono" text-anchor="middle">250 + 300 + 458 = 1008 ≡ 8</text>
+<circle cx="16" cy="92" r="10" class="caja" style="fill:var(--card);stroke:var(--muted);stroke-width:1.5"/>
+<text x="16" y="96" class="t t-s t-b" text-anchor="middle">1</text>
+<line x1="123" y1="170" x2="377" y2="170" style="stroke:var(--accent);stroke-width:1.6" marker-end="url(#f117-a)"/>
+<text x="250" y="166" class="t t-s t-mono" text-anchor="middle">902</text>
+<line x1="377" y1="188" x2="123" y2="188" style="stroke:var(--good);stroke-width:1.6" marker-end="url(#f117-g)"/>
+<text x="250" y="184" class="t t-s t-mono" text-anchor="middle">123</text>
+<line x1="383" y1="212" x2="637" y2="212" style="stroke:var(--good);stroke-width:1.6" marker-end="url(#f117-g)"/>
+<text x="510" y="208" class="t t-s t-mono" text-anchor="middle">426</text>
+<line x1="637" y1="230" x2="383" y2="230" style="stroke:var(--muted);stroke-width:1.6" marker-end="url(#f117-m)"/>
+<text x="510" y="226" class="t t-s t-mono" text-anchor="middle">300</text>
+<line x1="123" y1="258" x2="637" y2="258" style="stroke:var(--accent);stroke-width:1.6" marker-end="url(#f117-a)"/>
+<text x="250" y="254" class="t t-s t-mono" text-anchor="middle">690</text>
+<line x1="637" y1="276" x2="123" y2="276" style="stroke:var(--muted);stroke-width:1.6" marker-end="url(#f117-m)"/>
+<text x="510" y="272" class="t t-s t-mono" text-anchor="middle">250</text>
+<circle cx="98" cy="220" r="10" class="caja" style="fill:var(--card);stroke:var(--muted);stroke-width:1.5"/>
+<text x="98" y="224" class="t t-s t-b" text-anchor="middle">2</text>
+<text x="380" y="298" class="t t-s t-m" text-anchor="middle">Cada área se queda con una parte (417, 456, 458) y manda las otras dos.</text>
+<rect x="10" y="318" width="220" height="48" rx="6" class="caja"/>
+<text x="120" y="338" class="t t-s t-b" text-anchor="middle">Suma lo que tiene</text>
+<text x="120" y="356" class="t t-s t-mono" text-anchor="middle">417 + 123 + 250 = 790</text>
+<rect x="270" y="318" width="220" height="48" rx="6" class="caja"/>
+<text x="380" y="338" class="t t-s t-b" text-anchor="middle">Suma lo que tiene</text>
+<text x="380" y="356" class="t t-s t-mono" text-anchor="middle">902 + 456 + 300 = 1658 ≡ 658</text>
+<rect x="530" y="318" width="220" height="48" rx="6" class="caja"/>
+<text x="640" y="338" class="t t-s t-b" text-anchor="middle">Suma lo que tiene</text>
+<text x="640" y="356" class="t t-s t-mono" text-anchor="middle">690 + 426 + 458 = 1574 ≡ 574</text>
+<circle cx="16" cy="322" r="10" class="caja" style="fill:var(--card);stroke:var(--muted);stroke-width:1.5"/>
+<text x="16" y="326" class="t t-s t-b" text-anchor="middle">3</text>
+<line x1="120" y1="368" x2="270" y2="432" style="stroke:var(--accent);stroke-width:1.6" marker-end="url(#f117-a)"/>
+<line x1="380" y1="368" x2="380" y2="430" style="stroke:var(--good);stroke-width:1.6" marker-end="url(#f117-g)"/>
+<line x1="640" y1="368" x2="490" y2="432" style="stroke:var(--muted);stroke-width:1.6" marker-end="url(#f117-m)"/>
+<text x="108" y="404" class="t t-s t-mono" text-anchor="start">790</text>
+<text x="392" y="404" class="t t-s t-mono" text-anchor="start">658</text>
+<text x="628" y="404" class="t t-s t-mono" text-anchor="start">574</text>
+<rect x="200" y="434" width="360" height="62" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="380" y="455" class="t t-s t-b" text-anchor="middle">Se publican las tres sumas y se suman</text>
+<text x="380" y="473" class="t t-s t-mono" text-anchor="middle">790 + 658 + 574 = 2022 ≡ 22 (mod 1000)</text>
+<text x="380" y="489" class="t t-s" text-anchor="middle">= 9 + 5 + 8: el total</text>
+<circle cx="204" cy="438" r="10" class="caja" style="fill:var(--card);stroke:var(--muted);stroke-width:1.5"/>
+<text x="204" y="442" class="t t-s t-b" text-anchor="middle">4</text>
+<text x="20" y="522" class="t t-s t-m" text-anchor="start">Lo que cada área ve de las otras son números al azar (902, 123, 426…): una parte sola no dice nada del dato.</text>
+<text x="20" y="540" class="t t-s t-m" text-anchor="start">Cada parte es uniforme módulo 1000 porque dos de las tres se eligen al azar y la tercera completa la suma.</text>
+<rect x="770" y="88" width="115" height="48" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="827" y="104" class="t t-s t-b" text-anchor="middle">Fase 1</text>
+<text x="827" y="118" class="t t-s" text-anchor="middle">repartir</text>
+<text x="827" y="132" class="t t-s t-m" text-anchor="middle">en local</text>
+<rect x="770" y="162" width="115" height="128" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="827" y="218" class="t t-s t-b" text-anchor="middle">Fase 2</text>
+<text x="827" y="232" class="t t-s" text-anchor="middle">intercambiar</text>
+<text x="827" y="246" class="t t-s t-m" text-anchor="middle">seis mensajes</text>
+<rect x="770" y="318" width="115" height="48" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="827" y="334" class="t t-s t-b" text-anchor="middle">Fase 3</text>
+<text x="827" y="348" class="t t-s" text-anchor="middle">sumar lo</text>
+<text x="827" y="362" class="t t-s t-m" text-anchor="middle">que se tiene</text>
+<rect x="770" y="432" width="115" height="66" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="827" y="457" class="t t-s t-b" text-anchor="middle">Fase 4</text>
+<text x="827" y="471" class="t t-s" text-anchor="middle">publicar y</text>
+<text x="827" y="485" class="t t-s t-m" text-anchor="middle">sumar</text>
+</svg></div><figcaption><b>La suma entre tres áreas con partes aditivas.</b> Tres áreas (A, B y C) con ventas de 9, 5 y 8 millones. (1) Cada una parte su dato en tres números que suman su valor módulo 1000: <span class="math">9 = 417 + 902 + 690</span>, <span class="math">5 = 123 + 456 + 426</span> y <span class="math">8 = 250 + 300 + 458</span> (módulo 1000). (2) Cada una se queda con una parte y manda las otras dos: las flechas llevan el número que viaja (por ejemplo, A manda 902 a B). (3) Cada una suma las tres partes que tiene (790, 1658 ≡ 658 y 1574 ≡ 574). (4) Se publican esas tres sumas y su suma, 2022 ≡ 22 módulo 1000, es el total 9 + 5 + 8. A la derecha, las cuatro fases; lo que cada área ve de las otras son solo números al azar.</figcaption></figure><div class="prose"><p>Para multiplicar hace falta más (las partes de Shamir se multiplican con un paso de reducción de grado) y hay familias muy distintas: los <b>circuitos cifrados</b> de Yao y el protocolo de Goldreich, Micali y Wigderson (1987) para dos o más partes. Se usan en subastas, en el análisis de datos de salud entre hospitales, en la detección de fraude entre bancos y en la distribución de claves en billeteras: el ejemplo más citado es una subasta de contratos de remolacha azucarera en Dinamarca (2008), que se resolvió sin que nadie revelara su oferta. La paradoja es la del capítulo: calcular sobre datos que nadie ve.</p></div><div class="practica"><div class="practica-title"><span class="tag">En la terminal</span><h3>Ejecuta Schnorr, su extractor, su simulador y Fiat-Shamir con los números del capítulo, y reparte un secreto con Shamir</h3></div><p>Solo hace falta Python 3 (3.8 o más), sin instalar nada. En la carpeta <code>cripto</code>, crea <code>schnorr.py</code> con este contenido y ejecútalo con <code>python schnorr.py</code> (en macOS y Linux, <code>python3</code>):</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">import hashlib</span>
+<span class="ln"></span>
+<span class="ln">p, q, g = 467, 233, 4          # el grupo de Schnorr del curso</span>
+<span class="ln">x = 57                         # el secreto de Alicia</span>
+<span class="ln">y = pow(g, x, p)               # su clave pública: 366</span>
+<span class="ln"></span>
+<span class="ln">def H(*partes):</span>
+<span class="ln">    """El desafío de Fiat-Shamir: SHA-256 de g, y, t y el mensaje, módulo q."""</span>
+<span class="ln">    texto = "|".join(str(t) for t in partes)</span>
+<span class="ln">    return int.from_bytes(hashlib.sha256(texto.encode()).digest(), "big") % q</span>
+<span class="ln"></span>
+<span class="ln">k, c = 100, 77                 # nonce de Alicia y desafío de Beto</span>
+<span class="ln">t = pow(g, k, p)</span>
+<span class="ln">s = (k + c * x) % q</span>
+<span class="ln">print("interactivo:", t, c, s, pow(g, s, p) == t * pow(y, c, p) % p)</span>
+<span class="ln"></span>
+<span class="ln">c2 = 200                       # extractor: mismo k, otro desafío</span>
+<span class="ln">s2 = (k + c2 * x) % q</span>
+<span class="ln">print("extractor: x =", (s - s2) * pow(c - c2, -1, q) % q)</span>
+<span class="ln"></span>
+<span class="ln">cs, ss = 150, 90               # simulador: sin x</span>
+<span class="ln">ts = pow(g, ss, p) * pow(y, -cs, p) % p</span>
+<span class="ln">print("simulador:", ts, pow(g, ss, p) == ts * pow(y, cs, p) % p)</span>
+<span class="ln"></span>
+<span class="ln">m = "Paga $100 a Beto"         # Fiat-Shamir</span>
+<span class="ln">cf = H(g, y, t, m)</span>
+<span class="ln">sf = (k + cf * x) % q</span>
+<span class="ln">print("Fiat-Shamir:", cf, sf, pow(g, sf, p) == t * pow(y, cf, p) % p)</span>
+<span class="ln"></span>
+<span class="ln">m2 = "Paga $900 a Beto"        # el error: la misma k para dos mensajes</span>
+<span class="ln">c_b = H(g, y, t, m2)</span>
+<span class="ln">s_b = (k + c_b * x) % q</span>
+<span class="ln">print("misma k, dos mensajes: x =", (sf - s_b) * pow(cf - c_b, -1, q) % q)</span>
+<span class="ln"></span>
+<span class="ln">P = 1613                       # Shamir: partes y reconstrucción</span>
+<span class="ln">partes = [(i, (1234 + 166 * i + 94 * i * i) % P) for i in range(1, 6)]</span>
+<span class="ln">print("partes:", partes)</span>
+<span class="ln">def f0(pts):</span>
+<span class="ln">    total = 0</span>
+<span class="ln">    for i, (xi, yi) in enumerate(pts):</span>
+<span class="ln">        num = den = 1</span>
+<span class="ln">        for j, (xj, _) in enumerate(pts):</span>
+<span class="ln">            if i != j:</span>
+<span class="ln">                num = num * -xj % P</span>
+<span class="ln">                den = den * (xi - xj) % P</span>
+<span class="ln">        total += yi * num * pow(den, -1, P)</span>
+<span class="ln">    return total % P</span>
+<span class="ln">print("con 1, 2, 3:", f0(partes[:3]), " con 2, 4, 5:", f0([partes[1], partes[3], partes[4]]))</span></code></pre><button type="button" class="ver-todo" aria-expanded="false">Ver las 48 líneas</button><button type="button" class="copiar copiar-todo">Copiar</button></div><p>Qué observar: la primera línea imprime <code>229 77 62 True</code>, los números del capítulo; el extractor devuelve <code>57</code>, el simulador acepta sin conocer <span class="math">x</span> (<code>69 True</code>), Fiat-Shamir da <code>132 168 True</code> y reutilizar <span class="math">k</span> con otro mensaje devuelve <code>57</code> otra vez: es el error que rompió firmas reales. Las dos últimas líneas imprimen las cinco partes y <code>1234</code> con cualquier terna. Prueba <code>f0(partes[:2])</code> y comprueba que con dos partes <b>no</b> sale 1234; cambia el secreto o los coeficientes y regenera las partes. Si algo no salió: <code>pow(a, -1, m)</code> necesita Python 3.8 o más.</p></div><div class="ml"><b>En la práctica</b><p>En la mayoría de los sistemas reales <b>no se ven</b> las pruebas de conocimiento cero: están debajo. Las firmas de Schnorr y EdDSA son Fiat-Shamir. Varias monedas con transacciones privadas y varios servicios de identidad digital prueban atributos («mayor de edad», «residente») sin entregar el dato. Y las claves maestras de custodia casi siempre se reparten con Shamir o una variante. Lo que se aprende es el mismo patrón en tres escalas: se prueba algo sin dar lo que lo prueba, y se <b>reparte</b> lo que no debe vivir entero en un solo sitio.</p></div></section>
+<section><h2>La idea clave</h2><div class="prose"><p>Se puede <b>probar que se sabe algo sin revelar nada más que eso</b>, y la prueba tiene tres partes verificables: completitud (si lo sabe, convence), solidez (si no, no convence: se <b>extrae</b> el secreto rebobinando) y conocimiento cero (existe un <b>simulador</b> que fabrica la conversación sin el secreto). La cueva, Schnorr y el coloreo son la misma forma; Fiat-Shamir cambia a Beto por un hash y la prueba interactiva se vuelve una firma; SNARK y STARK la hacen corta y rápida; y el esquema de Shamir y el cómputo multipartito reparten el secreto y el cálculo para que ninguno vea el dato entero.</p></div></section>
+<section><h2>Pruébate</h2><div class="quiz"><h3>Pruébate</h3><details><summary>En la cueva, ¿por qué Beto debe elegir el lado <b>al azar</b> y no puede, por ejemplo, alternar A, B, A, B?</summary><p>Porque una mentirosa que adivine su costumbre entra siempre por el lado que sabe que él pedirá y no falla nunca: la solidez exige que el desafío sea impredecible, y por eso Fiat-Shamir lo saca de un hash que Alicia no puede manipular.</p></details><details><summary>¿Qué es un simulador y por qué su existencia prueba el conocimiento cero?</summary><p>Es un algoritmo que <b>no conoce el secreto</b> y fabrica conversaciones indistinguibles de las reales. Si se pueden fabricar sin el secreto, las reales no lo contienen: lo que ve el verificador lo habría podido generar él solo.</p></details><details><summary>En Schnorr, dadas dos respuestas <span class="math">s</span> y <span class="math">s'</span> a desafíos <span class="math">c \neq c'</span> con el mismo compromiso <span class="math">t</span>, ¿cómo se obtiene <span class="math">x</span>? Haz la cuenta con <span class="math">s = 62</span>, <span class="math">s' = 83</span>, <span class="math">c = 77</span>, <span class="math">c' = 200</span>.</summary><p><span class="math">x = (s - s')(c - c')^{-1} \bmod q</span>. Aquí <span class="math">(62 - 83)(77 - 200)^{-1} = (-21)(-123)^{-1} \bmod 233</span>, que da <span class="math">57</span>.</p></details><details><summary>¿Por qué reutilizar <span class="math">k</span> en dos firmas de Schnorr o dos de ECDSA revela la clave privada?</summary><p>Porque las dos respuestas comparten el compromiso, que es exactamente la situación del extractor: dos ecuaciones <span class="math">s = k + c x</span> y <span class="math">s' = k + c' x</span> con la misma incógnita <span class="math">k</span> y con <span class="math">c</span> y <span class="math">c'</span> conocidos se resuelven para <span class="math">x</span>.</p></details><details><summary>En Fiat-Shamir, ¿qué le pasa a la seguridad si el hash no incluye el mensaje o la clave pública?</summary><p>Sin el mensaje, la prueba sirve para cualquier mensaje; sin la clave o el generador, el desafío no queda atado a lo que el verificador ve y hay ataques reales de falsificación. El hash debe recibir todo lo que la prueba afirma.</p></details><details><summary>En el coloreo de grafos, ¿por qué hay que permutar los colores en cada ronda?</summary><p>Porque si se reutilizaran, las avenidas que Beto va pidiendo ronda tras ronda le irían dando los colores de todos los barrios y reconstruiría el coloreo. Con una permutación nueva, cada ronda es una pareja de colores distintos cualquiera.</p></details><details><summary>Con el esquema de Shamir <span class="math">(3, 5)</span>, ¿por qué dos partes no dan ninguna información y tres sí lo dan todo?</summary><p>Con dos partes, para cada secreto candidato existe exactamente una parábola que pasa por los tres puntos, y todas son igual de probables: las partes son compatibles con los 1613 secretos. Con tres, hay una única parábola y su valor en 0 es el secreto.</p></details></div></section>
+<section><h2>Para investigar</h2><div class="investiga"><h3>Para investigar</h3><p class="hint">Estas preguntas no se responden en el capítulo: búscalas por tu cuenta.</p><ol><li>¿Qué diferencia hay entre una prueba de conocimiento (<i>proof of knowledge</i>) y una prueba de pertenencia a un lenguaje, y por qué Schnorr es de las primeras?<small>Pista: busca «proof of knowledge vs proof of membership» y la definición con extractor.</small></li><li>¿Cómo se construye, con el resultado de Canetti, Goldreich y Halevi (1998), un esquema seguro con un oráculo aleatorio pero inseguro con cualquier hash concreto, y qué ataques reales a Fiat-Shamir salieron de ahí?<small>Pista: busca «Canetti Goldreich Halevi random oracle methodology» y «Fiat-Shamir attacks».</small></li><li>¿Cómo funciona una ceremonia de configuración confiable, como la de Zcash, y qué garantiza que un solo participante honesto basta?<small>Pista: busca «Zcash Powers of Tau ceremony» y «MPC trusted setup».</small></li><li>¿Qué es una prueba de rango (<i>range proof</i>) y cómo prueba Bulletproofs que un valor comprometido está entre 0 y <span class="math">2^{64}</span>?<small>Pista: busca «Bulletproofs short proofs for confidential transactions».</small></li><li>¿Qué hace la «identidad digital con pruebas de conocimiento cero» en las propuestas de credenciales verificables?<small>Pista: busca «anonymous credentials BBS+ zero-knowledge».</small></li><li>¿Cuál es la diferencia entre el cómputo multipartito y el cifrado homomórfico, y cuándo conviene cada uno?<small>Pista: busca «MPC vs fully homomorphic encryption trade-offs».</small></li></ol></div></section>
+<section><h2>Para saber más</h2><div class="vids"><span>Para saber más</span><a class="vid" href="https://link.springer.com/chapter/10.1007/0-387-34805-0_60" target="_blank" rel="noopener">How to Explain Zero-Knowledge Protocols to Your Children <small>Quisquater y otros, 1989; la cueva original, en inglés</small></a><a class="vid" href="https://people.csail.mit.edu/silvio/Selected%20Scientific%20Papers/Proof%20Systems/The_Knowledge_Complexity_Of_Interactive_Proof_Systems.pdf" target="_blank" rel="noopener">The Knowledge Complexity of Interactive Proof Systems <small>Goldwasser, Micali y Rackoff, 1989 (1985 en congreso); la definición</small></a><a class="vid" href="https://web.mit.edu/6.857/OldStuff/Fall03/ref/Shamir-HowToShareASecret.pdf" target="_blank" rel="noopener">How to Share a Secret <small>Shamir, 1979; el artículo de dos páginas y media</small></a><a class="vid" href="https://toc.cryptobook.us/" target="_blank" rel="noopener">A Graduate Course in Applied Cryptography <small>Boneh y Shoup, en línea; los capítulos de pruebas de conocimiento cero y de Schnorr</small></a><a class="vid" href="https://arxiv.org/abs/1906.07221" target="_blank" rel="noopener">Why and How zk-SNARK Works <small>Maksym Petkus, una introducción matemática, en inglés</small></a><a class="vid" href="https://starkware.co/stark-101/" target="_blank" rel="noopener">STARK 101 <small>un curso paso a paso para construir un STARK, en inglés</small></a><a class="vid" href="https://www.rfc-editor.org/rfc/rfc8032" target="_blank" rel="noopener">RFC 8032: Edwards-Curve Digital Signature Algorithm (EdDSA) <small>una Fiat-Shamir en la práctica</small></a></div></section>
+<label class="got"><input type="checkbox" id="got"> Lo tengo claro</label>
+<nav class="pager" id="pager" aria-label="Capítulo anterior y siguiente"></nav>
+</main>
+</div>
+<footer><span>Generado, editado y curado por <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">Alexander A. Ramírez M.</a></span><span>El contenido se comparte bajo la licencia <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es" target="_blank" rel="noopener">CC BY-SA 4.0, Atribución/Reconocimiento-CompartirIgual 4.0 Internacional</a>.</span><span>© 2002–<span data-anio>2026</span> Alexander A. Ramírez M. · <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://github.com/aaramirez" target="_blank" rel="noopener">GitHub</a></span><script>document.querySelectorAll('[data-anio]').forEach(function (e) { e.textContent = new Date().getFullYear(); });</script></footer>
+</div>
+<script src="assets/lab.js"></script>
+<script>
+(function(){
+const raiz=document.querySelector('[id="11-lab-1"]');
+const $=s=>raiz.querySelector(s);
+const NS='http://www.w3.org/2000/svg';
+function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+let rnd,hist,fin,ultima,rndFalsa;
+const SEMILLA=2025;
+function nuevo(){rnd=mulberry(SEMILLA);rndFalsa=mulberry(SEMILLA+1);hist=[];fin=false;ultima=null;pinta();}
+function sabe(){return $('#cr11l1-sabe').value==='si';}
+function ronda(pedido){
+  if(fin)return;
+  if(pedido==='z')pedido=rnd()<0.5?'A':'B';
+  let entro;
+  if(sabe())entro=rnd()<0.5?'A':'B';
+  else if($('#cr11l1-estr').value==='costumbre'&&hist.length){
+    const a=hist.filter(h=>h.pedido==='A').length,b=hist.length-a;
+    entro=a>b?'A':b>a?'B':(rnd()<0.5?'A':'B');
+  }else entro=rnd()<0.5?'A':'B';
+  const sale=sabe()||entro===pedido;
+  hist.push({entro:entro,pedido:pedido,sale:sale});
+  ultima=hist[hist.length-1];
+  if(!sale)fin=true;
+  pinta();
+}
+function el(n,a,t){const e=document.createElementNS(NS,n);for(const x in a)e.setAttribute(x,a[x]);if(t!==undefined)e.textContent=t;return e;}
+function dibuja(){
+  const svg=$('#cr11l1-svg');svg.textContent='';
+  const u=ultima;
+  // anillo: entrada abajo (210,300); A a la izquierda, B a la derecha; puerta arriba (210,60)
+  const dA='M210 285 C 70 285, 60 70, 210 70', dB='M210 285 C 350 285, 360 70, 210 70';
+  svg.appendChild(el('path',{d:dA,class:'cr11l1-cue'+(u&&u.pedido==='A'?' sel':'')}));
+  svg.appendChild(el('path',{d:dB,class:'cr11l1-cue'+(u&&u.pedido==='B'?' sel':'')}));
+  svg.appendChild(el('path',{d:dA,class:'cr11l1-bor',style:'stroke-dasharray:3 5'}));
+  svg.appendChild(el('path',{d:dB,class:'cr11l1-bor',style:'stroke-dasharray:3 5'}));
+  svg.appendChild(el('text',{x:78,y:180,class:'cr11l1-tx','text-anchor':'middle',style:'font-size:20px'},'A'));
+  svg.appendChild(el('text',{x:342,y:180,class:'cr11l1-tx','text-anchor':'middle',style:'font-size:20px'},'B'));
+  // puerta
+  const abierta=u&&u.sale;
+  svg.appendChild(el('rect',{x:186,y:40,width:48,height:32,rx:4,class:'cr11l1-pu '+(abierta?'ab':(u?'ce':''))}));
+  svg.appendChild(el('text',{x:210,y:61,class:'cr11l1-tx','text-anchor':'middle',style:'font-size:11px'},abierta?'abierta':'cerrada'));
+  svg.appendChild(el('text',{x:210,y:30,class:'cr11l1-ts','text-anchor':'middle'},'puerta con palabra secreta'));
+  // entrada
+  svg.appendChild(el('text',{x:210,y:322,class:'cr11l1-ts','text-anchor':'middle'},'entrada: tú esperas aquí (no ves el interior)'));
+  svg.appendChild(el('circle',{cx:210,cy:300,r:7,class:'cr11l1-pu'}));
+  if(u){
+    const px=(l)=>l==='A'?[88,180]:[332,180];
+    const e=px(u.entro),s=px(u.pedido);
+    svg.appendChild(el('circle',{cx:e[0],cy:e[1]+30,r:9,class:'cr11l1-al',style:'opacity:.35'}));
+    svg.appendChild(el('text',{x:e[0],y:e[1]+58,class:'cr11l1-ts','text-anchor':'middle'},'entró por '+u.entro+' (tú no lo viste)'));
+    svg.appendChild(el('text',{x:210,y:250,class:'cr11l1-tx','text-anchor':'middle',style:'fill:var(--accent)'},'gritas: «sal por '+u.pedido+'»'));
+    if(u.sale){
+      svg.appendChild(el('circle',{cx:s[0],cy:s[1]-30,r:9,class:'cr11l1-al'}));
+      svg.appendChild(el('text',{x:s[0],y:s[1]-48,class:'cr11l1-ts','text-anchor':'middle'},'sale por '+u.pedido));
+    }else{
+      svg.appendChild(el('text',{x:210,y:150,class:'cr11l1-tx','text-anchor':'middle',style:'fill:var(--warm)'},'no puede cruzar la puerta'));
+      svg.appendChild(el('text',{x:210,y:168,class:'cr11l1-tx','text-anchor':'middle',style:'fill:var(--warm)'},'descubierta'));
+    }
+  }else{
+    svg.appendChild(el('text',{x:210,y:190,class:'cr11l1-ts','text-anchor':'middle'},'Alicia entra por A o por B,'));
+    svg.appendChild(el('text',{x:210,y:206,class:'cr11l1-ts','text-anchor':'middle'},'sin que tú veas por cuál.'));
+  }
+}
+function pinta(){
+  dibuja();
+  const n=hist.length,ok=hist.filter(h=>h.sale).length;
+  const log=$('#cr11l1-log');log.textContent='';
+  if(!n){const li=document.createElement('li');li.className='tm';li.textContent='Aún no hay rondas.';log.appendChild(li);}
+  hist.forEach((h,i)=>{const li=document.createElement('li');li.className=h.sale?'':'no';li.textContent=(i+1)+'. pides '+h.pedido+' → '+(h.sale?'sale por '+h.pedido:'NO SALE');log.appendChild(li);});
+  // probabilidad
+  const p=Math.pow(0.5,ok);
+  $('#cr11l1-bar').style.width=Math.max(0.5,p*100)+'%';
+  $('#cr11l1-pr').textContent=ok?('(1/2)^'+ok+' = '+(p>=0.001?p.toFixed(6):p.toExponential(2))+'  (1 entre '+Math.pow(2,ok).toLocaleString('es')+')'):'Sin rondas superadas: 1 (nada probado aún)';
+  // grabaciones
+  const real=$('#cr11l1-real'),fa=$('#cr11l1-falsa');real.textContent='';fa.textContent='';
+  const rf=mulberry(SEMILLA+1);
+  hist.forEach((h,i)=>{
+    const li=document.createElement('li');li.textContent=(i+1)+'. pidió '+h.pedido+' → '+(h.sale?'salió por '+h.pedido:'no salió');if(!h.sale)li.className='no';real.appendChild(li);
+    if(h.sale){
+      // fabricar: rebobinar hasta que lo que pidieron coincida con la entrada (el guionista elige antes)
+      let tomas=1;while(rf()<0.5)tomas++;
+      const l2=document.createElement('li');l2.textContent=(i+1)+'. pidió '+h.pedido+' → salió por '+h.pedido+'   ('+tomas+(tomas===1?' toma':' tomas')+')';fa.appendChild(l2);
+    }
+  });
+  if(!n){const a=document.createElement('li');a.className='tm';a.textContent='—';real.appendChild(a);const b=document.createElement('li');b.className='tm';b.textContent='—';fa.appendChild(b);}
+  // lectura
+  const out=$('#cr11l1-out');out.textContent='';const sp=document.createElement('span');
+  if(fin)sp.textContent='Alicia no sabía la palabra, entró por '+ultima.entro+' y pediste '+ultima.pedido+': no puede salir y queda descubierta en la ronda '+n+'. Una mentirosa que elige al azar sobrevive cada ronda con probabilidad 1/2; si tú elegiste siempre el mismo lado contra la que adivina tu costumbre, no la habrías pillado nunca.';
+  else if(!n)sp.textContent='Elige si Alicia sabe la palabra o miente y pide por dónde debe salir.';
+  else if(sabe())sp.textContent='Alicia superó '+ok+(ok===1?' ronda':' rondas')+' y siempre sale por donde pides. Una mentirosa lo habría logrado con probabilidad 1 entre '+Math.pow(2,ok).toLocaleString('es')+'. Pero fíjate: lo único que tienes es la grabación de la izquierda, y la de la derecha, hecha sin saber nada, es indistinguible: no aprendiste la palabra.';
+  else sp.textContent='La mentirosa superó '+ok+(ok===1?' ronda':' rondas')+' por pura suerte (o porque adivinó tu costumbre). Con cada ronda más, la probabilidad de que sea una mentirosa baja a 1 entre '+Math.pow(2,ok).toLocaleString('es')+'.';
+  out.appendChild(sp);
+  ['pa','pb','pz'].forEach(i=>{$('#cr11l1-'+i).disabled=fin;});
+}
+// simulación de mil mentirosas
+function tablaSim(){
+  const r=mulberry(777);const N=1000,R=10;const vivos=new Array(R+1).fill(0);
+  for(let i=0;i<N;i++){for(let k=1;k<=R;k++){if(r()<0.5)vivos[k]++;else break;}}
+  const t=$('#cr11l1-tbl');t.textContent='';
+  const h=document.createElement('tr');['Ronda','Siguen en pie','Teoría 1000/2^n'].forEach(x=>{const th=document.createElement('th');th.textContent=x;h.appendChild(th);});t.appendChild(h);
+  for(let k=1;k<=R;k++){const tr=document.createElement('tr');[k,vivos[k],(1000/Math.pow(2,k)).toFixed(1)].forEach(x=>{const td=document.createElement('td');td.textContent=String(x);tr.appendChild(td);});t.appendChild(tr);}
+  return vivos;
+}
+function simula(){
+  const vivos=tablaSim();
+  const out=$('#cr11l1-out');out.textContent='';const sp=document.createElement('span');
+  sp.textContent='De 1000 mentirosas, tras 10 rondas siguen en pie '+vivos[10]+' (teoría: 1000/1024 ≈ 1). Cada ronda elimina a la mitad: con 20 rondas no quedaría ninguna entre millones.';out.appendChild(sp);
+}
+$('#cr11l1-pa').addEventListener('click',()=>ronda('A'));
+$('#cr11l1-pb').addEventListener('click',()=>ronda('B'));
+$('#cr11l1-pz').addEventListener('click',()=>ronda('z'));
+$('#cr11l1-rs').addEventListener('click',nuevo);
+$('#cr11l1-sim').addEventListener('click',simula);
+['cr11l1-sabe','cr11l1-estr'].forEach(i=>$('#'+i).addEventListener('change',nuevo));
+tablaSim();nuevo();
+})();
+</script>
+<script>
+(function(){
+const raiz=document.querySelector('[id="11-lab-2"]');
+const $=s=>raiz.querySelector(s);
+const NS='http://www.w3.org/2000/svg';
+const P=1613;
+const mod=x=>((x%P)+P)%P;
+function inv(a){a=mod(a);let r=1,b=a,e=P-2;while(e>0){if(e&1)r=r*b%P;b=b*b%P;e>>=1;}return r;}
+let sec,a1,a2,sel=[1,2,3],ver=false,partes=[];
+function f(x){return mod(sec+a1*x+a2*x*x);}
+function lee(){
+  let s=parseInt($('#cr11l2-s').value,10),b=parseInt($('#cr11l2-a1').value,10),c=parseInt($('#cr11l2-a2').value,10);
+  sec=isFinite(s)?mod(s):1234;a1=isFinite(b)?mod(b):166;a2=isFinite(c)?mod(c)||1:94;
+  partes=[1,2,3,4,5].map(x=>[x,f(x)]);
+}
+function lagrange(pts){
+  const filas=[];let total=0;
+  pts.forEach((p,i)=>{
+    let num=1,den=1;
+    pts.forEach((q,j)=>{if(i!==j){num=num*mod(-q[0])%P;den=den*mod(p[0]-q[0])%P;}});
+    const l=num*inv(den)%P;const term=p[1]*l%P;total=(total+term)%P;
+    filas.push({x:p[0],y:p[1],l:l,t:term});
+  });
+  return {filas:filas,total:total};
+}
+// polinomio de grado 2 por (0,s) y dos partes: devuelve coeficientes [c0,c1,c2]
+function por3(pts){
+  // pts: [[x,y],...] tres puntos; interpolación y expansión
+  let cs=[0,0,0];
+  pts.forEach((p,i)=>{
+    let num=[1];let den=1;
+    pts.forEach((q,j)=>{if(i!==j){const n2=new Array(num.length+1).fill(0);for(let k=0;k<num.length;k++){n2[k+1]=mod(n2[k+1]+num[k]);n2[k]=mod(n2[k]-q[0]*num[k]);}num=n2;den=den*mod(p[0]-q[0])%P;}});
+    const w=p[1]*inv(den)%P;for(let k=0;k<3;k++)cs[k]=mod(cs[k]+w*num[k]);
+  });
+  return cs;
+}
+function el(n,a,t){const e=document.createElementNS(NS,n);for(const x in a)e.setAttribute(x,a[x]);if(t!==undefined)e.textContent=t;return e;}
+function botones(){
+  const w=$('#cr11l2-sel');w.textContent='';
+  [1,2,3,4,5].forEach(x=>{
+    const b=document.createElement('button');b.type='button';b.textContent='Parte '+x+': ('+x+', '+f(x)+')';
+    b.setAttribute('aria-pressed',sel.indexOf(x)>=0?'true':'false');
+    b.addEventListener('click',()=>{const i=sel.indexOf(x);if(i>=0)sel.splice(i,1);else sel.push(x);sel.sort();pinta();});
+    w.appendChild(b);});
+}
+function pinta(){
+  botones();
+  const W=560,H=290,L=48,R=20,T=18,B=40;
+  const X=x=>L+(x/5)*(W-L-R),Y=y=>T+(1-y/(P-1))*(H-T-B);
+  const svg=$('#cr11l2-svg');svg.textContent='';
+  svg.appendChild(el('line',{x1:L,y1:Y(0),x2:W-R,y2:Y(0),class:'cr11l2-eje'}));
+  svg.appendChild(el('line',{x1:L,y1:T,x2:L,y2:Y(0),class:'cr11l2-eje'}));
+  [0,1,2,3,4,5].forEach(x=>{svg.appendChild(el('text',{x:X(x),y:H-22,'text-anchor':'middle',class:'cr11l2-ts'},'x = '+x));});
+  [0,400,800,1200,1600].forEach(y=>{svg.appendChild(el('text',{x:L-6,y:Y(y)+3,'text-anchor':'end',class:'cr11l2-ts'},String(y)));svg.appendChild(el('line',{x1:L,y1:Y(y),x2:W-R,y2:Y(y),class:'cr11l2-eje',style:'stroke-dasharray:2 5;opacity:.6'}));});
+  const k=sel.length;
+  const pts=sel.map(x=>[x,f(x)]);
+  // tabla y lectura
+  const t=$('#cr11l2-tbl');t.textContent='';
+  const out=$('#cr11l2-out');out.textContent='';const sp=document.createElement('span');
+  const cw=$('#cr11l2-cand-w');cw.style.display=(k===2)?'':'none';
+  const mk=(a,b,c,cl)=>{const tr=document.createElement('tr');[a,b,c].forEach((v,i)=>{const td=document.createElement('td');td.textContent=String(v);if(cl&&i===cl[0])td.className=cl[1];tr.appendChild(td);});t.appendChild(tr);};
+  const hd=(a,b,c)=>{const tr=document.createElement('tr');[a,b,c].forEach(v=>{const th=document.createElement('th');th.textContent=v;tr.appendChild(th);});t.appendChild(tr);};
+  // puntos de las partes
+  [1,2,3,4,5].forEach(x=>{
+    const en=sel.indexOf(x)>=0;
+    if(en||ver)svg.appendChild(el('circle',{cx:X(x),cy:Y(f(x)),r:7,class:'cr11l2-p'+(en?'':' oc')}));
+    if(en||ver)svg.appendChild(el('text',{x:X(x)+10,y:Y(f(x))-8,class:'cr11l2-ts'},'('+x+', '+f(x)+')'));
+  });
+  if(k>=3){
+    const r=lagrange(pts.slice(0,k));
+    hd('parte (x, y)','coeficiente de Lagrange en 0','y · coef. mod 1613');
+    r.filas.forEach(fl=>mk('('+fl.x+', '+fl.y+')',fl.l,fl.t));
+    mk('suma = f(0)','',r.total,[2,r.total===sec?'g':'w']);
+    svg.appendChild(el('circle',{cx:X(0),cy:Y(r.total),r:8,class:'cr11l2-p sec'}));
+    svg.appendChild(el('text',{x:X(0)+12,y:Y(r.total)+4,class:'cr11l2-tx',style:'fill:var(--good)'},'secreto recuperado: '+r.total));
+    sp.textContent='Con '+k+' partes ('+sel.join(', ')+') la interpolación de Lagrange da f(0) = '+r.total+(r.total===sec?', el secreto. Cualquier grupo de tres de las cinco partes da el mismo resultado: prueba con otras combinaciones.':'.');
+  }else if(k===2){
+    const c=parseInt($('#cr11l2-c').value,10);$('#cr11l2-cv').textContent=String(c);
+    const cs=por3([[0,c],pts[0],pts[1]]);
+    hd('x','valor que predice el candidato '+c,'parte real');
+    svg.appendChild(el('circle',{cx:X(0),cy:Y(c),r:8,class:'cr11l2-p can'}));
+    svg.appendChild(el('text',{x:X(0)+12,y:Y(c)+4,class:'cr11l2-tx',style:'fill:var(--warm)'},'candidato: '+c));
+    [1,2,3,4,5].forEach(x=>{
+      const pred=mod(cs[0]+cs[1]*x+cs[2]*x*x);
+      if(sel.indexOf(x)<0){svg.appendChild(el('circle',{cx:X(x),cy:Y(pred),r:6,class:'cr11l2-p pr'}));svg.appendChild(el('text',{x:X(x)+9,y:Y(pred)+4,class:'cr11l2-ts',style:'fill:var(--warm)'},'¿'+pred+'?'));}
+      mk(x,pred,sel.indexOf(x)>=0?'(es tuya: '+f(x)+')':(ver?f(x):'oculta'),sel.indexOf(x)>=0?null:[1,'w']);
+    });
+    mk('polinomio','f(x) = '+c+' + '+cs[1]+'x + '+cs[2]+'x²','');
+    sp.textContent='Con solo dos partes, el candidato '+c+' también es posible: existe el polinomio f(x) = '+c+' + '+cs[1]+'x + '+cs[2]+'x² que pasa por tus dos partes y vale '+c+' en 0. Lo mismo ocurre con cualquier valor entre 0 y 1612 (1613 candidatos, todos consistentes con lo que tienes): las dos partes no dicen nada del secreto. Mueve el candidato y mira cómo cambian las predicciones para las partes que te faltan; solo con la tercera parte podrías descartar a casi todos.';
+  }else{
+    hd('partes','','');mk(k+' (de 5)','',k?'(ninguna decide nada)':'');
+    sp.textContent=(k===1?'Con una sola parte':'Sin partes')+', cualquier secreto es posible y cualquier polinomio de grado 2 que pase por (0, secreto) y por esa parte sirve. Junta al menos dos partes para ver el truco de la ambigüedad y tres para recuperar el secreto.';
+  }
+  out.appendChild(sp);
+  $('#cr11l2-ver').setAttribute('aria-pressed',ver?'true':'false');
+}
+function reinicia(){$('#cr11l2-s').value=1234;$('#cr11l2-a1').value=166;$('#cr11l2-a2').value=94;$('#cr11l2-c').value=0;sel=[1,2,3];ver=false;lee();pinta();}
+['cr11l2-s','cr11l2-a1','cr11l2-a2'].forEach(i=>$('#'+i).addEventListener('change',()=>{lee();pinta();}));
+$('#cr11l2-c').addEventListener('input',pinta);
+$('#cr11l2-ver').addEventListener('click',()=>{ver=!ver;pinta();});
+$('#cr11l2-rs').addEventListener('click',reinicia);
+lee();pinta();
+})();
+</script>
+</body>
+</html>

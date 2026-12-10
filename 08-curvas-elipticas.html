@@ -1,0 +1,604 @@
+<!doctype html>
+<html lang="es">
+<head>
+<!-- Google Tag Manager -->
+<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','GTM-KX76XF8R');</script>
+<!-- End Google Tag Manager -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Curvas elípticas · Criptografía · Criptografía</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Las primitivas criptográficas, su matemática y sus protocolos: seguridad demostrable, AES y sus modos, funciones hash y MAC, Diffie-Hellman, RSA, curvas elípticas, firmas, TLS 1.3, pruebas de conocimiento cero y criptografía poscuántica.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400;1,8..60,600&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.css" integrity="sha384-nB0miv6/jRmo5UMMR1wu3Gz6NLsoTkbqJghGIsx//Rlm+ZU03BU6SQNC66uf4l5+" crossorigin="anonymous" referrerpolicy="no-referrer">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.js" integrity="sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-KX76XF8R"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->
+<div class="wrap" data-page="curvas-elipticas">
+<header class="topbar"><a class="brand" href="index.html"><b>Criptografía</b></a><span class="eyebrow">Curso visual e interactivo · Computación</span><a class="al-sitio" href="https://aaramirez.github.io/">← Todos los cursos</a></header>
+<div class="layout">
+<nav class="toc" id="toc" aria-label="Ruta de aprendizaje"></nav>
+<main>
+<header class="page-head"><span class="num">CAPÍTULO 08 DE 12</span><h1>Curvas elípticas</h1><p class="lede">El capítulo 6 acordó claves con potencias dentro del grupo multiplicativo módulo un primo, y el capítulo 7 usó la factorización. Ambos tienen una debilidad: existen algoritmos subexponenciales contra ellos, y por eso las claves crecen tanto (2.048 y 3.072 bits). Este capítulo cambia el grupo por otro hecho de los puntos de una curva, donde esos algoritmos no funcionan: el mismo Diffie-Hellman da la misma seguridad con claves unas diez veces más cortas. Dibujas la suma de puntos, la recorres sobre un campo pequeño, calculas un ECDH a mano y ves por qué implementarlo mal filtra la clave.</p></header>
+<p class="aviso-curado" role="note">El material de Computación está en proceso de curado: puede tener errores.</p>
+<section><h2>La curva y = x³ + ax + b sobre los reales: la suma de puntos dibujada</h2><div class="prose"><p>Diffie-Hellman (capítulo 6) funciona en cualquier <b>grupo</b> (<i>group</i>) donde elevar a una potencia sea fácil y deshacerlo sea difícil. El grupo multiplicativo módulo <span class="math">p</span> fue el primero. Neal <b>Koblitz</b> y Victor <b>Miller</b> propusieron, cada uno por su cuenta en 1985, usar otro: el de los puntos de una <b>curva elíptica</b> (<i>elliptic curve</i>), y la idea ha resistido cuarenta años de criptoanálisis sin ataques generales: hoy la usan <b>TLS</b> (<i>Transport Layer Security</i>), Signal, <b>SSH</b> (<i>Secure Shell</i>), Bitcoin y las llaves de acceso.</p><p>Una curva elíptica, en su forma de Weierstrass, es el conjunto de puntos <span class="math">(x, y)</span> que cumplen</p><div class="math-display">y^2 = x^3 + ax + b, \qquad 4a^3 + 27b^2 \ne 0,</div><p>más un punto especial <span class="math">\mathcal{O}</span>, el <b>punto en el infinito</b> (<i>point at infinity</i>). La condición del discriminante pide que la curva no tenga picos ni cruces. (No tiene nada que ver con una elipse: el nombre viene de las integrales elípticas que sirven para medir el arco de una elipse y que se resuelven con estas curvas.) Para dibujarla se usa <span class="math">y^2 = x^3 - x + 1</span> sobre los números reales: dos ramas simétricas respecto del eje <span class="math">x</span>.</p></div><div class="analogia"><b>Imagínalo así</b><p>Imagina la curva como una pista sobre una mesa, y suma puntos con una regla de carpintero. Para sumar dos puntos <span class="math">P</span> y <span class="math">Q</span>, apoyas la regla sobre los dos y miras dónde corta la pista por <b>tercera</b> vez (una recta corta una curva de este tipo en tres puntos, contados con repetición). Ese tercer punto no es la suma: la suma es su <b>reflejo</b> en el eje horizontal, como si doblaras la mesa por el eje. Dos movimientos de regla y un espejo, y obtienes un tercer punto de la misma curva. Esa regla de tres pasos es la operación del grupo.</p></div><div class="prose"><p>La operación es una suma, <span class="math">P + Q</span>, y se define así:</p><ol class="steps"><li><span>Si <span class="math">P = \mathcal{O}</span>, <span class="math">P + Q = Q</span> (y al revés): <span class="math">\mathcal{O}</span> es el <b>neutro</b>.</span></li><li><span>Si <span class="math">Q = -P</span>, donde <span class="math">-(x, y) = (x, -y)</span>, la recta por <span class="math">P</span> y <span class="math">Q</span> es vertical y no corta la curva en un tercer punto: <span class="math">P + Q = \mathcal{O}</span>.</span></li><li><span>En otro caso, se traza la recta por <span class="math">P</span> y <span class="math">Q</span> (o la tangente en <span class="math">P</span> si <span class="math">P = Q</span>), se toma su tercer punto de corte <span class="math">R</span> y se define <span class="math">P + Q = -R</span>.</span></li></ol><p>Para calcular el tercer punto no hace falta dibujar. Con <span class="math">P = (x_1, y_1)</span> y <span class="math">Q = (x_2, y_2)</span> distintos, la recta tiene pendiente <span class="math">\lambda = \frac{y_2 - y_1}{x_2 - x_1}</span> y ecuación <span class="math">y = \lambda x + \nu</span>. Al sustituirla en la curva queda <span class="math">x^3 - \lambda^2 x^2 + \cdots = 0</span>, un polinomio cúbico cuyas tres raíces son <span class="math">x_1</span>, <span class="math">x_2</span> y la <span class="math">x_3</span> buscada; por las fórmulas de Vieta, la suma de las raíces es <span class="math">\lambda^2</span>, o sea <span class="math">x_3 = \lambda^2 - x_1 - x_2</span>. Y el reflejo cambia el signo de la <span class="math">y</span>:</p><div class="math-display">x_3 = \lambda^2 - x_1 - x_2, \qquad y_3 = \lambda(x_1 - x_3) - y_1,</div><p>con <span class="math">\lambda = \dfrac{y_2 - y_1}{x_2 - x_1}</span> si <span class="math">P \ne Q</span> y <span class="math">\lambda = \dfrac{3x_1^2 + a}{2y_1}</span> si <span class="math">P = Q</span> (la pendiente de la tangente, que sale derivando <span class="math">y^2 = x^3 + ax + b</span> de forma implícita). Un ejemplo con números enteros en <span class="math">y^2 = x^3 - x + 1</span>: <span class="math">P = (-1, 1)</span> y <span class="math">Q = (0, 1)</span> están en la curva (<span class="math">1 = -1 + 1 + 1</span> y <span class="math">1 = 0 - 0 + 1</span>); la recta es <span class="math">y = 1</span>, con <span class="math">\lambda = 0</span>, que corta en <span class="math">(1, 1)</span>; entonces <span class="math">P + Q = (1, -1)</span>.</p></div><figure class="fig fig-esquema" id="08-diagrama-1"><div class="lienzo"><svg viewBox="0 0 900 430" style="min-width:760px" role="img" aria-label="Suma de dos puntos en la curva y al cuadrado igual a x al cubo menos x más 1 sobre los reales. P es (−1, 1) y Q es (0, 1). La recta que los une es horizontal, y = 1, y corta la curva en un tercer punto (1, 1). El reflejo de ese punto respecto del eje x es P más Q, igual a (1, −1). Lambda vale 0, x3 vale 1." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f81-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f81-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f81-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f81-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">SUMAR DOS PUNTOS: LA RECTA, EL TERCER PUNTO Y SU REFLEJO</text>
+<line x1="66" y1="52" x2="66" y2="424" style="stroke:var(--line);stroke-width:1"/>
+<line x1="128" y1="52" x2="128" y2="424" style="stroke:var(--line);stroke-width:1"/>
+<line x1="190" y1="52" x2="190" y2="424" style="stroke:var(--line);stroke-width:1"/>
+<line x1="252" y1="52" x2="252" y2="424" style="stroke:var(--line);stroke-width:1"/>
+<line x1="314" y1="52" x2="314" y2="424" style="stroke:var(--line);stroke-width:1"/>
+<line x1="376" y1="52" x2="376" y2="424" style="stroke:var(--line);stroke-width:1"/>
+<line x1="66" y1="424" x2="326.4" y2="424" style="stroke:var(--line);stroke-width:1"/>
+<line x1="66" y1="362" x2="326.4" y2="362" style="stroke:var(--line);stroke-width:1"/>
+<line x1="66" y1="300" x2="326.4" y2="300" style="stroke:var(--line);stroke-width:1"/>
+<line x1="66" y1="238" x2="326.4" y2="238" style="stroke:var(--line);stroke-width:1"/>
+<line x1="66" y1="176" x2="326.4" y2="176" style="stroke:var(--line);stroke-width:1"/>
+<line x1="66" y1="114" x2="326.4" y2="114" style="stroke:var(--line);stroke-width:1"/>
+<line x1="66" y1="52" x2="326.4" y2="52" style="stroke:var(--line);stroke-width:1"/>
+<line x1="66" y1="238" x2="326.4" y2="238" style="stroke:var(--muted);stroke-width:1.3"/>
+<line x1="190" y1="52" x2="190" y2="424" style="stroke:var(--muted);stroke-width:1.3"/>
+<path d="M107.9 238.0L109.1 220.1L110.3 212.9L111.6 207.5L112.8 203.1L114.1 199.4L115.3 196.1L116.5 193.2L117.8 190.6L119.0 188.2L120.3 186.1L121.5 184.1L122.7 182.3L124.0 180.6L125.2 179.0L126.5 177.6L127.7 176.3L128.9 175.1L130.2 174.0L131.4 172.9L132.7 172.0L133.9 171.1L135.1 170.3L136.4 169.6L137.6 168.9L138.9 168.3L140.1 167.8L141.3 167.3L142.6 166.8L143.8 166.5L145.1 166.1L146.3 165.8L147.5 165.6L148.8 165.4L150.0 165.3L151.3 165.1L152.5 165.1L153.7 165.0L155.0 165.0L156.2 165.1L157.5 165.2L158.7 165.3L159.9 165.4L161.2 165.6L162.4 165.8L163.7 166.0L164.9 166.3L166.1 166.6L167.4 166.9L168.6 167.2L169.9 167.6L171.1 168.0L172.3 168.4L173.6 168.8L174.8 169.2L176.1 169.7L177.3 170.2L178.5 170.7L179.8 171.2L181.0 171.8L182.3 172.3L183.5 172.9L184.7 173.4L186.0 174.0L187.2 174.6L188.5 175.2L189.7 175.9L190.9 176.5L192.2 177.1L193.4 177.7L194.7 178.4L195.9 179.0L197.1 179.6L198.4 180.3L199.6 180.9L200.9 181.5L202.1 182.1L203.3 182.7L204.6 183.3L205.8 183.9L207.1 184.5L208.3 185.0L209.5 185.5L210.8 186.0L212.0 186.5L213.3 187.0L214.5 187.4L215.7 187.8L217.0 188.1L218.2 188.4L219.5 188.7L220.7 188.9L221.9 189.1L223.2 189.3L224.4 189.3L225.7 189.4L226.9 189.4L228.1 189.3L229.4 189.1L230.6 188.9L231.9 188.7L233.1 188.4L234.3 188.0L235.6 187.5L236.8 187.0L238.1 186.5L239.3 185.8L240.5 185.1L241.8 184.4L243.0 183.6L244.3 182.7L245.5 181.8L246.7 180.8L248.0 179.7L249.2 178.6L250.5 177.5L251.7 176.3L252.9 175.0L254.2 173.7L255.4 172.4L256.7 171.0L257.9 169.6L259.1 168.1L260.4 166.6L261.6 165.0L262.9 163.4L264.1 161.8L265.3 160.1L266.6 158.4L267.8 156.6L269.1 154.8L270.3 153.0L271.5 151.2L272.8 149.3L274.0 147.4L275.3 145.5L276.5 143.5L277.7 141.6L279.0 139.5L280.2 137.5L281.5 135.5L282.7 133.4L283.9 131.3L285.2 129.1L286.4 127.0L287.7 124.8L288.9 122.6L290.1 120.4L291.4 118.1L292.6 115.9L293.9 113.6L295.1 111.3L296.3 109.0L297.6 106.6L298.8 104.3L300.1 101.9L301.3 99.5L302.5 97.1L303.8 94.6L305.0 92.2L306.3 89.7L307.5 87.2L308.7 84.7L310.0 82.2L311.2 79.7L312.5 77.1L313.7 74.6L314.9 72.0L316.2 69.4L317.4 66.8L318.7 64.2L319.9 61.5L321.1 58.8L322.4 56.2L323.6 53.5" style="fill:none;stroke:var(--ink);stroke-width:2"/>
+<path d="M107.9 238.0L109.1 255.9L110.3 263.1L111.6 268.5L112.8 272.9L114.1 276.6L115.3 279.9L116.5 282.8L117.8 285.4L119.0 287.8L120.3 289.9L121.5 291.9L122.7 293.7L124.0 295.4L125.2 297.0L126.5 298.4L127.7 299.7L128.9 300.9L130.2 302.0L131.4 303.1L132.7 304.0L133.9 304.9L135.1 305.7L136.4 306.4L137.6 307.1L138.9 307.7L140.1 308.2L141.3 308.7L142.6 309.2L143.8 309.5L145.1 309.9L146.3 310.2L147.5 310.4L148.8 310.6L150.0 310.7L151.3 310.9L152.5 310.9L153.7 311.0L155.0 311.0L156.2 310.9L157.5 310.8L158.7 310.7L159.9 310.6L161.2 310.4L162.4 310.2L163.7 310.0L164.9 309.7L166.1 309.4L167.4 309.1L168.6 308.8L169.9 308.4L171.1 308.0L172.3 307.6L173.6 307.2L174.8 306.8L176.1 306.3L177.3 305.8L178.5 305.3L179.8 304.8L181.0 304.2L182.3 303.7L183.5 303.1L184.7 302.6L186.0 302.0L187.2 301.4L188.5 300.8L189.7 300.1L190.9 299.5L192.2 298.9L193.4 298.3L194.7 297.6L195.9 297.0L197.1 296.4L198.4 295.7L199.6 295.1L200.9 294.5L202.1 293.9L203.3 293.3L204.6 292.7L205.8 292.1L207.1 291.5L208.3 291.0L209.5 290.5L210.8 290.0L212.0 289.5L213.3 289.0L214.5 288.6L215.7 288.2L217.0 287.9L218.2 287.6L219.5 287.3L220.7 287.1L221.9 286.9L223.2 286.7L224.4 286.7L225.7 286.6L226.9 286.6L228.1 286.7L229.4 286.9L230.6 287.1L231.9 287.3L233.1 287.6L234.3 288.0L235.6 288.5L236.8 289.0L238.1 289.5L239.3 290.2L240.5 290.9L241.8 291.6L243.0 292.4L244.3 293.3L245.5 294.2L246.7 295.2L248.0 296.3L249.2 297.4L250.5 298.5L251.7 299.7L252.9 301.0L254.2 302.3L255.4 303.6L256.7 305.0L257.9 306.4L259.1 307.9L260.4 309.4L261.6 311.0L262.9 312.6L264.1 314.2L265.3 315.9L266.6 317.6L267.8 319.4L269.1 321.2L270.3 323.0L271.5 324.8L272.8 326.7L274.0 328.6L275.3 330.5L276.5 332.5L277.7 334.4L279.0 336.5L280.2 338.5L281.5 340.5L282.7 342.6L283.9 344.7L285.2 346.9L286.4 349.0L287.7 351.2L288.9 353.4L290.1 355.6L291.4 357.9L292.6 360.1L293.9 362.4L295.1 364.7L296.3 367.0L297.6 369.4L298.8 371.7L300.1 374.1L301.3 376.5L302.5 378.9L303.8 381.4L305.0 383.8L306.3 386.3L307.5 388.8L308.7 391.3L310.0 393.8L311.2 396.3L312.5 398.9L313.7 401.4L314.9 404.0L316.2 406.6L317.4 409.2L318.7 411.8L319.9 414.5L321.1 417.2L322.4 419.8L323.6 422.5" style="fill:none;stroke:var(--ink);stroke-width:2"/>
+<line x1="66" y1="176" x2="326.4" y2="176" style="stroke:var(--warm);stroke-width:1.8"/>
+<line x1="252" y1="176" x2="252" y2="300" style="stroke:var(--muted);stroke-width:1.3" stroke-dasharray="5 4"/>
+<circle cx="128.0" cy="176.0" r="6" style="fill:var(--accent);stroke:var(--accent);stroke-width:2"/>
+<text x="124" y="164" class="t t-s t-b" text-anchor="middle">P (−1, 1)</text>
+<circle cx="190.0" cy="176.0" r="6" style="fill:var(--accent);stroke:var(--accent);stroke-width:2"/>
+<text x="196" y="164" class="t t-s t-b" text-anchor="start">Q (0, 1)</text>
+<circle cx="252.0" cy="176.0" r="6" style="fill:var(--card);stroke:var(--warm);stroke-width:2"/>
+<text x="262" y="166" class="t t-s t-b" text-anchor="start">−(P+Q) = (1, 1)</text>
+<circle cx="252.0" cy="300.0" r="6" style="fill:var(--good);stroke:var(--good);stroke-width:2"/>
+<text x="262" y="316" class="t t-s t-b" text-anchor="start">P+Q = (1, −1)</text>
+<rect x="520" y="70" width="360" height="100" rx="7" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="700.0" y="101.5" class="t t-s t-b" text-anchor="middle">Las fórmulas</text>
+<text x="700.0" y="116.5" class="t t-s" text-anchor="middle">λ = (y_Q − y_P) / (x_Q − x_P) = (1 − 1) / (0 + 1) = 0</text>
+<text x="700.0" y="131.5" class="t t-s" text-anchor="middle">x₃ = λ² − x_P − x_Q = 0 + 1 − 0 = 1</text>
+<text x="700.0" y="146.5" class="t t-s" text-anchor="middle">y₃ = λ(x_P − x₃) − y_P = 0 − 1 = −1</text>
+<rect x="520" y="190" width="360" height="90" rx="7" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.5"/>
+<text x="700.0" y="216.5" class="t t-s t-b" text-anchor="middle">Cómo leerla</text>
+<text x="700.0" y="231.5" class="t t-s" text-anchor="middle">1. Traza la recta por P y Q.</text>
+<text x="700.0" y="246.5" class="t t-s" text-anchor="middle">2. Toma el tercer punto donde corta la curva.</text>
+<text x="700.0" y="261.5" class="t t-s" text-anchor="middle">3. Refléjalo respecto del eje x: ese es P + Q.</text>
+<rect x="520" y="300" width="360" height="90" rx="7" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="700.0" y="326.5" class="t t-s t-b" text-anchor="middle">Por qué el reflejo</text>
+<text x="700.0" y="341.5" class="t t-s" text-anchor="middle">Con el reflejo, el neutro es el infinito (O) y el inverso de</text>
+<text x="700.0" y="356.5" class="t t-s" text-anchor="middle">P = (x, y) es −P = (x, −y): la recta vertical por P y −P</text>
+<text x="700.0" y="371.5" class="t t-s" text-anchor="middle">no corta en un tercer punto, así que P + (−P) = O.</text>
+</svg></div><figcaption><b>Sumar dos puntos.</b> En la curva <span class="math">y^2 = x^3 - x + 1</span>, la recta por <span class="math">P = (-1, 1)</span> y <span class="math">Q = (0, 1)</span> corta la curva en un tercer punto <span class="math">(1, 1)</span> (círculo hueco); su reflejo respecto del eje <span class="math">x</span> es <span class="math">P + Q = (1, -1)</span> (círculo verde). A la derecha, las fórmulas con estos números y por qué el neutro es el infinito.</figcaption></figure><div class="prose"><p>Hay dos casos especiales que el laboratorio permite probar. <b>Doblar</b> un punto (<span class="math">P = Q</span>) usa la tangente: con <span class="math">P = (0, 1)</span> la pendiente es <span class="math">\lambda = (3 \cdot 0 - 1)/2 = -\tfrac12</span>, la tangente corta de nuevo en <span class="math">(\tfrac14, \tfrac78)</span> y <span class="math">2P = (\tfrac14, -\tfrac78)</span>. Y sumar <span class="math">P</span> con su opuesto da <span class="math">\mathcal{O}</span>.</p></div><figure class="fig fig-esquema" id="08-diagrama-2"><div class="lienzo"><svg viewBox="0 0 900 430" style="min-width:760px" role="img" aria-label="Dos casos especiales de la suma. A la izquierda, doblar un punto: P es (0, 1), la tangente en P tiene pendiente menos un medio y corta la curva en (1/4, 7/8); su reflejo es 2P igual a (1/4, −7/8). A la derecha, sumar un punto con su opuesto: P y menos P están en la misma recta vertical, que no corta la curva en un tercer punto, así que P más menos P es el punto del infinito O." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f82-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f82-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f82-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f82-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">DOBLAR UN PUNTO (LA TANGENTE) Y SUMAR UN PUNTO CON SU OPUESTO (EL INFINITO)</text>
+<line x1="0" y1="52" x2="0" y2="412" style="stroke:var(--line);stroke-width:1"/>
+<line x1="60" y1="52" x2="60" y2="412" style="stroke:var(--line);stroke-width:1"/>
+<line x1="120" y1="52" x2="120" y2="412" style="stroke:var(--line);stroke-width:1"/>
+<line x1="180" y1="52" x2="180" y2="412" style="stroke:var(--line);stroke-width:1"/>
+<line x1="240" y1="52" x2="240" y2="412" style="stroke:var(--line);stroke-width:1"/>
+<line x1="300" y1="52" x2="300" y2="412" style="stroke:var(--line);stroke-width:1"/>
+<line x1="0" y1="412" x2="240.0" y2="412" style="stroke:var(--line);stroke-width:1"/>
+<line x1="0" y1="352" x2="240.0" y2="352" style="stroke:var(--line);stroke-width:1"/>
+<line x1="0" y1="292" x2="240.0" y2="292" style="stroke:var(--line);stroke-width:1"/>
+<line x1="0" y1="232" x2="240.0" y2="232" style="stroke:var(--line);stroke-width:1"/>
+<line x1="0" y1="172" x2="240.0" y2="172" style="stroke:var(--line);stroke-width:1"/>
+<line x1="0" y1="112" x2="240.0" y2="112" style="stroke:var(--line);stroke-width:1"/>
+<line x1="0" y1="52" x2="240.0" y2="52" style="stroke:var(--line);stroke-width:1"/>
+<line x1="0" y1="232" x2="240.0" y2="232" style="stroke:var(--muted);stroke-width:1.3"/>
+<line x1="120" y1="52" x2="120" y2="412" style="stroke:var(--muted);stroke-width:1.3"/>
+<path d="M40.5 232.0L41.7 214.6L42.9 207.7L44.1 202.5L45.3 198.3L46.5 194.6L47.7 191.5L48.9 188.7L50.1 186.1L51.3 183.8L52.5 181.7L53.7 179.8L54.9 178.1L56.1 176.4L57.3 174.9L58.5 173.6L59.7 172.3L60.9 171.1L62.1 170.0L63.3 169.0L64.5 168.1L65.7 167.3L66.9 166.5L68.1 165.8L69.3 165.1L70.5 164.5L71.7 164.0L72.9 163.5L74.1 163.1L75.3 162.8L76.5 162.4L77.7 162.2L78.9 161.9L80.1 161.7L81.3 161.6L82.5 161.5L83.7 161.4L84.9 161.4L86.1 161.4L87.3 161.4L88.5 161.5L89.7 161.6L90.9 161.8L92.1 161.9L93.3 162.1L94.5 162.3L95.7 162.6L96.9 162.9L98.1 163.2L99.3 163.5L100.5 163.8L101.7 164.2L102.9 164.6L104.1 165.0L105.3 165.5L106.5 165.9L107.7 166.4L108.9 166.9L110.1 167.4L111.3 167.9L112.5 168.4L113.7 169.0L114.9 169.5L116.1 170.1L117.3 170.7L118.5 171.3L119.7 171.9L120.9 172.5L122.1 173.1L123.3 173.7L124.5 174.3L125.7 174.9L126.9 175.5L128.1 176.1L129.3 176.7L130.5 177.3L131.7 177.9L132.9 178.5L134.1 179.1L135.3 179.6L136.5 180.2L137.7 180.7L138.9 181.2L140.1 181.7L141.3 182.2L142.5 182.6L143.7 183.0L144.9 183.4L146.1 183.7L147.3 184.0L148.5 184.3L149.7 184.5L150.9 184.7L152.1 184.8L153.3 184.9L154.5 184.9L155.7 184.9L156.9 184.8L158.1 184.7L159.3 184.5L160.5 184.3L161.7 184.0L162.9 183.6L164.1 183.2L165.3 182.7L166.5 182.1L167.7 181.5L168.9 180.9L170.1 180.1L171.3 179.3L172.5 178.5L173.7 177.6L174.9 176.6L176.1 175.6L177.3 174.6L178.5 173.4L179.7 172.3L180.9 171.1L182.1 169.8L183.3 168.5L184.5 167.2L185.7 165.8L186.9 164.3L188.1 162.9L189.3 161.3L190.5 159.8L191.7 158.2L192.9 156.6L194.1 154.9L195.3 153.2L196.5 151.5L197.7 149.8L198.9 148.0L200.1 146.2L201.3 144.3L202.5 142.5L203.7 140.6L204.9 138.7L206.1 136.7L207.3 134.8L208.5 132.8L209.7 130.7L210.9 128.7L212.1 126.6L213.3 124.6L214.5 122.4L215.7 120.3L216.9 118.2L218.1 116.0L219.3 113.8L220.5 111.6L221.7 109.4L222.9 107.1L224.1 104.9L225.3 102.6L226.5 100.3L227.7 98.0L228.9 95.6L230.1 93.3L231.3 90.9L232.5 88.5L233.7 86.1L234.9 83.7L236.1 81.2L237.3 78.8L238.5 76.3L239.7 73.8" style="fill:none;stroke:var(--ink);stroke-width:2"/>
+<path d="M40.5 232.0L41.7 249.4L42.9 256.3L44.1 261.5L45.3 265.7L46.5 269.4L47.7 272.5L48.9 275.3L50.1 277.9L51.3 280.2L52.5 282.3L53.7 284.2L54.9 285.9L56.1 287.6L57.3 289.1L58.5 290.4L59.7 291.7L60.9 292.9L62.1 294.0L63.3 295.0L64.5 295.9L65.7 296.7L66.9 297.5L68.1 298.2L69.3 298.9L70.5 299.5L71.7 300.0L72.9 300.5L74.1 300.9L75.3 301.2L76.5 301.6L77.7 301.8L78.9 302.1L80.1 302.3L81.3 302.4L82.5 302.5L83.7 302.6L84.9 302.6L86.1 302.6L87.3 302.6L88.5 302.5L89.7 302.4L90.9 302.2L92.1 302.1L93.3 301.9L94.5 301.7L95.7 301.4L96.9 301.1L98.1 300.8L99.3 300.5L100.5 300.2L101.7 299.8L102.9 299.4L104.1 299.0L105.3 298.5L106.5 298.1L107.7 297.6L108.9 297.1L110.1 296.6L111.3 296.1L112.5 295.6L113.7 295.0L114.9 294.5L116.1 293.9L117.3 293.3L118.5 292.7L119.7 292.1L120.9 291.5L122.1 290.9L123.3 290.3L124.5 289.7L125.7 289.1L126.9 288.5L128.1 287.9L129.3 287.3L130.5 286.7L131.7 286.1L132.9 285.5L134.1 284.9L135.3 284.4L136.5 283.8L137.7 283.3L138.9 282.8L140.1 282.3L141.3 281.8L142.5 281.4L143.7 281.0L144.9 280.6L146.1 280.3L147.3 280.0L148.5 279.7L149.7 279.5L150.9 279.3L152.1 279.2L153.3 279.1L154.5 279.1L155.7 279.1L156.9 279.2L158.1 279.3L159.3 279.5L160.5 279.7L161.7 280.0L162.9 280.4L164.1 280.8L165.3 281.3L166.5 281.9L167.7 282.5L168.9 283.1L170.1 283.9L171.3 284.7L172.5 285.5L173.7 286.4L174.9 287.4L176.1 288.4L177.3 289.4L178.5 290.6L179.7 291.7L180.9 292.9L182.1 294.2L183.3 295.5L184.5 296.8L185.7 298.2L186.9 299.7L188.1 301.1L189.3 302.7L190.5 304.2L191.7 305.8L192.9 307.4L194.1 309.1L195.3 310.8L196.5 312.5L197.7 314.2L198.9 316.0L200.1 317.8L201.3 319.7L202.5 321.5L203.7 323.4L204.9 325.3L206.1 327.3L207.3 329.2L208.5 331.2L209.7 333.3L210.9 335.3L212.1 337.4L213.3 339.4L214.5 341.6L215.7 343.7L216.9 345.8L218.1 348.0L219.3 350.2L220.5 352.4L221.7 354.6L222.9 356.9L224.1 359.1L225.3 361.4L226.5 363.7L227.7 366.0L228.9 368.4L230.1 370.7L231.3 373.1L232.5 375.5L233.7 377.9L234.9 380.3L236.1 382.8L237.3 385.2L238.5 387.7L239.7 390.2" style="fill:none;stroke:var(--ink);stroke-width:2"/>
+<line x1="0" y1="112" x2="240" y2="232" style="stroke:var(--warm);stroke-width:1.8"/>
+<line x1="135.0" y1="179.5" x2="135.0" y2="284.5" style="stroke:var(--muted);stroke-width:1.3" stroke-dasharray="5 4"/>
+<circle cx="120.0" cy="172.0" r="6" style="fill:var(--accent);stroke:var(--accent);stroke-width:2"/>
+<text x="112" y="162" class="t t-s t-b" text-anchor="end">P = (0, 1)</text>
+<circle cx="135.0" cy="179.5" r="6" style="fill:var(--card);stroke:var(--warm);stroke-width:2"/>
+<text x="145.0" y="171.5" class="t t-s t-b" text-anchor="start"></text>
+<circle cx="135.0" cy="284.5" r="6" style="fill:var(--good);stroke:var(--good);stroke-width:2"/>
+<text x="145.0" y="302.5" class="t t-s t-b" text-anchor="start">2P = (1/4, −7/8)</text>
+<text x="4" y="130" class="t t-xs" text-anchor="start">tangente</text>
+<text x="180" y="415" class="t t-s t-b" text-anchor="middle">λ = (3x² − 1) / 2y = −1/2</text>
+<line x1="520" y1="52" x2="520" y2="412" style="stroke:var(--line);stroke-width:1"/>
+<line x1="580" y1="52" x2="580" y2="412" style="stroke:var(--line);stroke-width:1"/>
+<line x1="640" y1="52" x2="640" y2="412" style="stroke:var(--line);stroke-width:1"/>
+<line x1="700" y1="52" x2="700" y2="412" style="stroke:var(--line);stroke-width:1"/>
+<line x1="760" y1="52" x2="760" y2="412" style="stroke:var(--line);stroke-width:1"/>
+<line x1="820" y1="52" x2="820" y2="412" style="stroke:var(--line);stroke-width:1"/>
+<line x1="520" y1="412" x2="760.0" y2="412" style="stroke:var(--line);stroke-width:1"/>
+<line x1="520" y1="352" x2="760.0" y2="352" style="stroke:var(--line);stroke-width:1"/>
+<line x1="520" y1="292" x2="760.0" y2="292" style="stroke:var(--line);stroke-width:1"/>
+<line x1="520" y1="232" x2="760.0" y2="232" style="stroke:var(--line);stroke-width:1"/>
+<line x1="520" y1="172" x2="760.0" y2="172" style="stroke:var(--line);stroke-width:1"/>
+<line x1="520" y1="112" x2="760.0" y2="112" style="stroke:var(--line);stroke-width:1"/>
+<line x1="520" y1="52" x2="760.0" y2="52" style="stroke:var(--line);stroke-width:1"/>
+<line x1="520" y1="232" x2="760.0" y2="232" style="stroke:var(--muted);stroke-width:1.3"/>
+<line x1="640" y1="52" x2="640" y2="412" style="stroke:var(--muted);stroke-width:1.3"/>
+<path d="M560.5 232.0L561.7 214.6L562.9 207.7L564.1 202.5L565.3 198.3L566.5 194.6L567.7 191.5L568.9 188.7L570.1 186.1L571.3 183.8L572.5 181.7L573.7 179.8L574.9 178.1L576.1 176.4L577.3 174.9L578.5 173.6L579.7 172.3L580.9 171.1L582.1 170.0L583.3 169.0L584.5 168.1L585.7 167.3L586.9 166.5L588.1 165.8L589.3 165.1L590.5 164.5L591.7 164.0L592.9 163.5L594.1 163.1L595.3 162.8L596.5 162.4L597.7 162.2L598.9 161.9L600.1 161.7L601.3 161.6L602.5 161.5L603.7 161.4L604.9 161.4L606.1 161.4L607.3 161.4L608.5 161.5L609.7 161.6L610.9 161.8L612.1 161.9L613.3 162.1L614.5 162.3L615.7 162.6L616.9 162.9L618.1 163.2L619.3 163.5L620.5 163.8L621.7 164.2L622.9 164.6L624.1 165.0L625.3 165.5L626.5 165.9L627.7 166.4L628.9 166.9L630.1 167.4L631.3 167.9L632.5 168.4L633.7 169.0L634.9 169.5L636.1 170.1L637.3 170.7L638.5 171.3L639.7 171.9L640.9 172.5L642.1 173.1L643.3 173.7L644.5 174.3L645.7 174.9L646.9 175.5L648.1 176.1L649.3 176.7L650.5 177.3L651.7 177.9L652.9 178.5L654.1 179.1L655.3 179.6L656.5 180.2L657.7 180.7L658.9 181.2L660.1 181.7L661.3 182.2L662.5 182.6L663.7 183.0L664.9 183.4L666.1 183.7L667.3 184.0L668.5 184.3L669.7 184.5L670.9 184.7L672.1 184.8L673.3 184.9L674.5 184.9L675.7 184.9L676.9 184.8L678.1 184.7L679.3 184.5L680.5 184.3L681.7 184.0L682.9 183.6L684.1 183.2L685.3 182.7L686.5 182.1L687.7 181.5L688.9 180.9L690.1 180.1L691.3 179.3L692.5 178.5L693.7 177.6L694.9 176.6L696.1 175.6L697.3 174.6L698.5 173.4L699.7 172.3L700.9 171.1L702.1 169.8L703.3 168.5L704.5 167.2L705.7 165.8L706.9 164.3L708.1 162.9L709.3 161.3L710.5 159.8L711.7 158.2L712.9 156.6L714.1 154.9L715.3 153.2L716.5 151.5L717.7 149.8L718.9 148.0L720.1 146.2L721.3 144.3L722.5 142.5L723.7 140.6L724.9 138.7L726.1 136.7L727.3 134.8L728.5 132.8L729.7 130.7L730.9 128.7L732.1 126.6L733.3 124.6L734.5 122.4L735.7 120.3L736.9 118.2L738.1 116.0L739.3 113.8L740.5 111.6L741.7 109.4L742.9 107.1L744.1 104.9L745.3 102.6L746.5 100.3L747.7 98.0L748.9 95.6L750.1 93.3L751.3 90.9L752.5 88.5L753.7 86.1L754.9 83.7L756.1 81.2L757.3 78.8L758.5 76.3L759.7 73.8" style="fill:none;stroke:var(--ink);stroke-width:2"/>
+<path d="M560.5 232.0L561.7 249.4L562.9 256.3L564.1 261.5L565.3 265.7L566.5 269.4L567.7 272.5L568.9 275.3L570.1 277.9L571.3 280.2L572.5 282.3L573.7 284.2L574.9 285.9L576.1 287.6L577.3 289.1L578.5 290.4L579.7 291.7L580.9 292.9L582.1 294.0L583.3 295.0L584.5 295.9L585.7 296.7L586.9 297.5L588.1 298.2L589.3 298.9L590.5 299.5L591.7 300.0L592.9 300.5L594.1 300.9L595.3 301.2L596.5 301.6L597.7 301.8L598.9 302.1L600.1 302.3L601.3 302.4L602.5 302.5L603.7 302.6L604.9 302.6L606.1 302.6L607.3 302.6L608.5 302.5L609.7 302.4L610.9 302.2L612.1 302.1L613.3 301.9L614.5 301.7L615.7 301.4L616.9 301.1L618.1 300.8L619.3 300.5L620.5 300.2L621.7 299.8L622.9 299.4L624.1 299.0L625.3 298.5L626.5 298.1L627.7 297.6L628.9 297.1L630.1 296.6L631.3 296.1L632.5 295.6L633.7 295.0L634.9 294.5L636.1 293.9L637.3 293.3L638.5 292.7L639.7 292.1L640.9 291.5L642.1 290.9L643.3 290.3L644.5 289.7L645.7 289.1L646.9 288.5L648.1 287.9L649.3 287.3L650.5 286.7L651.7 286.1L652.9 285.5L654.1 284.9L655.3 284.4L656.5 283.8L657.7 283.3L658.9 282.8L660.1 282.3L661.3 281.8L662.5 281.4L663.7 281.0L664.9 280.6L666.1 280.3L667.3 280.0L668.5 279.7L669.7 279.5L670.9 279.3L672.1 279.2L673.3 279.1L674.5 279.1L675.7 279.1L676.9 279.2L678.1 279.3L679.3 279.5L680.5 279.7L681.7 280.0L682.9 280.4L684.1 280.8L685.3 281.3L686.5 281.9L687.7 282.5L688.9 283.1L690.1 283.9L691.3 284.7L692.5 285.5L693.7 286.4L694.9 287.4L696.1 288.4L697.3 289.4L698.5 290.6L699.7 291.7L700.9 292.9L702.1 294.2L703.3 295.5L704.5 296.8L705.7 298.2L706.9 299.7L708.1 301.1L709.3 302.7L710.5 304.2L711.7 305.8L712.9 307.4L714.1 309.1L715.3 310.8L716.5 312.5L717.7 314.2L718.9 316.0L720.1 317.8L721.3 319.7L722.5 321.5L723.7 323.4L724.9 325.3L726.1 327.3L727.3 329.2L728.5 331.2L729.7 333.3L730.9 335.3L732.1 337.4L733.3 339.4L734.5 341.6L735.7 343.7L736.9 345.8L738.1 348.0L739.3 350.2L740.5 352.4L741.7 354.6L742.9 356.9L744.1 359.1L745.3 361.4L746.5 363.7L747.7 366.0L748.9 368.4L750.1 370.7L751.3 373.1L752.5 375.5L753.7 377.9L754.9 380.3L756.1 382.8L757.3 385.2L758.5 387.7L759.7 390.2" style="fill:none;stroke:var(--ink);stroke-width:2"/>
+<line x1="640.0" y1="52" x2="640" y2="412" style="stroke:var(--warm);stroke-width:1.8"/>
+<line x1="700" y1="52" x2="700" y2="412" style="stroke:var(--warm);stroke-width:1.8"/>
+<circle cx="700.0" cy="172.0" r="6" style="fill:var(--accent);stroke:var(--accent);stroke-width:2"/>
+<text x="708" y="164" class="t t-s t-b" text-anchor="start">P = (1, 1)</text>
+<circle cx="700.0" cy="292.0" r="6" style="fill:var(--accent);stroke:var(--accent);stroke-width:2"/>
+<text x="708" y="310" class="t t-s t-b" text-anchor="start">−P = (1, −1)</text>
+<text x="710" y="52" class="t t-xs" text-anchor="start">recta vertical: no hay tercer punto</text>
+<text x="660" y="415" class="t t-s t-b" text-anchor="middle">P + (−P) = O, el elemento neutro</text>
+</svg></div><figcaption><b>Los dos casos especiales.</b> A la izquierda, doblar <span class="math">P = (0, 1)</span>: la tangente corta la curva en <span class="math">(\tfrac14, \tfrac78)</span> y su reflejo es <span class="math">2P = (\tfrac14, -\tfrac78)</span>. A la derecha, <span class="math">P = (1, 1)</span> y <span class="math">-P = (1, -1)</span> están en la misma vertical, que no corta la curva en un tercer punto: <span class="math">P + (-P) = \mathcal{O}</span>.</figcaption></figure><div class="prose"><p>Con esta operación, la curva más <span class="math">\mathcal{O}</span> forma un <b>grupo abeliano</b> (<i>abelian group</i>): hay neutro, cada punto tiene inverso y la suma es conmutativa y asociativa. La asociatividad (<span class="math">(P+Q)+R = P+(Q+R)</span>) es la única propiedad que no es evidente de la definición geométrica; se demuestra con el teorema de Bézout sobre las intersecciones de curvas, o con un cálculo algebraico largo que se hace una vez. Aquí se acepta; lo que importa es que, gracias a ella, se puede hablar de «<span class="math">3P</span>» sin ambigüedad.</p></div><div class="lab" id="08-lab-1"><div class="lab-title"><span class="tag">Laboratorio</span><h3>Suma de puntos en vivo: arrastra P y Q sobre la curva y mira la recta, el tercer punto y su reflejo</h3></div><p class="hint">Arrastra <span class="math">P</span> (azul sólido) y <span class="math">Q</span> (azul claro) por la curva <span class="math">y^2 = x^3 - x + 1</span>, o mueve los deslizadores. Verás la recta, el tercer punto de corte (círculo hueco) y su reflejo, que es <span class="math">P + Q</span>, junto con la pendiente <span class="math">\lambda</span> y las fórmulas con los números actuales. Prueba «<span class="math">Q = P</span>» para doblar con la tangente y «<span class="math">Q = -P</span>» para ver que la recta vertical da el infinito.</p><style>
+[id="08-lab-1"] .cr8l1-caja{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px;min-width:0}
+[id="08-lab-1"] .cr8l1-rot{font:700 .7rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin:0 0 6px}
+[id="08-lab-1"] .cr8l1-sv{overflow-x:auto;max-width:100%}
+[id="08-lab-1"] svg.cr8l1-svg{display:block;width:100%;min-width:480px;height:auto;touch-action:none;font-family:var(--f-display)}
+[id="08-lab-1"] .cr8l1-eje{stroke:var(--line);stroke-width:1}
+[id="08-lab-1"] .cr8l1-cur{fill:none;stroke:var(--ink);stroke-width:2}
+[id="08-lab-1"] .cr8l1-rec{stroke:var(--warm);stroke-width:1.6}
+[id="08-lab-1"] .cr8l1-ver{stroke:var(--muted);stroke-width:1.3;stroke-dasharray:4 4}
+[id="08-lab-1"] .cr8l1-tx{fill:var(--ink);font:700 12px var(--f-display)}
+[id="08-lab-1"] .cr8l1-tm{fill:var(--muted);font:500 10.5px var(--f-mono)}
+[id="08-lab-1"] .cr8l1-pt{cursor:grab}
+[id="08-lab-1"] .cr8l1-pt:focus{outline:none;stroke:var(--ink);stroke-width:3}
+[id="08-lab-1"] .opciones input[type=range]{width:100%;accent-color:var(--accent)}
+</style>
+<div class="opciones">
+  <label>x de P: <output id="cr8l1-xp-o">-1.00</output>
+    <input type="range" id="cr8l1-xp" min="-1.32" max="2.6" step="0.01" value="-1">
+  </label>
+  <label>x de Q: <output id="cr8l1-xq-o">0.00</output>
+    <input type="range" id="cr8l1-xq" min="-1.32" max="2.6" step="0.01" value="0">
+  </label>
+  <label>P está
+    <select id="cr8l1-sp"><option value="1" selected>arriba (y &gt; 0)</option><option value="-1">abajo (y &lt; 0)</option></select>
+  </label>
+  <label>Q está
+    <select id="cr8l1-sq"><option value="1" selected>arriba (y &gt; 0)</option><option value="-1">abajo (y &lt; 0)</option></select>
+  </label>
+</div>
+<div class="btns" role="group" aria-label="Casos especiales">
+  <button type="button" class="primary" id="cr8l1-gen">Un caso general</button>
+  <button type="button" id="cr8l1-tan">Q = P (doblar: la tangente)</button>
+  <button type="button" id="cr8l1-ver">Q = −P (la recta vertical)</button>
+</div>
+<div class="cr8l1-caja" style="margin-top:12px"><span class="cr8l1-rot">y² = x³ − x + 1 sobre los reales: arrastra P y Q</span><div class="cr8l1-sv"><svg id="cr8l1-svg" class="cr8l1-svg" viewBox="0 0 640 400" role="img" aria-label="La curva y al cuadrado igual a x al cubo menos x más uno, con los puntos P y Q, la recta que los une, el tercer punto de corte y su reflejo P más Q"></svg></div></div>
+<div class="readout texto" id="cr8l1-out" aria-live="polite"><span>Cargando…</span></div>
+<p class="hint">Se puede arrastrar P y Q con el puntero, o mover los deslizadores. P y Q siempre se quedan sobre la curva: se elige la x y la rama (arriba o abajo). Para que no sea un truco visual, la suma se calcula con las fórmulas del capítulo y la figura solo la dibuja.</p></div></section>
+<section><h2>La misma curva sobre un campo finito</h2><div class="prose"><p>Una criptografía con números reales sería inútil: la computadora redondea, y la suma de <span class="math">P</span> muchas veces no sería exacta. Se usan <b>campos finitos</b> (<i>finite fields</i>): se toma un primo <span class="math">p</span> y se hace todo módulo <span class="math">p</span>. Los puntos son los pares <span class="math">(x, y)</span> con <span class="math">x, y \in \{0, \dots, p-1\}</span> que cumplen <span class="math">y^2 \equiv x^3 + ax + b \pmod p</span>, más <span class="math">\mathcal{O}</span>. Las <b>mismas fórmulas</b> valen: la división se vuelve multiplicar por el inverso módulo <span class="math">p</span> (con el algoritmo extendido de Euclides, de <a href="https://aaramirez.github.io/matematicas-discretas/13-congruencias.html" target="_blank" rel="noopener">Matemáticas discretas</a>), y las propiedades del grupo se conservan, porque su demostración es algebraica y no usa dibujos.</p><p>La curva de juguete del curso es <span class="math">y^2 = x^3 + 2x + 2</span> sobre <span class="math">\mathbb{F}_{17}</span> (el campo de enteros módulo 17). Tiene 18 puntos con coordenadas y <span class="math">\mathcal{O}</span>: 19 en total, un número primo. Un grupo cuyo orden es primo es <b>cíclico</b> (<i>cyclic</i>) y cualquier punto distinto de <span class="math">\mathcal{O}</span> lo genera. Con el punto <span class="math">G = (5, 1)</span>:</p><ul><li><span class="math">2G</span>: <span class="math">\lambda = (3 \cdot 5^2 + 2) \cdot (2 \cdot 1)^{-1} = 77 \cdot 2^{-1} \equiv 9 \cdot 9 = 81 \equiv 13 \pmod{17}</span>, así que <span class="math">x_3 = 13^2 - 10 = 159 \equiv 6</span> y <span class="math">y_3 = 13(5 - 6) - 1 = -14 \equiv 3</span>: <span class="math">2G = (6, 3)</span>.</li><li><span class="math">3G = G + 2G</span>: <span class="math">\lambda = (3 - 1)/(6 - 5) = 2</span>, <span class="math">x_3 = 4 - 5 - 6 \equiv 10</span>, <span class="math">y_3 = 2(5 - 10) - 1 \equiv 6</span>: <span class="math">3G = (10, 6)</span>.</li><li>Y así sucesivamente: <span class="math">4G = (3, 1)</span>, <span class="math">5G = (9, 16)</span>, <span class="math">6G = (16, 13)</span>, <span class="math">7G = (0, 6)</span>, ..., <span class="math">18G = (5, 16) = -G</span> y <span class="math">19G = \mathcal{O}</span>.</li></ul><p>Cuántos puntos tiene una curva sobre <span class="math">\mathbb{F}_p</span> lo acota el <b>teorema de Hasse</b> (1933): el número <span class="math">N</span> de puntos cumple <span class="math">|N - (p + 1)| \le 2\sqrt p</span>. Con <span class="math">p = 17</span>, <span class="math">N</span> está entre 10 y 26, y vale 19. Para <span class="math">p</span> de 256 bits, <span class="math">N</span> es casi <span class="math">p</span>, con un error de unos 128 bits. Calcular <span class="math">N</span> exactamente para una curva dada es posible con el algoritmo de Schoof (1985), y los estándares publican curvas cuyo orden ya se conoce.</p></div><figure class="fig fig-esquema" id="08-diagrama-3"><div class="lienzo"><svg viewBox="0 0 900 470" style="min-width:760px" role="img" aria-label="La curva y al cuadrado igual a x al cubo más 2x más 2 sobre el campo finito de 17 elementos. Tiene 18 puntos con coordenadas más el punto del infinito, 19 en total. Cada punto se muestra en una cuadrícula de 17 por 17, numerado con el múltiplo kG que le corresponde, con G igual a (5, 1): 1G es (5,1), 2G es (6,3), 3G es (10,6), y así hasta 18G igual a (5,16); 19G es el infinito." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f83-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f83-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f83-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f83-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">LA MISMA CURVA SOBRE F₁₇: 18 PUNTOS SUELTOS MÁS EL INFINITO, Y G LOS RECORRE TODOS</text>
+<text x="48.0" y="456" class="t t-xs t-m" text-anchor="middle">0</text>
+<text x="28" y="429.0" class="t t-xs t-m" text-anchor="end">0</text>
+<text x="72.0" y="456" class="t t-xs t-m" text-anchor="middle">1</text>
+<text x="28" y="405.0" class="t t-xs t-m" text-anchor="end">1</text>
+<text x="96.0" y="456" class="t t-xs t-m" text-anchor="middle">2</text>
+<text x="28" y="381.0" class="t t-xs t-m" text-anchor="end">2</text>
+<text x="120.0" y="456" class="t t-xs t-m" text-anchor="middle">3</text>
+<text x="28" y="357.0" class="t t-xs t-m" text-anchor="end">3</text>
+<text x="144.0" y="456" class="t t-xs t-m" text-anchor="middle">4</text>
+<text x="28" y="333.0" class="t t-xs t-m" text-anchor="end">4</text>
+<text x="168.0" y="456" class="t t-xs t-m" text-anchor="middle">5</text>
+<text x="28" y="309.0" class="t t-xs t-m" text-anchor="end">5</text>
+<text x="192.0" y="456" class="t t-xs t-m" text-anchor="middle">6</text>
+<text x="28" y="285.0" class="t t-xs t-m" text-anchor="end">6</text>
+<text x="216.0" y="456" class="t t-xs t-m" text-anchor="middle">7</text>
+<text x="28" y="261.0" class="t t-xs t-m" text-anchor="end">7</text>
+<text x="240.0" y="456" class="t t-xs t-m" text-anchor="middle">8</text>
+<text x="28" y="237.0" class="t t-xs t-m" text-anchor="end">8</text>
+<text x="264.0" y="456" class="t t-xs t-m" text-anchor="middle">9</text>
+<text x="28" y="213.0" class="t t-xs t-m" text-anchor="end">9</text>
+<text x="288.0" y="456" class="t t-xs t-m" text-anchor="middle">10</text>
+<text x="28" y="189.0" class="t t-xs t-m" text-anchor="end">10</text>
+<text x="312.0" y="456" class="t t-xs t-m" text-anchor="middle">11</text>
+<text x="28" y="165.0" class="t t-xs t-m" text-anchor="end">11</text>
+<text x="336.0" y="456" class="t t-xs t-m" text-anchor="middle">12</text>
+<text x="28" y="141.0" class="t t-xs t-m" text-anchor="end">12</text>
+<text x="360.0" y="456" class="t t-xs t-m" text-anchor="middle">13</text>
+<text x="28" y="117.0" class="t t-xs t-m" text-anchor="end">13</text>
+<text x="384.0" y="456" class="t t-xs t-m" text-anchor="middle">14</text>
+<text x="28" y="93.0" class="t t-xs t-m" text-anchor="end">14</text>
+<text x="408.0" y="456" class="t t-xs t-m" text-anchor="middle">15</text>
+<text x="28" y="69.0" class="t t-xs t-m" text-anchor="end">15</text>
+<text x="432.0" y="456" class="t t-xs t-m" text-anchor="middle">16</text>
+<text x="28" y="45.0" class="t t-xs t-m" text-anchor="end">16</text>
+<rect x="36" y="30" width="408" height="408" style="fill:none;stroke:var(--line)"/>
+<circle cx="168.0" cy="402.0" r="9.5" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="168.0" y="405.5" class="t t-xs t-b" text-anchor="middle" style="font-size:9.5px">1</text>
+<circle cx="192.0" cy="354.0" r="9.5" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="192.0" y="357.5" class="t t-xs t-b" text-anchor="middle" style="font-size:9.5px">2</text>
+<circle cx="288.0" cy="282.0" r="9.5" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="288.0" y="285.5" class="t t-xs t-b" text-anchor="middle" style="font-size:9.5px">3</text>
+<circle cx="120.0" cy="402.0" r="9.5" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="120.0" y="405.5" class="t t-xs t-b" text-anchor="middle" style="font-size:9.5px">4</text>
+<circle cx="264.0" cy="42.0" r="9.5" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="264.0" y="45.5" class="t t-xs t-b" text-anchor="middle" style="font-size:9.5px">5</text>
+<circle cx="432.0" cy="114.0" r="9.5" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="432.0" y="117.5" class="t t-xs t-b" text-anchor="middle" style="font-size:9.5px">6</text>
+<circle cx="48.0" cy="282.0" r="9.5" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="48.0" y="285.5" class="t t-xs t-b" text-anchor="middle" style="font-size:9.5px">7</text>
+<circle cx="360.0" cy="258.0" r="9.5" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="360.0" y="261.5" class="t t-xs t-b" text-anchor="middle" style="font-size:9.5px">8</text>
+<circle cx="216.0" cy="282.0" r="9.5" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="216.0" y="285.5" class="t t-xs t-b" text-anchor="middle" style="font-size:9.5px">9</text>
+<circle cx="216.0" cy="162.0" r="9.5" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="216.0" y="165.5" class="t t-xs t-b" text-anchor="middle" style="font-size:9.5px">10</text>
+<circle cx="360.0" cy="186.0" r="9.5" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="360.0" y="189.5" class="t t-xs t-b" text-anchor="middle" style="font-size:9.5px">11</text>
+<circle cx="48.0" cy="162.0" r="9.5" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="48.0" y="165.5" class="t t-xs t-b" text-anchor="middle" style="font-size:9.5px">12</text>
+<circle cx="432.0" cy="330.0" r="9.5" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="432.0" y="333.5" class="t t-xs t-b" text-anchor="middle" style="font-size:9.5px">13</text>
+<circle cx="264.0" cy="402.0" r="9.5" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="264.0" y="405.5" class="t t-xs t-b" text-anchor="middle" style="font-size:9.5px">14</text>
+<circle cx="120.0" cy="42.0" r="9.5" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="120.0" y="45.5" class="t t-xs t-b" text-anchor="middle" style="font-size:9.5px">15</text>
+<circle cx="288.0" cy="162.0" r="9.5" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="288.0" y="165.5" class="t t-xs t-b" text-anchor="middle" style="font-size:9.5px">16</text>
+<circle cx="192.0" cy="90.0" r="9.5" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="192.0" y="93.5" class="t t-xs t-b" text-anchor="middle" style="font-size:9.5px">17</text>
+<circle cx="168.0" cy="42.0" r="9.5" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="168.0" y="45.5" class="t t-xs t-b" text-anchor="middle" style="font-size:9.5px">18</text>
+<rect x="500" y="60" width="380" height="100" rx="7" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="690.0" y="91.5" class="t t-s t-b" text-anchor="middle">Un grupo cíclico de orden 19</text>
+<text x="690.0" y="106.5" class="t t-s" text-anchor="middle">G = (5, 1) = 1G;  2G = (6, 3);  3G = (10, 6);  …;</text>
+<text x="690.0" y="121.5" class="t t-s" text-anchor="middle">18G = (5, 16) = −G;  19G = O.</text>
+<text x="690.0" y="136.5" class="t t-s" text-anchor="middle">19 es primo: cualquier punto distinto de O es generador.</text>
+<rect x="500" y="180" width="380" height="84" rx="7" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.5"/>
+<text x="690.0" y="203.5" class="t t-s t-b" text-anchor="middle">Cómo leerla</text>
+<text x="690.0" y="218.5" class="t t-s" text-anchor="middle">Cada círculo es un punto (x, y) con 0 ≤ x, y &lt; 17 y el número</text>
+<text x="690.0" y="233.5" class="t t-s" text-anchor="middle">es el k tal que ese punto es kG. Los puntos son simétricos</text>
+<text x="690.0" y="248.5" class="t t-s" text-anchor="middle">respecto de y = 8,5 (y y 17 − y): P y −P.</text>
+<rect x="500" y="284" width="380" height="110" rx="7" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="690.0" y="313.0" class="t t-s t-b" text-anchor="middle">Hasse</text>
+<text x="690.0" y="328.0" class="t t-s" text-anchor="middle">El número de puntos N cumple |N − (p + 1)| ≤ 2√p.</text>
+<text x="690.0" y="343.0" class="t t-s" text-anchor="middle">Con p = 17: 18 ± 8,2, así que N está entre 10 y 26;</text>
+<text x="690.0" y="358.0" class="t t-s" text-anchor="middle">aquí N = 19. Sin forma de curva, la suma sigue siendo</text>
+<text x="690.0" y="373.0" class="t t-s" text-anchor="middle">la de las rectas: mismas fórmulas, con inversos mod 17.</text>
+</svg></div><figcaption><b>La curva sobre <span class="math">\mathbb{F}_{17}</span>.</b> Los 18 puntos con coordenadas, en una cuadrícula de <span class="math">17 \times 17</span>, cada uno con el <span class="math">k</span> para el que es <span class="math">kG</span>, <span class="math">G = (5, 1)</span>. Parecen caer al azar: el orden de los múltiplos no sigue ningún patrón visible, y eso es lo que se aprovecha. Son simétricos respecto de <span class="math">y = 8{,}5</span> (<span class="math">P</span> y <span class="math">-P</span>).</figcaption></figure><div class="lab" id="08-lab-2"><div class="lab-title"><span class="tag">Laboratorio</span><h3>La curva sobre un campo pequeño: mira los puntos dispersos y recorre el ciclo que genera un punto</h3></div><p class="hint">Elige el primo <span class="math">p</span>, los coeficientes <span class="math">a</span> y <span class="math">b</span> y un punto de partida; el laboratorio cuenta los puntos, comprueba el teorema de Hasse y recorre los múltiplos <span class="math">kG</span> uno por uno. Con la curva del curso (17, 2, 2) y <span class="math">G = (5, 1)</span>, el ciclo tiene 19 puntos. Abajo, calcula un <b>ECDH</b> (<i>Elliptic Curve Diffie-Hellman</i>, Diffie-Hellman con curvas elípticas) completo con la curva elegida: Alicia con <span class="math">a = 3</span> y Beto con <span class="math">b = 7</span> obtienen el mismo secreto <span class="math">(6, 3)</span>.</p><style>
+[id="08-lab-2"] .cr8l2-caja{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px;min-width:0}
+[id="08-lab-2"] .cr8l2-rot{font:700 .7rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin:0 0 6px}
+[id="08-lab-2"] .cr8l2-pan{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:12px;align-items:start;margin-top:12px}
+[id="08-lab-2"] .cr8l2-sv{overflow-x:auto;max-width:100%}
+[id="08-lab-2"] svg.cr8l2-svg{display:block;width:100%;min-width:340px;height:auto;font-family:var(--f-display)}
+[id="08-lab-2"] .cr8l2-tm{fill:var(--muted);font:500 9px var(--f-mono)}
+[id="08-lab-2"] .cr8l2-tx{fill:var(--ink);font:700 10px var(--f-mono)}
+[id="08-lab-2"] .cr8l2-lis{list-style:none;margin:0;padding:0;font:500 .78rem var(--f-mono);display:grid;gap:3px;max-height:230px;overflow:auto}
+[id="08-lab-2"] .cr8l2-lis li{padding:2px 8px;border-radius:6px;background:var(--paper);overflow-wrap:anywhere}
+[id="08-lab-2"] .cr8l2-lis li.s{background:var(--accent-soft)}
+[id="08-lab-2"] .cr8l2-lis li.g{background:var(--good-soft)}
+[id="08-lab-2"] .cr8l2-lis li.m{background:var(--warm-soft)}
+[id="08-lab-2"] .opciones input[type=number]{font:500 .92rem var(--f-mono);padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);width:100%;box-sizing:border-box}
+</style>
+<div class="opciones">
+  <label>Campo F<sub>p</sub> (p primo)
+    <select id="cr8l2-p"><option>17</option><option>19</option><option>23</option><option>29</option><option>31</option><option>37</option><option>67</option><option>97</option></select>
+  </label>
+  <label>a<input type="number" id="cr8l2-a" min="0" max="96" step="1" value="2"></label>
+  <label>b<input type="number" id="cr8l2-b" min="0" max="96" step="1" value="2"></label>
+  <label>Punto de partida G (índice en la lista de puntos): <output id="cr8l2-g-o">5</output>
+    <input type="range" id="cr8l2-g" min="1" max="1" step="1" value="1" style="accent-color:var(--accent)">
+  </label>
+</div>
+<div class="btns" role="group" aria-label="Recorrer el ciclo">
+  <button type="button" class="primary" id="cr8l2-paso">Siguiente múltiplo kG</button>
+  <button type="button" id="cr8l2-todo">Todo el ciclo</button>
+  <button type="button" id="cr8l2-rs">Reiniciar el recorrido</button>
+  <button type="button" id="cr8l2-cur">Curva del curso (17, 2, 2)</button>
+</div>
+<div class="cr8l2-pan">
+  <div class="cr8l2-caja"><span class="cr8l2-rot">Los puntos de y² = x³ + ax + b (mod p)</span><div class="cr8l2-sv"><svg id="cr8l2-svg" class="cr8l2-svg" viewBox="0 0 400 400" role="img" aria-label="Cuadrícula de p por p con los puntos de la curva sobre el campo finito y el recorrido de los múltiplos de G"></svg></div></div>
+  <div class="cr8l2-caja"><span class="cr8l2-rot">Los múltiplos de G, uno a uno</span><ul class="cr8l2-lis" id="cr8l2-lis"></ul>
+    <span class="cr8l2-rot" style="margin-top:10px">Diffie-Hellman con esta curva</span>
+    <div class="opciones" style="grid-template-columns:1fr 1fr"><label>a de Alicia<input type="number" id="cr8l2-ea" min="1" step="1" value="3"></label><label>b de Beto<input type="number" id="cr8l2-eb" min="1" step="1" value="7"></label></div>
+    <ul class="cr8l2-lis" id="cr8l2-ecdh" style="margin-top:6px"></ul></div>
+</div>
+<div class="readout texto" id="cr8l2-out" aria-live="polite"><span>Cargando…</span></div>
+<p class="hint">Sobre un campo finito no hay curva que dibujar: son puntos sueltos que parecen dispersos al azar, pero cumplen la misma suma (la fórmula de λ, ahora con inversos módulo p). Cada punto es (x, y) con 0 ≤ x, y &lt; p. Con la curva del curso, G = (5, 1) genera 19 puntos y 19G = O.</p></div></section>
+<section><h2>Multiplicar un punto por un escalar: doblar y sumar</h2><div class="prose"><p>La operación que importa en criptografía no es la suma de dos puntos distintos, sino la <b>multiplicación por un escalar</b> (<i>scalar multiplication</i>): dado un punto <span class="math">G</span> y un entero <span class="math">k</span>, calcular</p><div class="math-display">kG = \underbrace{G + G + \cdots + G}_{k \text{ veces}}.</div><p>Sumar <span class="math">G</span> consigo mismo <span class="math">k</span> veces sería exponencial en el tamaño de <span class="math">k</span> (para <span class="math">k</span> de 256 bits, <span class="math">2^{256}</span> sumas). Se hace como en la exponenciación rápida del capítulo 6, con otro nombre: <b>doblar y sumar</b> (<i>double-and-add</i>). Se recorre <span class="math">k</span> en binario de izquierda a derecha; en cada bit se dobla el acumulador, y si el bit es 1 se suma <span class="math">G</span>. Con <span class="math">k = 11 = 1011_2</span> y la curva de juguete:</p><div class="tbl"><table><thead><tr><th>bit</th><th>operación</th><th>acumulador</th></tr></thead><tbody><tr><td>1</td><td>empezar</td><td><span class="math">G = (5, 1)</span></td></tr><tr><td>0</td><td>doblar</td><td><span class="math">2G = (6, 3)</span></td></tr><tr><td>1</td><td>doblar y sumar <span class="math">G</span></td><td><span class="math">4G = (3, 1)</span>, luego <span class="math">5G = (9, 16)</span></td></tr><tr><td>1</td><td>doblar y sumar <span class="math">G</span></td><td><span class="math">10G = (7, 11)</span>, luego <span class="math">11G = (13, 10)</span></td></tr></tbody></table></div><p>Un <span class="math">k</span> de 256 bits cuesta unos 256 doblados y, en promedio, 128 sumas: unos cientos de operaciones con números de 256 bits, en microsegundos. <b>Calcular <span class="math">kG</span> es fácil.</b> La pregunta es qué tan fácil es deshacerlo.</p></div></section>
+<section><h2>El logaritmo discreto en la curva y por qué no hay criba</h2><div class="prose"><p>Si <span class="math">G</span> y <span class="math">kG</span> son públicos, ¿puede Eva recuperar <span class="math">k</span>? Ese es el <b>problema del logaritmo discreto en curvas elípticas</b> (<i>elliptic curve discrete logarithm problem</i>, ECDLP). Es el análogo del logaritmo discreto módulo <span class="math">p</span> del capítulo 6, y la seguridad de todo lo que viene (ECDH, <b>ECDSA</b>, <i>Elliptic Curve Digital Signature Algorithm</i>, algoritmo de firma digital con curvas elípticas, y Ed25519, una firma sobre una curva de Edwards) descansa en que sea difícil.</p><p>Los algoritmos del capítulo 6 que funcionan en <b>cualquier</b> grupo valen aquí: el paso de bebé y paso de gigante, y el <b>rho de Pollard</b> (1978), que encuentra el logaritmo en unos <span class="math">\sqrt{\pi n / 4}</span> pasos con memoria casi constante, para un grupo de orden primo <span class="math">n</span>. Con <span class="math">n \approx 2^{256}</span>, son unos <span class="math">2^{128}</span> pasos: fuera de alcance. <b>Pohlig-Hellman</b> descompone el problema en los factores primos del orden, y por eso se eligen curvas de <b>orden primo</b> (o casi): no hay nada que descomponer.</p><p>Lo notable es lo que <b>no</b> funciona. Módulo <span class="math">p</span>, el logaritmo discreto cae ante la <b>criba de cuerpo de números</b> y otros métodos de <b>cálculo de índices</b> (<i>index calculus</i>) en tiempo subexponencial, y por eso hacen falta claves de 2.048 bits o más. Esos métodos funcionan porque los enteros se factorizan en primos pequeños: se buscan muchas relaciones entre potencias «suaves» (que solo tienen factores pequeños) y se resuelve un sistema de ecuaciones. En una curva elíptica no hay un análogo de «factorizar en primos pequeños»: un punto no se descompone en puntos más pequeños, y nadie ha encontrado una noción de suavidad que funcione. Para grupos genéricos se sabe además una <b>cota inferior</b>: ningún algoritmo que solo use la operación del grupo puede ir mejor que <span class="math">\Omega(\sqrt n)</span> (Nechaev, 1994, y Shoup, 1997). Eso no prueba que el ECDLP en una curva concreta sea difícil, pero explica por qué, en cuarenta años, el mejor ataque general sigue siendo el rho de Pollard.</p><p>La consecuencia práctica, según la comparación del <b>NIST</b> (<i>National Institute of Standards and Technology</i>, de EE. UU.), es la de la figura: para la misma seguridad, una curva de 256 bits equivale a un RSA o Diffie-Hellman de 3.072 bits.</p></div><figure class="fig fig-comparacion" id="08-diagrama-6"><div class="lienzo"><svg viewBox="0 0 900 400" style="min-width:760px" role="img" aria-label="Tamaño de clave para el mismo nivel de seguridad según el NIST SP 800-57: 112 bits de seguridad requieren RSA o Diffie-Hellman de 2048 bits o una curva de 224 bits; 128 bits, 3072 frente a 256; 192 bits, 7680 frente a 384; 256 bits, 15360 frente a 512. La curva necesita claves unas diez veces más cortas en el nivel de 128 bits y treinta veces en el de 256." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f86-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f86-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f86-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f86-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">BITS DE LA CLAVE PARA EL MISMO NIVEL DE SEGURIDAD (NIST SP 800-57)</text>
+<text x="20" y="76" class="t t-s t-b" text-anchor="start">112 bits de seguridad</text>
+<rect x="200" y="50" width="75" height="24" rx="4" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="280.6666666666667" y="66" class="t t-xs" text-anchor="start">RSA / DH: 2.048 bits</text>
+<rect x="200" y="80" width="8" height="24" rx="4" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="214.16666666666666" y="96" class="t t-xs" text-anchor="start">curva elíptica: 224 bits</text>
+<text x="20" y="161" class="t t-s t-b" text-anchor="start">128 bits de seguridad</text>
+<rect x="200" y="135" width="112" height="24" rx="4" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="318.0" y="151" class="t t-xs" text-anchor="start">RSA / DH: 3.072 bits</text>
+<rect x="200" y="165" width="9" height="24" rx="4" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="215.33333333333334" y="181" class="t t-xs" text-anchor="start">curva elíptica: 256 bits</text>
+<text x="20" y="246" class="t t-s t-b" text-anchor="start">192 bits de seguridad</text>
+<rect x="200" y="220" width="280" height="24" rx="4" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="486.0" y="236" class="t t-xs" text-anchor="start">RSA / DH: 7.680 bits</text>
+<rect x="200" y="250" width="14" height="24" rx="4" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="220.0" y="266" class="t t-xs" text-anchor="start">curva elíptica: 384 bits</text>
+<text x="20" y="331" class="t t-s t-b" text-anchor="start">256 bits de seguridad</text>
+<rect x="200" y="305" width="560" height="24" rx="4" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="766.0" y="321" class="t t-xs" text-anchor="start">RSA / DH: 15.360 bits</text>
+<rect x="200" y="335" width="19" height="24" rx="4" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="224.66666666666666" y="351" class="t t-xs" text-anchor="start">curva elíptica: 512 bits</text>
+<text x="20" y="392" class="t t-xs t-m" text-anchor="start">La razón: contra el logaritmo en la curva solo se conocen ataques de raíz cuadrada del orden, sin criba subexponencial.</text>
+</svg></div><figcaption><b>Tamaño de clave para el mismo nivel de seguridad</b> (NIST SP 800-57, parte 1): 112 bits de seguridad piden RSA de 2.048 bits o una curva de 224; 128 bits, 3.072 contra 256; 192 bits, 7.680 contra 384; y 256 bits, 15.360 contra 512. La diferencia se abre a medida que sube el nivel.</figcaption></figure><div class="prose"><p>Hay excepciones, y conviene conocerlas porque definen qué curvas se aceptan (sección 7): en las <b>curvas anómalas</b> (con <span class="math">N = p</span>) el ataque de Smart (1999) resuelve el logaritmo en tiempo polinómico; en las <b>supersingulares</b> y en otras de «grado de inmersión» bajo el ataque MOV (Menezes, Okamoto y Vanstone, 1993) lo reduce a un logaritmo discreto en un campo, donde sí hay criba. Las curvas estándar se eligen para evitar todos esos casos. Como ocurre con RSA, la computadora cuántica los rompe a todos: el algoritmo de Shor resuelve el ECDLP, por lo que la migración del capítulo 12 también incluye a las curvas.</p></div></section>
+<section><h2>ECDH y las curvas que se usan: P-256 y Curve25519</h2><div class="prose"><p>El <b>Diffie-Hellman con curvas elípticas</b> (ECDH) es el protocolo del capítulo 6 con las potencias reemplazadas por múltiplos: cada <span class="math">g^a</span> se vuelve <span class="math">aG</span>. Alicia elige un escalar secreto <span class="math">a</span> y publica <span class="math">A = aG</span>; Beto elige <span class="math">b</span> y publica <span class="math">B = bG</span>; el secreto compartido es <span class="math">aB = bA = (ab)G</span>. Con la curva de juguete: <span class="math">a = 3</span> da <span class="math">A = 3G = (10, 6)</span> y <span class="math">b = 7</span> da <span class="math">B = 7G = (0, 6)</span>; Alicia calcula <span class="math">3 \cdot (0, 6)</span> y Beto <span class="math">7 \cdot (10, 6)</span>, y los dos llegan a <span class="math">21G = 2G = (6, 3)</span>, porque el orden es 19 y <span class="math">21 \equiv 2</span>. Eva ve <span class="math">G</span>, <span class="math">A</span> y <span class="math">B</span>, y necesita <span class="math">a</span> o <span class="math">b</span>. En un uso real, la coordenada <span class="math">x</span> del punto compartido no se usa directamente como clave: pasa por una función de derivación (HKDF, derivación de claves basada en HMAC, capítulo 5).</p></div><figure class="fig fig-flujo" id="08-diagrama-5"><div class="lienzo"><svg viewBox="0 0 900 440" style="min-width:780px" role="img" aria-label="ECDH con la curva de juguete sobre F17 y G igual a (5, 1). Alicia elige a igual a 3 y publica A igual a 3G igual a (10, 6). Beto elige b igual a 7 y publica B igual a 7G igual a (0, 6). Alicia calcula 3 por B y Beto calcula 7 por A; los dos obtienen 21G, que es 2G porque el orden es 19, igual a (6, 3). Eva ve G, A y B pero para el secreto necesita a o b." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f85-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f85-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f85-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f85-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">ECDH: DIFFIE-HELLMAN CON PUNTOS EN LUGAR DE POTENCIAS</text>
+<rect x="30" y="40" width="200" height="30" rx="7" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="130.0" y="59.0" class="t t-s t-b" text-anchor="middle">Alicia</text>
+<line x1="130" y1="74" x2="130" y2="410" class="vida"/>
+<rect x="350" y="40" width="200" height="30" rx="7" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="450.0" y="59.0" class="t t-s t-b" text-anchor="middle">Eva</text>
+<line x1="450" y1="74" x2="450" y2="410" class="vida"/>
+<rect x="670" y="40" width="200" height="30" rx="7" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="770.0" y="59.0" class="t t-s t-b" text-anchor="middle">Beto</text>
+<line x1="770" y1="74" x2="770" y2="410" class="vida"/>
+<rect x="20" y="90" width="220" height="50" rx="7" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="130.0" y="111.5" class="t t-s" text-anchor="middle">elige a = 3 (secreto)</text>
+<text x="130.0" y="126.5" class="t t-s" text-anchor="middle">A = 3G = (10, 6)</text>
+<rect x="660" y="90" width="220" height="50" rx="7" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="770.0" y="111.5" class="t t-s" text-anchor="middle">elige b = 7 (secreto)</text>
+<text x="770.0" y="126.5" class="t t-s" text-anchor="middle">B = 7G = (0, 6)</text>
+<line x1="133" y1="190" x2="764" y2="190" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#f85-a)"/>
+<text x="450.0" y="184" class="t t-xs" text-anchor="middle">A = (10, 6)</text>
+<circle cx="146" cy="176" r="10" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="146" y="180" class="t t-s t-b" text-anchor="middle">1</text>
+<line x1="767" y1="240" x2="136" y2="240" style="stroke:var(--good);stroke-width:1.8" marker-end="url(#f85-g)"/>
+<text x="450.0" y="234" class="t t-xs" text-anchor="middle">B = (0, 6)</text>
+<circle cx="754" cy="226" r="10" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="754" y="230" class="t t-s t-b" text-anchor="middle">2</text>
+<rect x="335" y="262" width="230" height="56" rx="7" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5" stroke-dasharray="5 4"/>
+<text x="450.0" y="279.0" class="t t-s" text-anchor="middle">Eva ve G, A y B.</text>
+<text x="450.0" y="294.0" class="t t-s" text-anchor="middle">Para (6, 3) necesita a o b:</text>
+<text x="450.0" y="309.0" class="t t-s" text-anchor="middle">un logaritmo discreto en la curva.</text>
+<rect x="20" y="340" width="250" height="54" rx="7" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="145.0" y="363.5" class="t t-s" text-anchor="middle">3 · B = 3 · (0, 6)</text>
+<text x="145.0" y="378.5" class="t t-s" text-anchor="middle">= 21G = 2G = (6, 3)</text>
+<rect x="630" y="340" width="250" height="54" rx="7" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="755.0" y="363.5" class="t t-s" text-anchor="middle">7 · A = 7 · (10, 6)</text>
+<text x="755.0" y="378.5" class="t t-s" text-anchor="middle">= 21G = 2G = (6, 3)</text>
+<circle cx="300" cy="367" r="10" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="300" y="371" class="t t-s t-b" text-anchor="middle">3</text>
+<circle cx="600" cy="367" r="10" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="600" y="371" class="t t-s t-b" text-anchor="middle">3</text>
+<text x="450" y="425" class="t t-xs t-m" text-anchor="middle">Mismo secreto en los dos lados: a(bG) = b(aG) = (ab)G, y ab = 21 ≡ 2 (mod 19). En producción, la x del punto pasa por HKDF.</text>
+</svg></div><figcaption><b>ECDH con la curva de juguete.</b> Alicia publica <span class="math">A = 3G = (10, 6)</span> y Beto <span class="math">B = 7G = (0, 6)</span>. Cada uno multiplica el punto del otro por su secreto y obtienen <span class="math">21G = 2G = (6, 3)</span>. Como en el capítulo 6, Eva solo ve los puntos públicos, y aquí también falta el intermediario: sin autenticar, Malorie puede hacerse pasar por cada lado (capítulo 9).</figcaption></figure><div class="prose"><p>Dos curvas dominan hoy, y las dos están en TLS 1.3 (capítulo 10):</p><ul><li><b>P-256</b> (también llamada <code>secp256r1</code> o <code>prime256v1</code>), del NIST (<b>FIPS</b>, <i>Federal Information Processing Standards</i>, 186-4 y la publicación especial, <i>Special Publication</i>, SP 800-186): <span class="math">y^2 = x^3 - 3x + b</span> sobre <span class="math">p = 2^{256} - 2^{224} + 2^{192} + 2^{96} - 1</span>, de orden primo (cofactor 1) y con una <span class="math">b</span> de 256 bits generada con una <b>semilla</b> publicada. Es la curva de la mayoría de los certificados que usan ECDSA y de muchas llaves de acceso. Un punto se escribe sin comprimir como <code>04 ‖ x ‖ y</code> (65 bytes) o comprimido, con la <span class="math">x</span> y un bit de signo (33 bytes).</li><li><b>Curve25519</b> (Daniel J. <b>Bernstein</b>, 2006), con el protocolo <b>X25519</b> (<b>RFC</b> 7748, de <i>Request for Comments</i>, los documentos que estandarizan Internet): una curva de Montgomery, <span class="math">y^2 = x^3 + 486662\,x^2 + x</span>, sobre <span class="math">p = 2^{255} - 19</span>. Un punto se representa solo con la coordenada <span class="math">x</span> (32 bytes), y las claves públicas y secretas miden 32 bytes. Tiene cofactor 8, así que X25519 «sujeta» el escalar (<i>clamping</i>: borra los tres bits bajos, pone a 0 el bit 255 y a 1 el bit 254) para que siempre sea múltiplo de 8 y caiga en el subgrupo de orden primo. Se diseñó para ser rápida y difícil de implementar mal.</li></ul><p>Para las firmas se usa la forma de Edwards de la misma curva, Ed25519 (capítulo 9). También existen <code>secp384r1</code> (P-384, el nivel de 192 bits) y <code>secp256k1</code>, la curva de Bitcoin.</p><p>Una advertencia de validación: si Beto recibe un «punto» de Alicia que <b>no está en la curva</b>, y lo multiplica por su secreto sin comprobarlo, Malorie puede elegir puntos de otra curva con orden pequeño y recuperar la clave de Beto trozo a trozo: es el <b>ataque de la curva inválida</b> (<i>invalid curve attack</i>, Biehl, Meyer y Müller, 2000). Se evita comprobando que el punto cumpla la ecuación (para P-256) o usando una curva y una representación donde cualquier cadena de 32 bytes es válida (X25519).</p></div><div class="practica"><div class="practica-title"><span class="tag">En la terminal</span><h3>Genera claves de curva elíptica con OpenSSL, haz el ECDH de Alicia y Beto en tu computador y compara los tamaños con RSA</h3></div><p>Vas a crear dos pares X25519 (Alicia y Beto), derivar el secreto compartido en cada lado y comprobar que es el mismo, y luego medir cuánto ocupa una clave pública de curva frente a una de RSA. Trabaja en la carpeta <code>cripto</code>. Si todavía no tienes <code>alicia-rsa.key</code> (capítulo 7), la primera línea de abajo la crea; si ya la tienes, sáltatela. En macOS usa el <code>openssl</code> de <code>brew install openssl@3</code>, no el del sistema (LibreSSL).</p><div class="cmds"><div class="cmd-panel" data-so="win mac linux"><div class="cmd-l"><code>openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out alicia-rsa.key</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>openssl genpkey -algorithm X25519 -out alicia-x.key</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>openssl pkey -in alicia-x.key -pubout -out alicia-x.pub</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>openssl genpkey -algorithm X25519 -out beto-x.key</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>openssl pkey -in beto-x.key -pubout -out beto-x.pub</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>openssl pkeyutl -derive -inkey alicia-x.key -peerkey beto-x.pub -out secreto-alicia.bin</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>openssl pkeyutl -derive -inkey beto-x.key -peerkey alicia-x.pub -out secreto-beto.bin</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>openssl dgst -sha256 secreto-alicia.bin secreto-beto.bin</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>openssl pkey -in alicia-x.key -text -noout</code><button type="button" class="copiar">Copiar</button></div></div></div><p>Después, mide tamaños: la clave pública de RSA, la de X25519 y la de P-256, todas en formato DER (el formato binario estándar de claves), que incluye unos pocos bytes de cabecera.</p><div class="cmds"><div class="cmd-panel" data-so="win mac linux"><div class="cmd-l"><code>openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out alicia-p256.key</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>openssl pkey -in alicia-rsa.key -pubout -outform DER -out alicia-rsa.der</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>openssl pkey -in alicia-x.key -pubout -outform DER -out alicia-x.der</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>openssl pkey -in alicia-p256.key -pubout -outform DER -out alicia-p256.der</code><button type="button" class="copiar">Copiar</button></div></div></div><div class="cmds"><div class="cmd-tabs" role="tablist" aria-label="Sistema operativo"><button type="button" role="tab" data-so="win">Windows</button><button type="button" role="tab" data-so="mac linux">macOS y Linux</button></div><div class="cmd-panel" role="tabpanel" data-so="win"><p class="cmd-nota">Windows (PowerShell)</p><div class="cmd-l"><code>Get-Item alicia-rsa.der, alicia-p256.der, alicia-x.der | Select-Object Name, Length</code><button type="button" class="copiar">Copiar</button></div></div><div class="cmd-panel" role="tabpanel" data-so="mac linux"><div class="cmd-l"><code>wc -c alicia-rsa.der alicia-p256.der alicia-x.der</code><button type="button" class="copiar">Copiar</button></div></div></div><p><b>Qué observar:</b> el <code>dgst</code> da el <b>mismo</b> SHA-256 (<i>Secure Hash Algorithm</i>, hash de 256 bits) para <code>secreto-alicia.bin</code> y <code>secreto-beto.bin</code>: cada uno multiplicó el punto del otro por su secreto y llegaron al mismo punto, igual que el <span class="math">21G</span> del ejemplo. El último comando muestra la clave secreta (<code>priv</code>) de 32 bytes y la pública (<code>pub</code>) de 32 bytes. Los tamaños DER salen alrededor de 294 bytes para RSA de 2.048, 91 para P-256 y 44 para X25519: la misma familia de seguridad (de 112 a 128 bits) con una fracción del tamaño, que es lo que mide la figura del NIST.</p></div></section>
+<section><h2>Implementar sin filtrar: la escalera de Montgomery y el tiempo constante</h2><div class="prose"><p>El doblar y sumar de arriba tiene un defecto que el algoritmo en papel no muestra: <b>hace cosas distintas según los bits del secreto</b>. Un bit 0 cuesta un doblado y un bit 1 cuesta un doblado y una suma. Con un cronómetro (o un osciloscopio que mida el consumo, o una medición de la caché, capítulo 3 sección 8), alguien puede leer la clave escalar bit a bit. Estos son los <b>ataques de canal lateral</b> (<i>side-channel attacks</i>) por tiempo y consumo. El Diffie-Hellman y las firmas están llenos de casos reales: implementaciones de OpenSSL y de bibliotecas de tarjetas inteligentes han filtrado claves privadas de curva por el tiempo de la multiplicación escalar.</p><p>La contramedida estándar es la <b>escalera de Montgomery</b> (<i>Montgomery ladder</i>, Peter Montgomery, 1987). Mantiene dos puntos, <span class="math">R_0</span> y <span class="math">R_1</span>, con la invariante <span class="math">R_1 - R_0 = G</span>, y <b>en cada bit hace una suma y un doblado, sea cual sea el bit</b>: si el bit es 0, hace <span class="math">R_1 \leftarrow R_0 + R_1</span> y <span class="math">R_0 \leftarrow 2R_0</span>; si es 1, hace <span class="math">R_0 \leftarrow R_0 + R_1</span> y <span class="math">R_1 \leftarrow 2R_1</span>. La secuencia de operaciones es idéntica; solo cambia qué registro recibe cada resultado.</p></div><figure class="fig fig-flujo" id="08-diagrama-4"><div class="lienzo"><svg viewBox="0 0 900 480" style="min-width:780px" role="img" aria-label="Dos maneras de calcular 11G, con 11 igual a 1011 en binario. Doblar y sumar: empieza en G; el bit 0 solo dobla y los bits 1 doblan y suman, así que el tiempo depende de los bits de la clave. Escalera de Montgomery: mantiene dos puntos R0 y R1 con R1 menos R0 igual a G y en cada bit hace una suma y un doblado, sea cual sea el bit. Ambas dan 11G igual a (13, 10)." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f84-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f84-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f84-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f84-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">CALCULAR 11G: DOBLAR Y SUMAR (FILTRA EL PATRÓN DE BITS) Y LA ESCALERA DE MONTGOMERY (NO)</text>
+<rect x="20" y="40" width="430" height="28" rx="7" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="235.0" y="58.0" class="t t-s t-b" text-anchor="middle">Doblar y sumar (de izquierda a derecha)</text>
+<rect x="20" y="84" width="60" height="32" rx="7" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.5"/>
+<text x="50.0" y="104.0" class="t t-s t-b" text-anchor="middle">bit</text>
+<rect x="86" y="84" width="150" height="32" rx="7" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.5"/>
+<text x="161.0" y="104.0" class="t t-s" text-anchor="middle">operaciones</text>
+<rect x="242" y="84" width="208" height="32" rx="7" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.5"/>
+<text x="346.0" y="104.0" class="t t-s" text-anchor="middle">R</text>
+<rect x="20" y="124" width="60" height="32" rx="7" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="50.0" y="144.0" class="t t-s t-b" text-anchor="middle">1</text>
+<rect x="86" y="124" width="150" height="32" rx="7" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="161.0" y="144.0" class="t t-s" text-anchor="middle">R = G</text>
+<rect x="242" y="124" width="208" height="32" rx="7" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="346.0" y="144.0" class="t t-s" text-anchor="middle">G = (5, 1)</text>
+<rect x="20" y="164" width="60" height="32" rx="7" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="50.0" y="184.0" class="t t-s t-b" text-anchor="middle">0</text>
+<rect x="86" y="164" width="150" height="32" rx="7" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="161.0" y="184.0" class="t t-s" text-anchor="middle">doblar</text>
+<rect x="242" y="164" width="208" height="32" rx="7" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="346.0" y="184.0" class="t t-s" text-anchor="middle">2G = (6, 3)</text>
+<rect x="20" y="204" width="60" height="32" rx="7" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="50.0" y="224.0" class="t t-s t-b" text-anchor="middle">1</text>
+<rect x="86" y="204" width="150" height="32" rx="7" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="161.0" y="224.0" class="t t-s" text-anchor="middle">doblar, sumar G</text>
+<rect x="242" y="204" width="208" height="32" rx="7" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="346.0" y="224.0" class="t t-s" text-anchor="middle">4G → 5G = (9, 16)</text>
+<rect x="20" y="244" width="60" height="32" rx="7" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="50.0" y="264.0" class="t t-s t-b" text-anchor="middle">1</text>
+<rect x="86" y="244" width="150" height="32" rx="7" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="161.0" y="264.0" class="t t-s" text-anchor="middle">doblar, sumar G</text>
+<rect x="242" y="244" width="208" height="32" rx="7" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="346.0" y="264.0" class="t t-s" text-anchor="middle">10G → 11G = (13, 10)</text>
+<text x="235" y="300" class="t t-xs" text-anchor="middle">Un bit 0 cuesta un doblado; un bit 1, un doblado y una suma:</text>
+<text x="235" y="316" class="t t-xs" text-anchor="middle">el tiempo y el consumo delatan los bits de la clave.</text>
+<rect x="470" y="40" width="410" height="28" rx="7" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="675.0" y="58.0" class="t t-s t-b" text-anchor="middle">Escalera de Montgomery (R1 − R0 = G siempre)</text>
+<rect x="470" y="84" width="60" height="32" rx="7" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.5"/>
+<text x="500.0" y="104.0" class="t t-s t-b" text-anchor="middle">bit</text>
+<rect x="536" y="84" width="210" height="32" rx="7" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.5"/>
+<text x="641.0" y="104.0" class="t t-s" text-anchor="middle">operaciones</text>
+<rect x="752" y="84" width="128" height="32" rx="7" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.5"/>
+<text x="816.0" y="104.0" class="t t-s" text-anchor="middle">R0, R1</text>
+<rect x="470" y="124" width="60" height="32" rx="7" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="500.0" y="144.0" class="t t-s t-b" text-anchor="middle">1</text>
+<rect x="536" y="124" width="210" height="32" rx="7" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="641.0" y="144.0" class="t t-s" text-anchor="middle">R0 = R0 + R1; R1 = 2R1</text>
+<rect x="752" y="124" width="128" height="32" rx="7" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="816.0" y="144.0" class="t t-s" text-anchor="middle">G,  2G</text>
+<rect x="470" y="164" width="60" height="32" rx="7" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="500.0" y="184.0" class="t t-s t-b" text-anchor="middle">0</text>
+<rect x="536" y="164" width="210" height="32" rx="7" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="641.0" y="184.0" class="t t-s" text-anchor="middle">R1 = R0 + R1; R0 = 2R0</text>
+<rect x="752" y="164" width="128" height="32" rx="7" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="816.0" y="184.0" class="t t-s" text-anchor="middle">2G,  3G</text>
+<rect x="470" y="204" width="60" height="32" rx="7" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="500.0" y="224.0" class="t t-s t-b" text-anchor="middle">1</text>
+<rect x="536" y="204" width="210" height="32" rx="7" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="641.0" y="224.0" class="t t-s" text-anchor="middle">R0 = R0 + R1; R1 = 2R1</text>
+<rect x="752" y="204" width="128" height="32" rx="7" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="816.0" y="224.0" class="t t-s" text-anchor="middle">5G,  6G</text>
+<rect x="470" y="244" width="60" height="32" rx="7" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="500.0" y="264.0" class="t t-s t-b" text-anchor="middle">1</text>
+<rect x="536" y="244" width="210" height="32" rx="7" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="641.0" y="264.0" class="t t-s" text-anchor="middle">R0 = R0 + R1; R1 = 2R1</text>
+<rect x="752" y="244" width="128" height="32" rx="7" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="816.0" y="264.0" class="t t-s" text-anchor="middle">11G,  12G</text>
+<text x="675" y="300" class="t t-xs" text-anchor="middle">Siempre una suma y un doblado por bit, con la misma forma:</text>
+<text x="675" y="316" class="t t-xs" text-anchor="middle">nada en el tiempo depende del bit (el resultado es R0).</text>
+<rect x="20" y="350" width="860" height="110" rx="7" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="450.0" y="386.5" class="t t-s t-b" text-anchor="middle">Qué se gana y qué falta</text>
+<text x="450.0" y="401.5" class="t t-s" text-anchor="middle">La escalera cierra el canal de tiempo del bucle externo, pero no basta sola: también hay que evitar ramas y accesos a memoria que dependan de un bit secreto.</text>
+<text x="450.0" y="416.5" class="t t-s" text-anchor="middle">Se usa la selección condicional «sin rama» (intercambiar R0 y R1 con máscaras de bits) y fórmulas completas para las sumas.</text>
+<text x="450.0" y="431.5" class="t t-s" text-anchor="middle">X25519 está pensada para esto: la escalera, con solo la coordenada x, y operaciones sobre enteros de tamaño fijo.</text>
+</svg></div><figcaption><b>Calcular <span class="math">11G</span> de dos maneras.</b> Izquierda: doblar y sumar, donde un bit 0 cuesta un doblado y un bit 1 cuesta un doblado más una suma, así que el tiempo delata los bits. Derecha: la escalera de Montgomery, que en cada bit hace una suma y un doblado con la misma forma y mantiene <span class="math">R_1 - R_0 = G</span>. Las dos terminan en <span class="math">11G = (13, 10)</span>.</figcaption></figure><div class="prose"><p>La escalera no basta sola: también hay que evitar que <b>la elección de registro</b> sea una rama (<code>if</code>) o un acceso a memoria que dependa del bit, y se resuelve con un intercambio condicional hecho con máscaras de bits. Se dice que el código corre en <b>tiempo constante</b> (<i>constant time</i>): ni el tiempo, ni las ramas, ni las direcciones de memoria dependen de datos secretos. X25519 se diseñó para esto: la escalera sobre la sola coordenada <span class="math">x</span>, con aritmética de enteros de tamaño fijo y sin casos especiales (fórmulas «completas»). Las curvas de Weierstrass como P-256 tienen casos especiales (doblar, sumar el infinito) que complican el código, y por eso las bibliotecas modernas usan fórmulas completas o implementaciones verificadas. La regla práctica es la de siempre: <b>usa una biblioteca revisada</b> (libsodium, BoringSSL, la biblioteca <code>cryptography</code> de Python, la Web Crypto <b>API</b>, <i>Application Programming Interface</i>, interfaz de programación) y nunca escribas tu propia aritmética de curvas para producción.</p><p>El mismo error cuesta más en otra parte: en las firmas ECDSA, un <i>nonce</i> con unos pocos bits sesgados o repetido entrega la clave (capítulo 9).</p></div></section>
+<section><h2>Curvas débiles y la desconfianza en las constantes elegidas</h2><div class="prose"><p>Una curva con un orden «malo» se rompe (las anómalas y las supersingulares de arriba), así que ¿cómo se sabe que una curva estándar no es una de esas? Por un lado, se verifica: Bernstein y Lange mantienen el sitio <b>SafeCurves</b> con una lista de criterios (el orden primo, un grado de inmersión alto, resistencia a ataques de torsión y a la curva inválida, y un diseño que facilite el tiempo constante), y Curve25519 los cumple.</p><p>Por otro, hay una desconfianza más sutil: <b>¿quién eligió las constantes y por qué?</b> Los coeficientes de P-256 (y de las demás curvas del NIST) se generaron a partir de una <b>semilla</b>, publicada en el estándar: <code>c49d3608 86e70493 6a6678e1 139d26b7 819f7e90</code>, que pasa por SHA-1 (<i>Secure Hash Algorithm 1</i>) para producir <span class="math">b</span>. Ese procedimiento deja a quien lo hizo preguntarse si probó muchas semillas hasta encontrar una curva con una propiedad secreta que sirviera para un ataque que el resto del mundo no conoce. Nada demuestra que ocurriera, y no se conoce ningún ataque a esas curvas; pero el procedimiento no permite descartarlo, porque la semilla no se explica. Con <span class="math">b</span> <b>fijo</b> y un diseño «sin nada en la manga» (<i>nothing up my sleeve</i>, que quiere decir sin parámetros libres que alguien haya podido ajustar), la desconfianza desaparece: las constantes de Curve25519 salen de reglas simples (el primo <span class="math">2^{255} - 19</span> es el mayor primo de ese tamaño de la forma <span class="math">2^{255} - c</span>, y el coeficiente 486662 es el menor que cumple los criterios de seguridad).</p><p>La desconfianza tiene un fundamento concreto, y no es de la curva sino del generador de números aleatorios <b>Dual_EC_DRBG</b>, estandarizado por el NIST en 2006 (SP 800-90A). Usaba dos puntos fijos, <span class="math">P</span> y <span class="math">Q</span> (el estándar los definía para P-256, P-384 y P-521), sin explicar cómo se eligieron. En 2007, Shumow y Ferguson mostraron que quien conociera la relación entre <span class="math">P</span> y <span class="math">Q</span> podía predecir la salida del generador con pocos bytes. En 2013, documentos filtrados por Edward Snowden indicaron que la <b>NSA</b> (<i>National Security Agency</i>, agencia de seguridad de EE. UU.) habría influido en el diseño, el NIST recomendó dejar de usarlo en septiembre de 2013 y lo quitó de la norma en la revisión 1 de la SP 800-90A (2015). Nada de esto rompió las curvas, pero explica por qué, tras 2013, muchos diseñadores prefieren curvas con constantes explicables (Curve25519, los parámetros de Brainpool del <a href="https://www.rfc-editor.org/rfc/rfc5639" target="_blank" rel="noopener">RFC 5639</a> y las de Bernstein y Lange), y por qué los estándares de hoy piden que las constantes se justifiquen.</p></div><div class="caso"><b>Un caso real</b><p>En agosto de 2013 se advirtió que las billeteras de Bitcoin para Android generaban los <i>nonces</i> de ECDSA con el generador <code>SecureRandom</code> de la plataforma, que por un error de inicialización devolvía a veces el mismo valor: dos transacciones firmadas con el mismo <i>nonce</i> permitían recuperar la clave privada de la billetera y vaciarla. No se rompió ninguna curva ni se factorizó nada: se rompió el uso (ver el capítulo 9, donde se hace el mismo cálculo).</p></div><div class="ml"><b>En la práctica</b><p>En un diseño nuevo, <b>X25519 para acordar claves y Ed25519 para firmar</b> son la opción por defecto: rápidas, de 32 bytes y difíciles de implementar mal. P-256 sigue siendo imprescindible donde mandan los certificados o el cumplimiento (FIPS) y se usa con una biblioteca que valide los puntos. Las dos caerán ante una computadora cuántica suficientemente grande: los sistemas nuevos las combinan con un esquema poscuántico (capítulo 12).</p></div></section>
+<section><h2>La idea clave</h2><div class="prose"><p>Diffie-Hellman no depende de los números módulo <span class="math">p</span>: sirve en cualquier grupo donde multiplicar por un escalar sea fácil y deshacerlo sea difícil. En los puntos de una curva elíptica sobre un campo finito, el único ataque conocido es genérico (rho de Pollard, de coste <span class="math">\sqrt n</span>), sin criba subexponencial, así que <b>el mismo protocolo da la misma seguridad con claves unas diez veces más cortas</b> (256 bits en lugar de 3.072). El precio es el cuidado de implementarlo: tiempo constante, puntos validados, curvas con constantes que se puedan justificar y un generador de aleatoriedad fiable.</p></div></section>
+<section><h2>Pruébate</h2><div class="quiz"><h3>Pruébate</h3><details><summary>¿Por qué se refleja el tercer punto de corte para definir <span class="math">P + Q</span>?</summary><p>Porque así el neutro es el infinito y cada punto tiene su inverso: <span class="math">P</span> y <span class="math">-P</span> están en una recta vertical que no corta en un tercer punto, así que <span class="math">P + (-P) = \mathcal{O}</span>. Sin el reflejo no habría inversos con la misma regla.</p></details><details><summary>En <span class="math">\mathbb{F}_{17}</span> con <span class="math">G = (5, 1)</span>, ¿cuánto vale <span class="math">2G</span> y qué fórmula se usó?</summary><p><span class="math">2G = (6, 3)</span>, con <span class="math">\lambda = (3x_1^2 + a)/(2y_1) = 77/2 \equiv 13 \pmod{17}</span>, <span class="math">x_3 = \lambda^2 - 2x_1 = 6</span> y <span class="math">y_3 = \lambda(x_1 - x_3) - y_1 = 3</span>.</p></details><details><summary>¿Cuántas operaciones aproximadas cuesta calcular <span class="math">kG</span> con <span class="math">k</span> de 256 bits?</summary><p>Unos 256 doblados y, en promedio, 128 sumas (doblar y sumar), en lugar de <span class="math">2^{256}</span> sumas.</p></details><details><summary>¿Por qué no hay una criba para el logaritmo discreto en curvas elípticas?</summary><p>Los métodos de cálculo de índices necesitan descomponer los elementos en «factores pequeños» (suavidad), y un punto de una curva no tiene una descomposición análoga. Solo se conocen ataques genéricos de raíz cuadrada del orden.</p></details><details><summary>¿Qué tiene de malo el doblar y sumar con un secreto y qué lo corrige?</summary><p>Hace operaciones distintas según el bit del secreto (un 1 suma y un 0 no), y el tiempo o el consumo delatan el bit. La escalera de Montgomery hace lo mismo en cada bit, con selección condicional sin ramas, para correr en tiempo constante.</p></details><details><summary>¿Por qué desconfiaron algunos de las constantes de las curvas del NIST?</summary><p>Porque salen de una semilla que no se explica, y no se puede descartar que se probaran semillas hasta una con una propiedad oculta; el caso de Dual_EC_DRBG, con puntos fijos sin justificar, mostró que es posible. Curve25519 usa constantes con una regla explícita.</p></details></div></section>
+<section><h2>Para investigar</h2><div class="investiga"><h3>Para investigar</h3><p class="hint">Estas preguntas no se responden en el capítulo: búscalas por tu cuenta.</p><ol><li>¿Cómo recupera el ataque de la curva inválida (Biehl, Meyer y Müller) la clave de Beto trozo a trozo con puntos de orden pequeño y el teorema chino del resto?<small>Pista: busca «invalid curve attack Biehl Meyer Müller small order points CRT».</small></li><li>¿Qué es una curva de Edwards y por qué sus fórmulas de suma son «completas»?<small>Pista: busca «Edwards curve complete addition law Bernstein Lange».</small></li><li>¿Cómo funciona el algoritmo de Schoof para contar los puntos de una curva?<small>Pista: busca «Schoof algorithm counting points elliptic curve».</small></li><li>¿Qué es un emparejamiento (<i>pairing</i>) y qué se puede hacer con él que no se puede con ECDH?<small>Pista: busca «bilinear pairing cryptography BLS signatures».</small></li><li>¿Qué es el ataque de torsión (<i>twist attack</i>) y cómo lo evita una curva «segura contra torsión»?<small>Pista: busca «SafeCurves twist security».</small></li></ol></div></section>
+<section><h2>Para saber más</h2><div class="vids"><span>Para saber más</span><a class="vid" href="https://www.rfc-editor.org/rfc/rfc7748" target="_blank" rel="noopener">RFC 7748: Elliptic Curves for Security (X25519 y X448) <small>el estándar de X25519, en inglés</small></a><a class="vid" href="https://safecurves.cr.yp.to/" target="_blank" rel="noopener">SafeCurves: choosing safe curves for elliptic-curve cryptography <small>los criterios de Bernstein y Lange, en inglés</small></a><a class="vid" href="https://doi.org/10.6028/NIST.SP.800-186" target="_blank" rel="noopener">NIST SP 800-186: Recommendations for Discrete Logarithm-based Cryptography: Elliptic Curve Domain Parameters <small>las curvas P-256, P-384 y las demás del NIST, en inglés</small></a><a class="vid" href="https://toc.cryptobook.us/" target="_blank" rel="noopener">Boneh y Shoup, A Graduate Course in Applied Cryptography <small>el libro en línea, con el capítulo de criptografía de curvas elípticas, en inglés</small></a><a class="vid" href="https://cryptohack.org/courses/elliptic/" target="_blank" rel="noopener">CryptoHack, curso «Elliptic Curves» <small>retos de curvas elípticas, incluida la suma de puntos y ECDH (gratuito, pide cuenta), en inglés</small></a></div></section>
+<label class="got"><input type="checkbox" id="got"> Lo tengo claro</label>
+<nav class="pager" id="pager" aria-label="Capítulo anterior y siguiente"></nav>
+</main>
+</div>
+<footer><span>Generado, editado y curado por <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">Alexander A. Ramírez M.</a></span><span>El contenido se comparte bajo la licencia <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es" target="_blank" rel="noopener">CC BY-SA 4.0, Atribución/Reconocimiento-CompartirIgual 4.0 Internacional</a>.</span><span>© 2002–<span data-anio>2026</span> Alexander A. Ramírez M. · <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://github.com/aaramirez" target="_blank" rel="noopener">GitHub</a></span><script>document.querySelectorAll('[data-anio]').forEach(function (e) { e.textContent = new Date().getFullYear(); });</script></footer>
+</div>
+<script src="assets/lab.js"></script>
+<script>
+(function(){
+const raiz=document.querySelector('[id="08-lab-1"]');
+const $=s=>raiz.querySelector(s);
+const NS='http://www.w3.org/2000/svg';
+const X0=-2.5,SC=52,CX=0,CY=200;     // x=-2.5 -> pixel 20; y=0 -> pixel 200
+const px=x=>20+(x-X0)*SC, py=y=>CY-y*SC;
+const f=x=>x*x*x-x+1;
+const XMIN=-1.3247;
+function el(n,a,t){const e=document.createElementNS(NS,n);for(const x in a)e.setAttribute(x,a[x]);if(t!==undefined)e.textContent=t;return e;}
+const S={xp:-1,xq:0,sp:1,sq:1};
+function pt(x,s){return{x:x,y:s*Math.sqrt(Math.max(0,f(x)))};}
+function suma(P,Q){
+  if(Math.abs(P.x-Q.x)<1e-9&&Math.abs(P.y+Q.y)<1e-9)return{inf:true};
+  let l;const mismo=Math.abs(P.x-Q.x)<1e-9&&Math.abs(P.y-Q.y)<1e-9;
+  if(mismo){if(Math.abs(P.y)<1e-9)return{inf:true,tan:true};l=(3*P.x*P.x-1)/(2*P.y);}
+  else l=(Q.y-P.y)/(Q.x-P.x);
+  const x3=l*l-P.x-Q.x,y3=P.y+l*(x3-P.x);
+  return{l:l,x:x3,y:-y3,yi:y3,mismo:mismo};
+}
+const fmt=v=>(Math.abs(v)<0.0005?0:v).toFixed(3).replace('.',',');
+function pinta(){
+  const svg=$('#cr8l1-svg');svg.textContent='';
+  const P=pt(S.xp,S.sp),Q=pt(S.xq,S.sq),R=suma(P,Q);
+  const defs=el('defs',{});const cp=el('clipPath',{id:'cr8l1-cp'});cp.appendChild(el('rect',{x:20,y:10,width:600,height:380}));defs.appendChild(cp);svg.appendChild(defs);
+  // ejes y cuadrícula
+  for(let x=-2;x<=3;x++){svg.appendChild(el('line',{x1:px(x),y1:10,x2:px(x),y2:390,class:'cr8l1-eje'}));svg.appendChild(el('text',{x:px(x)+3,y:CY+13,class:'cr8l1-tm'},String(x)));}
+  for(let y=-3;y<=3;y++){svg.appendChild(el('line',{x1:20,y1:py(y),x2:620,y2:py(y),class:'cr8l1-eje'}));if(y)svg.appendChild(el('text',{x:px(0)+4,y:py(y)-3,class:'cr8l1-tm'},String(y)));}
+  svg.appendChild(el('line',{x1:20,y1:CY,x2:620,y2:CY,stroke:'var(--muted)','stroke-width':1.3}));
+  svg.appendChild(el('line',{x1:px(0),y1:10,x2:px(0),y2:390,stroke:'var(--muted)','stroke-width':1.3}));
+  // curva
+  let up='',dn='';for(let x=XMIN;x<=3.5;x+=0.02){const y=Math.sqrt(Math.max(0,f(x)));up+=(up?'L':'M')+px(x).toFixed(1)+' '+py(y).toFixed(1);dn+=(dn?'L':'M')+px(x).toFixed(1)+' '+py(-y).toFixed(1);}
+  const g=el('g',{'clip-path':'url(#cr8l1-cp)'});
+  // unir ramas en el origen de x
+  g.appendChild(el('path',{d:up,class:'cr8l1-cur'}));g.appendChild(el('path',{d:dn,class:'cr8l1-cur'}));
+  // recta
+  if(!R.inf){
+    const l=R.l,b=P.y-l*P.x;
+    g.appendChild(el('line',{x1:px(-2.5),y1:py(l*-2.5+b),x2:px(4),y2:py(l*4+b),class:'cr8l1-rec'}));
+    g.appendChild(el('line',{x1:px(R.x),y1:py(R.yi),x2:px(R.x),y2:py(R.y),class:'cr8l1-ver'}));
+  }else{g.appendChild(el('line',{x1:px(P.x),y1:10,x2:px(P.x),y2:390,class:'cr8l1-rec'}));}
+  svg.appendChild(g);
+  if(!R.inf){
+    svg.appendChild(el('circle',{cx:px(R.x),cy:py(R.yi),r:6,fill:'var(--card)',stroke:'var(--warm)','stroke-width':2}));
+    svg.appendChild(el('text',{x:px(R.x)+9,y:py(R.yi)-8,class:'cr8l1-tm'},'−(P+Q)'));
+    svg.appendChild(el('circle',{cx:px(R.x),cy:py(R.y),r:7,fill:'var(--good)',stroke:'var(--ink)','stroke-width':1.5}));
+    svg.appendChild(el('text',{x:px(R.x)+10,y:py(R.y)+4,class:'cr8l1-tx'},'P+Q'));
+  }else svg.appendChild(el('text',{x:px(P.x)+10,y:34,class:'cr8l1-tx'},'P+Q = O (el infinito)'));
+  const pP=el('circle',{cx:px(P.x),cy:py(P.y),r:8,fill:'var(--accent)',stroke:'var(--ink)','stroke-width':1.5,class:'cr8l1-pt',tabindex:0,'data-k':'p','aria-label':'Punto P'});
+  const pQ=el('circle',{cx:px(Q.x),cy:py(Q.y),r:8,fill:'var(--accent-soft)',stroke:'var(--accent)','stroke-width':2.5,class:'cr8l1-pt',tabindex:0,'data-k':'q','aria-label':'Punto Q'});
+  svg.appendChild(pQ);svg.appendChild(pP);
+  svg.appendChild(el('text',{x:px(P.x)-6,y:py(P.y)-12,'text-anchor':'end',class:'cr8l1-tx'},'P'));
+  svg.appendChild(el('text',{x:px(Q.x)+11,y:py(Q.y)-10,class:'cr8l1-tx'},'Q'));
+  // lectura
+  const out=$('#cr8l1-out');out.textContent='';const sp=document.createElement('span');out.appendChild(sp);
+  const ps='P = ('+fmt(P.x)+'; '+fmt(P.y)+'), Q = ('+fmt(Q.x)+'; '+fmt(Q.y)+'). ';
+  if(R.inf){sp.textContent=ps+(R.tan?'P tiene la tangente vertical (y = 0): P + P = O, P tiene orden 2. ':'Q es el reflejo de P: la recta que los une es vertical y no corta la curva en un tercer punto, así que P + Q = O, el elemento neutro. ')+'Por eso el grupo necesita el punto del infinito.';}
+  else{sp.textContent=ps+(R.mismo?'Como P = Q, la recta es la tangente, con pendiente λ = (3x² − 1) / 2y = '+fmt(R.l)+'. ':'La recta por P y Q tiene pendiente λ = (yQ − yP) / (xQ − xP) = '+fmt(R.l)+'. ')+'Corta la curva en un tercer punto, −(P+Q) = ('+fmt(R.x)+'; '+fmt(R.yi)+'); su reflejo respecto del eje x es P + Q = ('+fmt(R.x)+'; '+fmt(R.y)+'), con x3 = λ² − xP − xQ y y3 = λ(xP − x3) − yP.';}
+}
+function sincroniza(){$('#cr8l1-xp').value=S.xp;$('#cr8l1-xq').value=S.xq;$('#cr8l1-sp').value=S.sp;$('#cr8l1-sq').value=S.sq;$('#cr8l1-xp-o').textContent=S.xp.toFixed(2);$('#cr8l1-xq-o').textContent=S.xq.toFixed(2);}
+$('#cr8l1-xp').addEventListener('input',e=>{S.xp=Number(e.target.value);sincroniza();pinta();});
+$('#cr8l1-xq').addEventListener('input',e=>{S.xq=Number(e.target.value);sincroniza();pinta();});
+$('#cr8l1-sp').addEventListener('change',e=>{S.sp=Number(e.target.value);pinta();});
+$('#cr8l1-sq').addEventListener('change',e=>{S.sq=Number(e.target.value);pinta();});
+$('#cr8l1-gen').addEventListener('click',()=>{Object.assign(S,{xp:-1,xq:0,sp:1,sq:1});sincroniza();pinta();});
+$('#cr8l1-tan').addEventListener('click',()=>{S.xq=S.xp;S.sq=S.sp;sincroniza();pinta();});
+$('#cr8l1-ver').addEventListener('click',()=>{S.xq=S.xp;S.sq=-S.sp;sincroniza();pinta();});
+let arr=null;
+const sv0=$('#cr8l1-svg');
+sv0.addEventListener('pointerdown',e=>{const k=e.target.dataset&&e.target.dataset.k;if(k){arr=k;sv0.setPointerCapture(e.pointerId);}});
+sv0.addEventListener('pointerup',()=>{arr=null;});
+sv0.addEventListener('pointermove',e=>{if(!arr)return;const r=sv0.getBoundingClientRect(),k=640/r.width;
+  const x=Math.min(2.6,Math.max(-1.32,(((e.clientX-r.left)*k)-20)/SC+X0)),y=(CY-(e.clientY-r.top)*k)/SC;
+  if(arr==='p'){S.xp=x;S.sp=y>=0?1:-1;}else{S.xq=x;S.sq=y>=0?1:-1;}sincroniza();pinta();});
+sincroniza();pinta();
+})();
+</script>
+<script>
+(function(){
+const raiz=document.querySelector('[id="08-lab-2"]');
+const $=s=>raiz.querySelector(s);
+const NS='http://www.w3.org/2000/svg';
+function el(n,a,t){const e=document.createElementNS(NS,n);for(const x in a)e.setAttribute(x,a[x]);if(t!==undefined)e.textContent=t;return e;}
+let p=17,A=2,B=2,pts=[],G=null,orden=0,mult=[],k=0;
+const mod=(a,m)=>((a%m)+m)%m;
+function inv(a,m){a=mod(a,m);let[t,nt,r,nr]=[0,1,m,a];while(nr){const q=Math.floor(r/nr);[t,nt]=[nt,t-q*nt];[r,nr]=[nr,r-q*nr];}return mod(t,m);}
+function add(P,Q){if(!P)return Q;if(!Q)return P;
+  if(P[0]===Q[0]&&mod(P[1]+Q[1],p)===0)return null;
+  const l=(P[0]===Q[0]&&P[1]===Q[1])?mod((3*P[0]*P[0]+A)*inv(2*P[1],p),p):mod((Q[1]-P[1])*inv(Q[0]-P[0],p),p);
+  const x=mod(l*l-P[0]-Q[0],p);return[x,mod(l*(P[0]-x)-P[1],p)];}
+function mul(n,P){let R=null,Q=P;while(n>0){if(n&1)R=add(R,Q);Q=add(Q,Q);n>>=1;}return R;}
+const eq=(P,Q)=>!P&&!Q||(P&&Q&&P[0]===Q[0]&&P[1]===Q[1]);
+function recalcula(){
+  p=Number($('#cr8l2-p').value);A=mod(Math.floor(Number($('#cr8l2-a').value)||0),p);B=mod(Math.floor(Number($('#cr8l2-b').value)||0),p);
+  pts=[];for(let x=0;x<p;x++)for(let y=0;y<p;y++)if(mod(y*y-(x*x*x+A*x+B),p)===0)pts.push([x,y]);
+  const g=$('#cr8l2-g');g.max=Math.max(1,pts.length);if(Number(g.value)>pts.length)g.value=1;
+  if(p===17&&A===2&&B===2&&!recalcula.manual){const i=pts.findIndex(q=>q[0]===5&&q[1]===1);g.value=i+1;}
+  elige();
+}
+function elige(){
+  const g=$('#cr8l2-g');$('#cr8l2-g-o').textContent=g.value;
+  const sing=mod(4*A*A*A+27*B*B,p)===0;
+  if(sing||!pts.length){G=null;orden=0;mult=[];k=0;pinta(sing);return;}
+  G=pts[Number(g.value)-1];orden=1;let R=G;while(R){R=add(R,G);orden++;if(orden>p*3)break;}
+  mult=[];k=0;pinta(false);
+}
+function pinta(sing){
+  const svg=$('#cr8l2-svg'),lis=$('#cr8l2-lis'),out=$('#cr8l2-out'),ec=$('#cr8l2-ecdh');
+  svg.textContent='';lis.textContent='';out.textContent='';ec.textContent='';const sp=document.createElement('span');out.appendChild(sp);
+  function li(ul,t,c){const x=document.createElement('li');if(c)x.className=c;x.textContent=t;ul.appendChild(x);return x;}
+  const M=22,W=400-M-6,c=W/p;const X=x=>M+x*c+c/2,Y=y=>394-M-y*c-c/2+ (0);
+  // rejilla
+  for(let i=0;i<p;i++){if(p<=37||i%5===0){svg.appendChild(el('text',{x:X(i),y:393,'text-anchor':'middle',class:'cr8l2-tm'},String(i)));svg.appendChild(el('text',{x:M-4,y:Y(i)+3,'text-anchor':'end',class:'cr8l2-tm'},String(i)));}}
+  svg.appendChild(el('rect',{x:M,y:394-M-p*c,width:p*c,height:p*c,fill:'none',stroke:'var(--line)'}));
+  const r=Math.max(1.6,Math.min(5,c*0.32));
+  pts.forEach(q=>svg.appendChild(el('circle',{cx:X(q[0]),cy:Y(q[1]),r:r,fill:'var(--muted)',opacity:.75})));
+  if(G){
+    const vis=mult.slice(0,k);
+    for(let i=1;i<vis.length;i++){if(vis[i-1]&&vis[i])svg.appendChild(el('line',{x1:X(vis[i-1][0]),y1:Y(vis[i-1][1]),x2:X(vis[i][0]),y2:Y(vis[i][1]),stroke:'var(--accent)','stroke-width':1,opacity:.5}));}
+    vis.forEach((q,i)=>{if(!q)return;svg.appendChild(el('circle',{cx:X(q[0]),cy:Y(q[1]),r:r+1.5,fill:i===vis.length-1?'var(--warm)':'var(--accent)'}));if(p<=37)svg.appendChild(el('text',{x:X(q[0])+r+2,y:Y(q[1])-r,class:'cr8l2-tx'},String(i+1)));});
+  }
+  if(sing){sp.textContent='4a³ + 27b² ≡ 0 (mod '+p+'): la curva es singular (tiene una raíz doble) y no forma un grupo. Cambia a o b.';li(lis,'Curva singular: sin grupo.','m');return;}
+  const N=pts.length+1,lo=Math.ceil(p+1-2*Math.sqrt(p)),hi=Math.floor(p+1+2*Math.sqrt(p));
+  const primo=n=>{if(n<2)return false;for(let i=2;i*i<=n;i++)if(n%i===0)return false;return true;};
+  if(!G){sp.textContent='La curva no tiene puntos afines.';return;}
+  // multiplos
+  if(!mult.length){let R=null;for(let i=1;i<=orden;i++){R=add(R,G);mult.push(R);}}
+  mult.slice(0,k).forEach((q,i)=>li(lis,(i+1)+'G = '+(q?'('+q[0]+', '+q[1]+')':'O (el infinito)'),i===k-1?'s':(q?'':'g')));
+  if(!k)li(lis,'G = ('+G[0]+', '+G[1]+'). Pulsa «Siguiente múltiplo».','s');
+  lis.scrollTop=lis.scrollHeight;
+  // ecdh
+  const ea=Number($('#cr8l2-ea').value)||1,eb=Number($('#cr8l2-eb').value)||1;
+  const Aa=mul(ea,G),Bb=mul(eb,G),s1=mul(ea,Bb),s2=mul(eb,Aa);
+  const f=q=>q?'('+q[0]+', '+q[1]+')':'O';
+  li(ec,'Alicia publica A = '+ea+'G = '+f(Aa),'s');li(ec,'Beto publica B = '+eb+'G = '+f(Bb),'s');
+  li(ec,'Alicia calcula '+ea+'·B = '+f(s1));li(ec,'Beto calcula '+eb+'·A = '+f(s2));
+  li(ec,'Secreto compartido: '+f(s1)+(eq(s1,s2)?'  (coinciden)':'  (¡no coinciden!)'),eq(s1,s2)?'g':'m');
+  sp.textContent='La curva sobre F'+p+' tiene '+pts.length+' puntos con coordenadas más el infinito: N = '+N+'. El teorema de Hasse dice que N está entre '+lo+' y '+hi+'. '+(primo(N)?'N = '+N+' es primo: el grupo es cíclico y cualquier punto distinto de O lo genera. ':'N = '+N+' no es primo, así que hay puntos de orden menor. ')+'El punto G elegido tiene orden '+orden+': '+orden+'G = O. '+(k>=orden?'Recorriste todo el ciclo: después de '+orden+'G vuelve a empezar, igual que las potencias en el grupo multiplicativo del capítulo anterior.':'Mira cómo los múltiplos saltan por la cuadrícula sin ningún patrón visible: eso es lo que hace difícil el logaritmo discreto.');
+}
+function paso(){if(!G)return;if(k<mult.length)k++;pinta(false);}
+$('#cr8l2-paso').addEventListener('click',paso);
+$('#cr8l2-todo').addEventListener('click',()=>{if(!G)return;k=mult.length;pinta(false);});
+$('#cr8l2-rs').addEventListener('click',()=>{k=0;pinta(mod(4*A*A*A+27*B*B,p)===0);});
+$('#cr8l2-cur').addEventListener('click',()=>{recalcula.manual=false;$('#cr8l2-p').value='17';$('#cr8l2-a').value=2;$('#cr8l2-b').value=2;$('#cr8l2-ea').value=3;$('#cr8l2-eb').value=7;recalcula();});
+['cr8l2-p','cr8l2-a','cr8l2-b'].forEach(i=>$('#'+i).addEventListener('input',()=>{recalcula.manual=false;recalcula();}));
+$('#cr8l2-g').addEventListener('input',()=>{recalcula.manual=true;elige();});
+['cr8l2-ea','cr8l2-eb'].forEach(i=>$('#'+i).addEventListener('input',()=>pinta(false)));
+recalcula();
+})();
+</script>
+</body>
+</html>

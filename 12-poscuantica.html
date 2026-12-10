@@ -1,0 +1,1245 @@
+<!doctype html>
+<html lang="es">
+<head>
+<!-- Google Tag Manager -->
+<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','GTM-KX76XF8R');</script>
+<!-- End Google Tag Manager -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Criptografía poscuántica · Criptografía · Criptografía</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Las primitivas criptográficas, su matemática y sus protocolos: seguridad demostrable, AES y sus modos, funciones hash y MAC, Diffie-Hellman, RSA, curvas elípticas, firmas, TLS 1.3, pruebas de conocimiento cero y criptografía poscuántica.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400;1,8..60,600&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.css" integrity="sha384-nB0miv6/jRmo5UMMR1wu3Gz6NLsoTkbqJghGIsx//Rlm+ZU03BU6SQNC66uf4l5+" crossorigin="anonymous" referrerpolicy="no-referrer">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.js" integrity="sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-KX76XF8R"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->
+<div class="wrap" data-page="poscuantica">
+<header class="topbar"><a class="brand" href="index.html"><b>Criptografía</b></a><span class="eyebrow">Curso visual e interactivo · Computación</span><a class="al-sitio" href="https://aaramirez.github.io/">← Todos los cursos</a></header>
+<div class="layout">
+<nav class="toc" id="toc" aria-label="Ruta de aprendizaje"></nav>
+<main>
+<header class="page-head"><span class="num">CAPÍTULO 12 DE 12</span><h1>Criptografía poscuántica y distribución cuántica de claves</h1><p class="lede">Casi todo lo que ha construido este curso para acordar claves y firmar (Diffie-Hellman, RSA, curvas elípticas) descansa en dos problemas que un computador cuántico lo bastante grande resolvería en un rato. Ese computador todavía no existe, pero la amenaza ya es real porque hay quien graba hoy el tráfico para abrirlo mañana. Este capítulo explica qué rompe de verdad el algoritmo de Shor y qué solo debilita el de Grover, por qué la urgencia es de ahora, el problema de los retículos y del aprendizaje con errores en que se apoyan los nuevos estándares del NIST, cómo funcionan a grandes rasgos ML-KEM y las firmas ML-DSA y SLH-DSA, cuánto pesan y cómo se migra sin apostar todo a un algoritmo joven. Cierra con el protocolo BB84, la otra respuesta a lo cuántico, que no es poscuántica sino física.</p></header>
+<p class="aviso-curado" role="note">El material de Computación está en proceso de curado: puede tener errores.</p>
+<section><h2>Qué rompe el algoritmo de Shor y qué solo debilita el de Grover</h2><div class="prose"><p>Una <b>computadora cuántica</b> (<i>quantum computer</i>) usa la superposición y la interferencia para resolver cierto tipo de problemas con muchos menos pasos. Cómo funciona es de otro curso (<a href="https://aaramirez.github.io/computacion-cuantica/temario.html" target="_blank" rel="noopener">Computación cuántica</a>, cuyos capítulos aún no están publicados); aquí hacen falta <b>dos resultados</b>.</p><p>El primero es el <b>algoritmo de Shor</b> (1994, <a href="https://arxiv.org/abs/quant-ph/9508027" target="_blank" rel="noopener">artículo</a>): factoriza un entero y calcula logaritmos discretos en <b>tiempo polinomial</b>. Convierte en fáciles los problemas de los capítulos 6 a 9: RSA (<a href="07-rsa.html">capítulo 7</a>), Diffie-Hellman (<a href="06-diffie-hellman.html">capítulo 6</a>), las curvas elípticas (<a href="08-curvas-elipticas.html">capítulo 8</a>) y las firmas ECDSA y EdDSA (<a href="09-firmas-digitales.html">capítulo 9</a>) quedan <b>rotos</b> con una máquina suficientemente grande, <b>sin importar el tamaño de la clave</b>: alargarla solo exige una máquina algo mayor.</p><p>El segundo es el <b>algoritmo de Grover</b> (Lov Grover, 1996): busca entre <span class="math">N</span> posibilidades con unos <span class="math">\sqrt{N}</span> pasos. Una aceleración <b>cuadrática</b>: contra una clave de <span class="math">n</span> bits, la fuerza bruta baja de <span class="math">2^n</span> a <span class="math">2^{n/2}</span>. Eso <b>debilita</b> pero no rompe:</p><ul><li><b>AES-128</b> pasa de <span class="math">2^{128}</span> a unos <span class="math">2^{64}</span> iteraciones cuánticas, en serie y cada una con un cifrado completo dentro de un circuito con corrección de errores: sigue siendo inalcanzable, pero con <b>AES-256</b> hay holgura.</li><li>Los <b>hashes</b> conservan <span class="math">2^{128}</span> contra la preimagen con 256 bits de salida; las colisiones no mejoran en la práctica.</li><li>Los <b>MAC</b>, <b>HKDF</b> y <b>ChaCha20</b> siguen igual con claves de 256 bits.</li></ul></div><figure class="fig fig-comparacion" id="12-diagrama-1"><div class="lienzo"><svg viewBox="0 0 900 470" style="min-width:760px" role="img" aria-label="Qué rompe una computadora cuántica y qué solo debilita. Dos grupos. El algoritmo de Shor rompe en tiempo polinomial la factorización y el logaritmo discreto, de modo que RSA, Diffie-Hellman, curvas elípticas, ECDSA y EdDSA quedan rotos sin importar el tamaño de la clave y hay que reemplazarlos por ML-KEM y ML-DSA. El algoritmo de Grover da una aceleración cuadrática en la búsqueda: AES-128 baja a unos 2 a la 64 iteraciones cuánticas en serie, que en la práctica sigue siendo inalcanzable, y AES-256 a 2 a la 128, que es seguro; SHA-256 conserva 2 a la 128 contra la preimagen y las colisiones no mejoran en la práctica. La regla: los cifrados simétricos y los hashes se quedan con claves y salidas más largas; los de clave pública se reemplazan." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f121-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f121-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker><marker id="f121-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f121-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f121-l" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--line)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">SHOR ROMPE LA CLAVE PÚBLICA; GROVER SOLO DEBILITA LA SIMÉTRICA</text>
+<rect x="20" y="40" width="425" height="340" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<rect x="455" y="40" width="425" height="340" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="34" y="64" class="t t-s t-b" text-anchor="start" style="fill:var(--warm)">Shor (1994): factorizar y logaritmo discreto en tiempo polinomial</text>
+<text x="469" y="64" class="t t-s t-b" text-anchor="start" style="fill:var(--good)">Grover (1996): búsqueda con raíz cuadrada de pasos</text>
+<rect x="34" y="82" width="397" height="52" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="232.5" y="103.5" class="t t-s t-b" text-anchor="middle">RSA (capítulo 7)</text>
+<text x="232.5" y="120.5" class="t t-s" text-anchor="middle">se factoriza n</text>
+<rect x="34" y="144" width="397" height="52" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="232.5" y="165.5" class="t t-s t-b" text-anchor="middle">Diffie-Hellman (capítulo 6)</text>
+<text x="232.5" y="182.5" class="t t-s" text-anchor="middle">se halla el logaritmo discreto</text>
+<rect x="34" y="206" width="397" height="52" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="232.5" y="227.5" class="t t-s t-b" text-anchor="middle">Curvas elípticas, ECDH (capítulo 8)</text>
+<text x="232.5" y="244.5" class="t t-s" text-anchor="middle">ídem, en el grupo de la curva</text>
+<rect x="34" y="268" width="397" height="52" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="232.5" y="289.5" class="t t-s t-b" text-anchor="middle">ECDSA, EdDSA, DSA (capítulo 9)</text>
+<text x="232.5" y="306.5" class="t t-s" text-anchor="middle">se calcula la clave privada</text>
+<text x="34" y="342" class="t t-s t-b" text-anchor="start">Efecto: roto, sea cual sea el tamaño de la clave.</text>
+<text x="34" y="362" class="t t-s" text-anchor="start">Hay que reemplazarlo (ML-KEM, ML-DSA).</text>
+<rect x="469" y="82" width="397" height="52" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="667.5" y="103.5" class="t t-s t-b" text-anchor="middle">AES-128: 2^128 → ≈ 2^64 pasos cuánticos en serie</text>
+<text x="667.5" y="120.5" class="t t-s" text-anchor="middle">margen reducido; sigue siendo inalcanzable</text>
+<rect x="469" y="144" width="397" height="52" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="667.5" y="165.5" class="t t-s t-b" text-anchor="middle">AES-256: 2^256 → 2^128</text>
+<text x="667.5" y="182.5" class="t t-s" text-anchor="middle">seguro</text>
+<rect x="469" y="206" width="397" height="52" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="667.5" y="227.5" class="t t-s t-b" text-anchor="middle">SHA-256 (preimagen): 2^256 → 2^128</text>
+<text x="667.5" y="244.5" class="t t-s" text-anchor="middle">seguro; las colisiones no mejoran en la práctica</text>
+<rect x="469" y="268" width="397" height="52" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="667.5" y="289.5" class="t t-s t-b" text-anchor="middle">HMAC, HKDF, ChaCha20: claves de 256 bits</text>
+<text x="667.5" y="306.5" class="t t-s" text-anchor="middle">seguros con la clave de 256 bits</text>
+<text x="469" y="342" class="t t-s t-b" text-anchor="start">Efecto: debilitado, no roto.</text>
+<text x="469" y="362" class="t t-s" text-anchor="start">Se mantiene la primitiva y se alarga la clave o la salida.</text>
+<rect x="20" y="396" width="860" height="62" rx="6" class="caja"/>
+<text x="450" y="422" class="t t-s" text-anchor="middle">Por eso el capítulo se ocupa solo de la clave pública: acordar claves (ML-KEM) y firmar (ML-DSA, SLH-DSA).</text>
+<text x="450" y="440" class="t t-s" text-anchor="middle">El cifrado autenticado, el hash y el MAC de los capítulos 3 a 5 siguen siendo los mismos, con claves de 256 bits.</text>
+</svg></div><figcaption><b>Shor rompe la clave pública; Grover solo debilita la simétrica.</b> A la izquierda, lo que Shor rompe en tiempo polinomial: RSA, Diffie-Hellman, curvas elípticas y las firmas ECDSA, EdDSA y DSA, sin importar el tamaño de la clave. A la derecha, lo que Grover solo debilita: AES-128, AES-256, la preimagen de SHA-256 y HMAC, HKDF y ChaCha20 con claves de 256 bits.</figcaption></figure><div class="prose"><p>La regla es corta: <b>lo simétrico y los hashes se quedan, con 256 bits; la clave pública se reemplaza</b>. Por eso el resto del capítulo trata de cómo acordar claves y firmar sin Shor.</p><p>¿Cuándo? Nadie lo sabe. Hoy hay computadores cuánticos de cientos o pocos miles de <b>cúbits físicos</b> (<i>qubits</i>), con demasiados errores para correr Shor sobre un número de verdad; hacen falta <b>cúbits lógicos</b> protegidos por corrección de errores, cada uno de cientos o miles de físicos. Las estimaciones para factorizar un RSA de 2048 bits bajan con los años: unos 20 millones de cúbits ruidosos y ocho horas según Gidney y Ekerå (2019, <a href="https://arxiv.org/abs/1905.09749" target="_blank" rel="noopener">artículo</a>); menos de un millón y menos de una semana según Gidney (2025, <a href="https://arxiv.org/abs/2505.15917" target="_blank" rel="noopener">artículo</a>). Una curva de 256 bits necesita <b>menos</b> cúbits lógicos que un RSA de 2048 y cae antes.</p></div><div class="analogia"><b>Imagínalo así</b><p>Se sabe que un día existirá una ganzúa universal, pero no si en diez o en treinta años. La pregunta práctica no es «¿llegó?» sino «¿cuánto tardaría yo en cambiar todas mis cerraduras y cuánto tiempo necesito que lo guardado siga seguro?».</p></div></section>
+<section><h2>«Cosechar ahora, descifrar después»: por qué la urgencia es hoy</h2><div class="prose"><p>Hay un ataque que no necesita ningún computador cuántico <b>hoy</b>. Eva graba el tráfico cifrado, lo guarda (el disco es barato) y espera; cuando exista una máquina que rompa Diffie-Hellman o RSA, recupera las claves de sesión y lo abre todo. Se llama <b>cosechar ahora, descifrar después</b> (<i>harvest now, decrypt later</i>, HNDL). El secreto hacia adelante del <a href="10-tls-13.html">capítulo 10</a> protege contra el robo de la clave del servidor, pero <b>no</b> contra quien resuelve el logaritmo discreto de <span class="math">g^a</span> y <span class="math">g^b</span>, que es lo que Shor hace con cada grabación.</p><p>Lo que importa es <b>cuánto tiempo debe seguir en secreto un dato</b>. Una cotización de ayer vale poco mañana; un historial médico, décadas. Michele Mosca lo resumió en una desigualdad: sean <span class="math">x</span> los años que el dato debe seguir secreto, <span class="math">y</span> los que cuesta migrar y <span class="math">z</span> los que faltan para un computador cuántico capaz de romper la clave pública. Si <b><span class="math">x + y &gt; z</span></b>, ya hay un problema.</p></div><figure class="fig fig-esquema" id="12-diagrama-2"><div class="lienzo"><svg viewBox="0 0 900 440" style="min-width:760px" role="img" aria-label="Cosechar ahora, descifrar después y la desigualdad de Mosca. Eje de tiempo en años desde hoy. Una barra azul muestra la migración, de duración y igual a 8 años en el ejemplo; una barra verde, el tiempo x igual a 20 años que el dato debe seguir secreto, que empieza cuando termina la migración; una línea vertical punteada marca el momento z igual a 15 años en que podría existir un computador cuántico capaz de romper la clave pública. La zona entre z y x más y, de 15 a 28 años, aparece sombreada: los datos grabados hoy y cifrados con una clave pública vulnerable quedarían expuestos. Si x más y es mayor que z, hay que migrar ya. Es un ejemplo ilustrativo, no una predicción." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f122-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f122-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker><marker id="f122-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f122-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f122-l" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--line)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">«COSECHAR AHORA, DESCIFRAR DESPUÉS» Y LA DESIGUALDAD DE MOSCA</text>
+<line x1="130" y1="300" x2="870" y2="300" style="stroke:var(--muted);stroke-width:1.5" marker-end="url(#f122-m)"/>
+<text x="130" y="320" class="t t-xs t-m" text-anchor="middle">0</text>
+<text x="255" y="320" class="t t-xs t-m" text-anchor="middle">5</text>
+<text x="380" y="320" class="t t-xs t-m" text-anchor="middle">10</text>
+<text x="505" y="320" class="t t-xs t-m" text-anchor="middle">15</text>
+<text x="630" y="320" class="t t-xs t-m" text-anchor="middle">20</text>
+<text x="755" y="320" class="t t-xs t-m" text-anchor="middle">25</text>
+<text x="880" y="320" class="t t-xs t-m" text-anchor="middle">30</text>
+<text x="505" y="338" class="t t-xs t-m" text-anchor="middle">años desde hoy (ejemplo ilustrativo)</text>
+<rect x="505" y="62" width="325" height="230" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="513" y="82" class="t t-s t-b" text-anchor="start" style="fill:var(--warm)">zona de riesgo</text>
+<text x="513" y="100" class="t t-xs" text-anchor="start">lo grabado hoy se abre</text>
+<rect x="130" y="120" width="200" height="40" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="230" y="145" class="t t-s t-b" text-anchor="middle">migración: y = 8</text>
+<rect x="330" y="180" width="500" height="40" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="340" y="205" class="t t-s t-b" text-anchor="start">el dato sigue secreto: x = 20</text>
+<line x1="505" y1="56" x2="505" y2="300" style="stroke:var(--warm);stroke-width:2.2;stroke-dasharray:6 4"/>
+<text x="505" y="50" class="t t-s t-b" text-anchor="middle" style="fill:var(--warm)">z = 15: llega el computador cuántico útil</text>
+<text x="20" y="145" class="t t-s t-b" text-anchor="start">Migrar</text>
+<text x="20" y="205" class="t t-s t-b" text-anchor="start">Proteger</text>
+<text x="830" y="245" class="t t-s t-b" text-anchor="end" style="fill:var(--warm)">x + y = 28</text>
+<rect x="20" y="356" width="860" height="68" rx="6" class="caja"/>
+<text x="450" y="384" class="t t-s" text-anchor="middle">Mosca: si x + y &gt; z, ya hay un problema. Aquí 28 &gt; 15: lo que Alicia cifre con RSA o con curvas hoy y deba seguir secreto 20 años,</text>
+<text x="450" y="404" class="t t-s" text-anchor="middle">una persona que grabe el tráfico y espere puede abrirlo. Cada año de migración que se retrasa empuja x + y a la derecha.</text>
+</svg></div><figcaption><b>La desigualdad de Mosca con números inventados.</b> Migrar toma <span class="math">y = 8</span> años; el dato debe seguir secreto <span class="math">x = 20</span>; el computador cuántico útil llega a los <span class="math">z = 15</span> años. Como <span class="math">x + y = 28 &gt; 15</span>, entre el año 15 y el 28 la zona sombreada marca lo que Eva puede abrir de lo que grabó. Cada año que se retrasa la migración desplaza la barra verde a la derecha.</figcaption></figure><div class="prose"><p>La desigualdad <b>no</b> dice que <span class="math">z</span> sea pequeño: dice que, para datos de vida larga, no hace falta que lo sea. Por eso la migración empezó por el <b>acuerdo de claves</b> (la confidencialidad que se puede grabar) y no por las firmas: una firma solo se falsifica cuando alguien rompe la clave, y quien firmó hoy una sesión de TLS no pierde nada porque mañana rompan esa firma. Excepción: las firmas de vida larga (una raíz de 20 años, el firmware que queda 15 años en el campo), que se migran antes de lo que parece.</p><p>El <b>NIST</b> (<i>National Institute of Standards and Technology</i>, el instituto de normas de EE. UU.) fijó el calendario en su informe de transición (<a href="https://csrc.nist.gov/pubs/ir/8547/final" target="_blank" rel="noopener">NIST IR 8547</a>, versión final de octubre de 2026; el borrador era de noviembre de 2024): toda clave pública vulnerable a lo cuántico (RSA, Diffie-Hellman y curvas, con cualquier tamaño de clave) queda <b>obsoleta</b> (<i>deprecated</i>) después de 2030 y <b>prohibida</b> (<i>disallowed</i>) después de 2035.</p></div></section>
+<section><h2>Retículos y el problema de aprendizaje con errores (LWE)</h2><div class="prose"><p>Si Shor mata la factorización y el logaritmo discreto, ¿qué problema difícil queda? Hay varias familias: <b>retículos</b>, <b>códigos correctores de errores</b>, <b>funciones hash</b> (para firmas), ecuaciones multivariadas e isogenias. Los estándares del NIST de 2024 se apoyan en los <b>retículos</b> y en los hashes. Hacen falta dos ideas: el retículo y el ruido.</p><p><b>Retículo</b> (<i>lattice</i>). Toma dos vectores del plano, <span class="math">b_1</span> y <span class="math">b_2</span>, y todas sus combinaciones con coeficientes <b>enteros</b>: <span class="math">a\,b_1 + c\,b_2</span> con <span class="math">a, c \in \mathbb{Z}</span>. El resultado es una malla regular de puntos. Los vectores <span class="math">b_1, b_2</span> son una <b>base</b> del retículo, pero <b>el mismo retículo tiene infinitas bases</b>: unas <b>buenas</b> (cortas y casi perpendiculares) y otras <b>malas</b> (largas y casi paralelas), y ninguna es «la verdadera». En dos dimensiones, la diferencia entre una y otra se arregla a ojo; en cientos de dimensiones, no.</p></div><figure class="fig fig-comparacion" id="12-diagrama-3"><div class="lienzo"><svg viewBox="0 0 900 470" style="min-width:760px" role="img" aria-label="Un retículo en dos dimensiones con dos bases distintas del mismo retículo. A la izquierda, la base buena, formada por los vectores 7, 2 y menos 2, 6, cortos y casi perpendiculares: el vector más corto del retículo se ve a simple vista. A la derecha, la base mala, de los vectores 27, 34 y 32, 42, largos y casi paralelos, que genera exactamente los mismos puntos. Con la base mala, el problema del vector más corto parece difícil. En dos dimensiones la reducción de Gauss lo arregla en pocos pasos; en cientos de dimensiones, no hay algoritmo eficiente conocido, y eso es lo que sostiene la criptografía de retículos." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f123-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f123-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker><marker id="f123-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f123-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f123-l" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--line)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">EL MISMO RETÍCULO CON UNA BASE BUENA Y CON UNA BASE MALA</text>
+<rect x="20" y="40" width="425" height="380" rx="6" class="caja"/>
+<text x="34" y="62" class="t t-s t-b" text-anchor="start" style="fill:var(--good)">Base buena: cortos y casi perpendiculares</text>
+<circle cx="202.4" cy="326.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="246.8" cy="289.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="254.2" cy="311.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="102.5" cy="111.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="331.9" cy="289.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="191.3" cy="378.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="228.3" cy="148.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="135.8" cy="126.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="365.2" cy="304.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="409.6" cy="267.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="72.9" cy="193.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="302.3" cy="370.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="246.8" cy="119.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="106.2" cy="208" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="331.9" cy="119.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="191.3" cy="208" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="235.7" cy="171" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="50.7" cy="296.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="224.6" cy="222.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="269" cy="185.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="84" cy="311.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="128.4" cy="274.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="280.1" cy="134" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="95.1" cy="259.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="302.3" cy="200.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="117.3" cy="326.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="161.7" cy="289.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="335.6" cy="215.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="380" cy="178.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="195" cy="304.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="413.3" cy="193.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="272.7" cy="282" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="50.7" cy="126.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="161.7" cy="119.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="183.9" cy="356" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="391.1" cy="296.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="402.2" cy="245" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="195" cy="134" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="217.2" cy="370.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="261.6" cy="333.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="54.4" cy="222.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="98.8" cy="185.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="328.2" cy="363.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="272.7" cy="111.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="294.9" cy="348.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="132.1" cy="200.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="361.5" cy="378.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="372.6" cy="326.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="43.3" cy="274.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="87.7" cy="237.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="250.5" cy="215.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="261.6" cy="163.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="306" cy="126.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="121" cy="252.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="328.2" cy="193.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="143.2" cy="319" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="294.9" cy="178.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="339.3" cy="141.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="154.3" cy="267.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="198.7" cy="230.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="361.5" cy="208" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="405.9" cy="171" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="220.9" cy="296.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="372.6" cy="156.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="187.6" cy="282" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="232" cy="245" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="47" cy="370.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="91.4" cy="333.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="298.6" cy="274.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="265.3" cy="259.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="124.7" cy="348.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="350.4" cy="259.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="209.8" cy="348.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="58.1" cy="148.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="220.9" cy="126.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="243.1" cy="363.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="287.5" cy="326.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="80.3" cy="215.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="91.4" cy="163.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="320.8" cy="341.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="158" cy="193.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="124.7" cy="178.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="169.1" cy="141.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="354.1" cy="356" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="398.5" cy="319" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="202.4" cy="156.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="61.8" cy="245" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="254.2" cy="141.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="69.2" cy="267.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="113.6" cy="230.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="287.5" cy="156.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="146.9" cy="245" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="320.8" cy="171" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="365.2" cy="134" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="180.2" cy="259.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="39.6" cy="348.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="398.5" cy="148.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="213.5" cy="274.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="257.9" cy="237.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="72.9" cy="363.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="291.2" cy="252.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="106.2" cy="378.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="150.6" cy="341.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="324.5" cy="267.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="368.9" cy="230.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="376.3" cy="252.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="420.7" cy="215.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="235.7" cy="341.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="39.6" cy="178.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="84" cy="141.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="269" cy="356" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="313.4" cy="319" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="280.1" cy="304.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="117.3" cy="156.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="346.7" cy="333.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="357.8" cy="282" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="150.6" cy="171" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="380" cy="348.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="424.4" cy="311.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="413.3" cy="363.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="313.4" cy="148.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="172.8" cy="237.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="139.5" cy="222.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="183.9" cy="185.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="346.7" cy="163.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="391.1" cy="126.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="357.8" cy="111.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="206.1" cy="252.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="65.5" cy="341.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="217.2" cy="200.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="424.4" cy="141.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="76.6" cy="289.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="239.4" cy="267.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="283.8" cy="230.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="98.8" cy="356" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="109.9" cy="304.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="317.1" cy="245" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="132.1" cy="370.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="176.5" cy="333.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="394.8" cy="222.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="65.5" cy="171" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="76.6" cy="119.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="306" cy="296.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="143.2" cy="148.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="109.9" cy="134" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="339.3" cy="311.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="383.7" cy="274.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="176.5" cy="163.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="405.9" cy="341.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="187.6" cy="111.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="417" cy="289.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="47" cy="200.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="276.4" cy="378.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="387.4" cy="370.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="165.4" cy="215.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="209.8" cy="178.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="243.1" cy="193.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="58.1" cy="319" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="102.5" cy="282" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="417" cy="119.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="276.4" cy="208" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="228.3" cy="319" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="135.8" cy="296.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="343" cy="237.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="158" cy="363.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="309.7" cy="222.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="354.1" cy="185.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="169.1" cy="311.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="387.4" cy="200.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="232" cy="245" r="4.5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<line x1="232" y1="245" x2="257.9" y2="237.6" style="stroke:var(--good);stroke-width:2.6" marker-end="url(#f123-g)"/>
+<line x1="232" y1="245" x2="224.6" y2="222.8" style="stroke:var(--good);stroke-width:2.6" marker-end="url(#f123-g)"/>
+<text x="34" y="408" class="t t-s t-b t-mono" text-anchor="start" style="fill:var(--good)">b₁ = (7, 2)    b₂ = (-2, 6)</text>
+<rect x="455" y="40" width="425" height="380" rx="6" class="caja"/>
+<text x="469" y="62" class="t t-s t-b" text-anchor="start" style="fill:var(--warm)">Base mala: largos y casi paralelos</text>
+<circle cx="637.4" cy="326.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="681.8" cy="289.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="689.2" cy="311.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="537.5" cy="111.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="766.9" cy="289.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="626.3" cy="378.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="663.3" cy="148.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="570.8" cy="126.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="800.2" cy="304.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="844.6" cy="267.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="507.9" cy="193.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="737.3" cy="370.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="681.8" cy="119.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="541.2" cy="208" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="766.9" cy="119.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="626.3" cy="208" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="670.7" cy="171" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="485.7" cy="296.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="659.6" cy="222.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="704" cy="185.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="519" cy="311.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="563.4" cy="274.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="715.1" cy="134" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="530.1" cy="259.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="737.3" cy="200.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="552.3" cy="326.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="596.7" cy="289.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="770.6" cy="215.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="815" cy="178.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="630" cy="304.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="848.3" cy="193.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="707.7" cy="282" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="485.7" cy="126.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="596.7" cy="119.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="618.9" cy="356" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="826.1" cy="296.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="837.2" cy="245" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="630" cy="134" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="652.2" cy="370.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="696.6" cy="333.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="489.4" cy="222.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="533.8" cy="185.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="763.2" cy="363.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="707.7" cy="111.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="729.9" cy="348.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="567.1" cy="200.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="796.5" cy="378.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="807.6" cy="326.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="478.3" cy="274.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="522.7" cy="237.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="685.5" cy="215.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="696.6" cy="163.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="741" cy="126.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="556" cy="252.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="763.2" cy="193.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="578.2" cy="319" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="729.9" cy="178.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="774.3" cy="141.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="589.3" cy="267.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="633.7" cy="230.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="796.5" cy="208" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="840.9" cy="171" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="655.9" cy="296.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="807.6" cy="156.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="622.6" cy="282" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="667" cy="245" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="482" cy="370.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="526.4" cy="333.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="733.6" cy="274.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="700.3" cy="259.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="559.7" cy="348.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="785.4" cy="259.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="644.8" cy="348.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="493.1" cy="148.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="655.9" cy="126.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="678.1" cy="363.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="722.5" cy="326.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="515.3" cy="215.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="526.4" cy="163.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="755.8" cy="341.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="593" cy="193.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="559.7" cy="178.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="604.1" cy="141.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="789.1" cy="356" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="833.5" cy="319" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="637.4" cy="156.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="496.8" cy="245" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="689.2" cy="141.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="504.2" cy="267.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="548.6" cy="230.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="722.5" cy="156.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="581.9" cy="245" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="755.8" cy="171" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="800.2" cy="134" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="615.2" cy="259.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="474.6" cy="348.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="833.5" cy="148.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="648.5" cy="274.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="692.9" cy="237.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="507.9" cy="363.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="726.2" cy="252.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="541.2" cy="378.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="585.6" cy="341.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="759.5" cy="267.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="803.9" cy="230.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="811.3" cy="252.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="855.7" cy="215.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="670.7" cy="341.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="474.6" cy="178.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="519" cy="141.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="704" cy="356" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="748.4" cy="319" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="715.1" cy="304.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="552.3" cy="156.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="781.7" cy="333.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="792.8" cy="282" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="585.6" cy="171" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="815" cy="348.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="859.4" cy="311.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="848.3" cy="363.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="748.4" cy="148.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="607.8" cy="237.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="574.5" cy="222.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="618.9" cy="185.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="781.7" cy="163.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="826.1" cy="126.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="792.8" cy="111.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="641.1" cy="252.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="500.5" cy="341.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="652.2" cy="200.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="859.4" cy="141.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="511.6" cy="289.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="674.4" cy="267.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="718.8" cy="230.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="533.8" cy="356" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="544.9" cy="304.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="752.1" cy="245" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="567.1" cy="370.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="611.5" cy="333.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="829.8" cy="222.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="500.5" cy="171" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="511.6" cy="119.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="741" cy="296.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="578.2" cy="148.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="544.9" cy="134" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="774.3" cy="311.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="818.7" cy="274.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="611.5" cy="163.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="840.9" cy="341.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="622.6" cy="111.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="852" cy="289.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="482" cy="200.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="711.4" cy="378.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="822.4" cy="370.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="600.4" cy="215.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="644.8" cy="178.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="678.1" cy="193.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="493.1" cy="319" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="537.5" cy="282" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="852" cy="119.2" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="711.4" cy="208" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="663.3" cy="319" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="570.8" cy="296.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="778" cy="237.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="593" cy="363.4" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="744.7" cy="222.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="789.1" cy="185.8" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="604.1" cy="311.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="822.4" cy="200.6" r="2.6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<circle cx="667" cy="245" r="4.5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<line x1="667" y1="245" x2="766.9" y2="119.2" style="stroke:var(--warm);stroke-width:2.6" marker-end="url(#f123-w)"/>
+<line x1="667" y1="245" x2="785.4" y2="89.6" style="stroke:var(--warm);stroke-width:2.6" marker-end="url(#f123-w)"/>
+<text x="469" y="408" class="t t-s t-b t-mono" text-anchor="start" style="fill:var(--warm)">b₁ = (27, 34)    b₂ = (32, 42)</text>
+<text x="20" y="442" class="t t-xs t-m" text-anchor="start">Los puntos son los mismos. El vector más corto es (−2, 6), de largo √40 ≈ 6,3, y está en la base buena;</text>
+<text x="20" y="460" class="t t-xs t-m" text-anchor="start">con la mala, hay que descubrirlo. En 2 dimensiones lo hace la reducción de Gauss; en cientos de dimensiones, nadie sabe hacerlo con eficiencia.</text>
+</svg></div><figcaption><b>El mismo retículo con dos bases.</b> A la izquierda, la base buena <span class="math">b_1 = (7, 2)</span>, <span class="math">b_2 = (-2, 6)</span>: vectores cortos y casi perpendiculares, el más corto del retículo es <span class="math">(-2, 6)</span>. A la derecha, la base mala <span class="math">b_1 = (27, 34)</span>, <span class="math">b_2 = (32, 42)</span>, de la misma malla: vectores largos y casi paralelos (se obtiene de la buena con la matriz de enteros de determinante 1 <span class="math">\begin{pmatrix}5 &amp; 4\\ 6 &amp; 5\end{pmatrix}</span>, así que genera exactamente los mismos puntos). Con la mala no se ve cuál es el punto más cercano a un objetivo ni el vector más corto.</figcaption></figure><div class="prose"><p>Con una <b>base buena</b> es fácil resolver el <b>problema del punto más cercano</b> (<i>closest vector problem</i>, CVP: dado un punto, hallar el del retículo más cercano): se redondean las coordenadas en esa base (el <b>algoritmo de Babai</b>). Con una <b>base mala</b>, redondear cae lejos. El <b>problema del vector más corto</b> (SVP, <i>Shortest Vector Problem</i>) es igual de difícil en dimensión alta. Los algoritmos de <b>reducción de base</b>, <b>LLL</b> (Lenstra, Lenstra y Lovász, 1982) y su sucesor <b>BKZ</b>, mejoran una base: en dos dimensiones la reducción de Gauss la deja exacta, pero en cientos de dimensiones dan vectores cortos solo con un factor de aproximación <b>exponencial</b>. Esa asimetría (<b>la base buena es la llave y la mala es la clave pública</b>) es la trampilla de muchos esquemas.</p></div><div class="lab" id="12-lab-1"><div class="lab-title"><span class="tag">Laboratorio</span><h3>Un retículo en dos dimensiones: mueve la base y mira por qué encontrar el vector más corto se vuelve difícil con una base mala</h3></div><p class="hint">Elige una de las tres bases de la misma malla y mueve el punto objetivo. La tabla muestra qué vector más corto «enseña» la base y a qué distancia cae el redondeo de Babai frente al punto más cercano de verdad. Con la base mala, Babai falla por mucho; pulsa «Un paso de reducción» y mira cómo la base se acorta (reducción de Gauss) hasta llegar a la buena, donde acierta. En 2 dimensiones son unos pocos pasos; el problema real tiene cientos de dimensiones.</p><style>
+[id="12-lab-1"] .cr12l1-caja{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px;min-width:0}
+[id="12-lab-1"] .cr12l1-rot{font:700 .7rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin:0 0 6px}
+[id="12-lab-1"] .cr12l1-pan{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:12px;align-items:start;margin-top:12px}
+[id="12-lab-1"] .cr12l1-sv{overflow-x:auto;max-width:100%}
+[id="12-lab-1"] svg.cr12l1-svg{display:block;width:100%;max-width:520px;margin:0 auto;height:auto;font-family:var(--f-display)}
+[id="12-lab-1"] .cr12l1-pt{fill:var(--card);stroke:var(--muted);stroke-width:1.2}
+[id="12-lab-1"] .cr12l1-eje{stroke:var(--line);stroke-width:1}
+[id="12-lab-1"] .cr12l1-tx{fill:var(--ink);font:600 11px var(--f-display)}
+[id="12-lab-1"] .cr12l1-tbl{width:100%;font:500 .8rem var(--f-mono);border-collapse:collapse}
+[id="12-lab-1"] .cr12l1-tbl th,[id="12-lab-1"] .cr12l1-tbl td{padding:3px 6px;border-bottom:1px solid var(--line);text-align:left}
+[id="12-lab-1"] .cr12l1-tbl th{font:700 .7rem var(--f-display);color:var(--muted);width:46%}
+[id="12-lab-1"] .cr12l1-tbl td.g{color:var(--good);font-weight:700}
+[id="12-lab-1"] .cr12l1-tbl td.w{color:var(--warm);font-weight:700}
+</style>
+<div class="opciones">
+  <label>Base del retículo
+    <select id="cr12l1-base"><option value="buena">Buena: (7, 2) y (−2, 6)</option><option value="media">Media: (12, 10) y (5, 8)</option><option value="mala" selected>Mala: (27, 34) y (32, 42)</option></select>
+  </label>
+  <label>Objetivo, coordenada x: <output id="cr12l1-txv">13</output>
+    <input type="range" id="cr12l1-tx" min="-40" max="40" value="13" step="1">
+  </label>
+  <label>Objetivo, coordenada y: <output id="cr12l1-tyv">9</output>
+    <input type="range" id="cr12l1-ty" min="-35" max="35" value="9" step="1">
+  </label>
+</div>
+<div class="btns" role="group" aria-label="Acciones">
+  <button type="button" class="primary" id="cr12l1-paso">Un paso de reducción (Gauss)</button>
+  <button type="button" id="cr12l1-todo">Reducir del todo</button>
+  <button type="button" id="cr12l1-rs">Reiniciar</button>
+</div>
+<div class="cr12l1-pan">
+  <div class="cr12l1-caja"><span class="cr12l1-rot">El retículo (los mismos puntos con cualquier base)</span><div class="cr12l1-sv"><svg id="cr12l1-svg" class="cr12l1-svg" viewBox="0 0 480 400" role="img" aria-label="Retículo de puntos en dos dimensiones con la base actual dibujada como dos flechas desde el origen, el vector más corto del retículo, un punto objetivo y los puntos que encuentran el redondeo de Babai y la búsqueda exacta"></svg></div></div>
+  <div class="cr12l1-caja">
+    <span class="cr12l1-rot">Qué ve quien tiene esta base</span>
+    <table class="cr12l1-tbl" id="cr12l1-tbl"></table>
+  </div>
+</div>
+<div class="readout texto" id="cr12l1-out" aria-live="polite"><span>Cargando…</span></div>
+<p class="hint">El retículo es siempre el mismo: lo que cambia es la base con la que se describe. Las flechas azules son b₁ y b₂; la flecha verde discontinua es el vector más corto del retículo; la cruz roja es tu objetivo; el anillo rojo, el punto que encuentra el algoritmo de Babai (redondear las coordenadas en la base actual); el punto verde, el punto del retículo más cercano de verdad (cerca al objetivo). Con la base mala, «redondear» cae lejos; con la buena, acierta. En 2 dimensiones la reducción de Gauss te lleva de la mala a la buena en pocos pasos; en cientos de dimensiones (retículos de ML-KEM y ML-DSA) no se conoce un algoritmo eficiente.</p></div><div class="prose"><p><b>Aprendizaje con errores</b> (<i>Learning With Errors</i>, LWE). Oded Regev (2005) propuso un problema apoyado en la dificultad de los retículos y cómodo para construir cifrados. Con un primo <span class="math">q</span> y un secreto <span class="math">s</span> (un vector de <span class="math">n</span> números módulo <span class="math">q</span>), se publican <b>muchas ecuaciones lineales con un poco de ruido</b>:</p><div class="math-display">b = A\,s + e \pmod q,</div><p>donde <span class="math">A</span> es una matriz pública al azar y <span class="math">e</span> un vector <b>pequeño</b> que se descarta. El problema es hallar <span class="math">s</span> dados <span class="math">A</span> y <span class="math">b</span>. <b>Sin ruido</b> (<span class="math">e = 0</span>) es un sistema lineal y Gauss lo resuelve al instante. <b>Con ruido</b>, cada ecuación está desviada y al combinarlas los errores se suman y tapan la señal. Con números pequeños (<span class="math">q = 97</span>, <span class="math">s = (3, 17, 41)</span>): sin ruido, <span class="math">A s = (38, 53, 34, 33)</span>; con <span class="math">e = (1, -2, 0, 2)</span> se publica <span class="math">b = (39, 51, 34, 35)</span>.</p></div><figure class="fig fig-esquema" id="12-diagrama-4"><div class="lienzo"><svg viewBox="0 0 900 500" style="min-width:760px" role="img" aria-label="El problema de aprendizaje con errores, LWE, con números pequeños. Arriba, la ecuación b igual a A por s más e módulo q con q igual a 97, una matriz A pública de 4 filas y 3 columnas, un secreto s igual a 3, 17, 41 y un ruido e pequeño igual a 1, menos 2, 0, 2 que da b igual a 39, 51, 34, 35. A la izquierda, sin ruido, la eliminación de Gauss recupera s con pocas operaciones. A la derecha, con ruido, cada ecuación está desviada un poco y no hay forma eficiente conocida de limpiar el sistema cuando hay cientos de ecuaciones: cualquier combinación amplifica el ruido. Esa es la dificultad que sostiene a ML-KEM y ML-DSA." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f124-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f124-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker><marker id="f124-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f124-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f124-l" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--line)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">LWE: UN SISTEMA DE ECUACIONES LINEALES CON UN POCO DE RUIDO</text>
+<text x="450" y="70" class="t t t-b t-mono" text-anchor="middle" style="font-size:18px">b  =  A · s  +  e   (mod 97)</text>
+<rect x="40" y="90" width="210" height="130" rx="6" class="caja"/>
+<text x="145" y="115" class="t t-mono t-b" text-anchor="middle">A (pública, al azar)</text>
+<text x="145" y="137" class="t t-mono" text-anchor="middle">12  40  71</text>
+<text x="145" y="159" class="t t-mono" text-anchor="middle">88   5  33</text>
+<text x="145" y="181" class="t t-mono" text-anchor="middle">61  19  50</text>
+<text x="145" y="203" class="t t-mono" text-anchor="middle">27  92   8</text>
+<text x="262" y="160" class="t t-b" text-anchor="start" style="font-size:22px">×</text>
+<rect x="280" y="90" width="130" height="130" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="345" y="115" class="t t-mono t-b" text-anchor="middle">s (secreto)</text>
+<text x="345" y="137" class="t t-mono" text-anchor="middle">3</text>
+<text x="345" y="159" class="t t-mono" text-anchor="middle">17</text>
+<text x="345" y="181" class="t t-mono" text-anchor="middle">41</text>
+<text x="345" y="203" class="t t-mono" text-anchor="middle"></text>
+<text x="422" y="160" class="t t-b" text-anchor="start" style="font-size:22px">+</text>
+<rect x="440" y="90" width="150" height="130" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="515" y="115" class="t t-mono t-b" text-anchor="middle">e (pequeño)</text>
+<text x="515" y="137" class="t t-mono" text-anchor="middle">+1</text>
+<text x="515" y="159" class="t t-mono" text-anchor="middle">−2</text>
+<text x="515" y="181" class="t t-mono" text-anchor="middle">0</text>
+<text x="515" y="203" class="t t-mono" text-anchor="middle">+2</text>
+<text x="604" y="160" class="t t-b" text-anchor="start" style="font-size:22px">=</text>
+<rect x="622" y="90" width="160" height="130" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="702" y="115" class="t t-mono t-b" text-anchor="middle">b (pública)</text>
+<text x="702" y="137" class="t t-mono" text-anchor="middle">39</text>
+<text x="702" y="159" class="t t-mono" text-anchor="middle">51</text>
+<text x="702" y="181" class="t t-mono" text-anchor="middle">34</text>
+<text x="702" y="203" class="t t-mono" text-anchor="middle">35</text>
+<rect x="20" y="250" width="425" height="220" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<rect x="455" y="250" width="425" height="220" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="34" y="274" class="t t-s t-b" text-anchor="start" style="fill:var(--good)">Sin ruido (e = 0): fácil</text>
+<text x="469" y="274" class="t t-s t-b" text-anchor="start" style="fill:var(--warm)">Con ruido: difícil</text>
+<text x="34" y="300" class="t t-s" text-anchor="start">b = A·s exacto: son ecuaciones lineales.</text>
+<text x="34" y="320" class="t t-s" text-anchor="start">La eliminación de Gauss despeja s en pocos pasos</text>
+<text x="34" y="340" class="t t-s" text-anchor="start">(3 incógnitas, 3 ecuaciones).</text>
+<text x="34" y="360" class="t t-s" text-anchor="start"></text>
+<text x="34" y="380" class="t t-s" text-anchor="start">Con 3 de las ecuaciones: s = A⁻¹ · b (mod 97).</text>
+<text x="469" y="300" class="t t-s" text-anchor="start">Cada ecuación está desviada en un poco:</text>
+<text x="469" y="320" class="t t-s" text-anchor="start">A·s = (38, 53, 34, 33), pero se ve b = (39, 51, 34, 35).</text>
+<text x="469" y="340" class="t t-s" text-anchor="start">Combinar ecuaciones suma también los ruidos y</text>
+<text x="469" y="360" class="t t-s" text-anchor="start">el error crece hasta tapar la señal.</text>
+<text x="469" y="380" class="t t-s" text-anchor="start">Con n = 256 incógnitas y q = 3329, nadie sabe limpiarlo.</text>
+<text x="34" y="440" class="t t-xs t-m" text-anchor="start">Regev (2005): resolver LWE promedio es tan difícil como</text>
+<text x="34" y="456" class="t t-xs t-m" text-anchor="start">problemas de retículos en el peor caso.</text>
+</svg></div><figcaption><b>LWE con números pequeños.</b> La ecuación <span class="math">b = A s + e</span>, módulo 97, con una matriz pública <span class="math">A</span> de cuatro filas y tres columnas, un secreto <span class="math">s</span> de <span class="math">(3, 17, 41)</span> y un ruido <span class="math">e</span> de <span class="math">(1, -2, 0, 2)</span> da <span class="math">b = (39, 51, 34, 35)</span>. A la izquierda, sin ruido, la eliminación de Gauss recupera <span class="math">s</span>. A la derecha, con ruido, no hay forma eficiente conocida de limpiar el sistema cuando son cientos de ecuaciones.</figcaption></figure><div class="prose"><p>Regev demostró algo notable: <b>resolver LWE (en promedio) es tan difícil como resolver problemas de retículos en el peor caso</b>, con un algoritmo cuántico en la reducción. Eso no tiene equivalente para RSA ni para el logaritmo discreto. Es una <b>reducción criptográfica</b>, la del <a href="02-seguridad-demostrable.html">capítulo 2</a>, y no una reducción de la teoría de la complejidad (el <a href="https://aaramirez.github.io/teoria-de-la-computacion/10-reducciones.html" target="_blank" rel="noopener">capítulo de reducciones</a> cuenta esa otra familia).</p><p><b>Un cifrado de un bit con LWE</b> (Regev) enseña por qué funciona. Beto publica <span class="math">(A, b = A s + e)</span> con <span class="math">m</span> ecuaciones. Para cifrar un bit <span class="math">\mu</span>, Alicia suma un <b>subconjunto aleatorio</b> de las filas: <span class="math">u</span> es la suma de las filas de <span class="math">A</span> y <span class="math">v</span>, la suma de las componentes de <span class="math">b</span> <b>más <span class="math">\mu \cdot \lfloor q/2 \rfloor</span></b>. Beto calcula <span class="math">v - \langle s, u \rangle</span>: queda la <b>suma de los ruidos</b> más <span class="math">0</span> o <span class="math">q/2</span>. Si el ruido acumulado es menor que <span class="math">q/4</span>, el resultado está cerca de <span class="math">0</span> (el bit era 0) o de <span class="math">q/2</span> (era 1). El ruido es a la vez la seguridad (sin él, Gauss) y el estorbo (con demasiado, Beto se equivoca).</p></div><div class="lab" id="12-lab-2"><div class="lab-title"><span class="tag">Laboratorio</span><h3>LWE de juguete: cifra un bit, sube el ruido y mira cuándo el descifrado empieza a fallar</h3></div><p class="hint">Con 8 incógnitas y 16 ecuaciones módulo 257, mueve el ruido máximo y cifra un bit: el gráfico muestra dónde cae <span class="math">v - \langle s, u \rangle</span> respecto de 0 y de 128. Con ruido hasta unos 12 descifra siempre; con 15 ya falla alguna vez (1 de cada 1000), con 20 un 3 % y con 40 casi una de cada tres, por el ruido acumulado. Pulsa «Eva resuelve el sistema (Gauss)»: con ruido 0 recupera el secreto exacto; con ruido, obtiene otro.</p><style>
+[id="12-lab-2"] .cr12l2-caja{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px;min-width:0}
+[id="12-lab-2"] .cr12l2-rot{font:700 .7rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin:0 0 6px}
+[id="12-lab-2"] .cr12l2-pan{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px;align-items:start;margin-top:12px}
+[id="12-lab-2"] .cr12l2-sv{overflow-x:auto;max-width:100%}
+[id="12-lab-2"] svg.cr12l2-svg{display:block;width:100%;min-width:420px;height:auto;font-family:var(--f-display)}
+[id="12-lab-2"] .cr12l2-tbl{width:100%;font:500 .78rem var(--f-mono);border-collapse:collapse}
+[id="12-lab-2"] .cr12l2-tbl th,[id="12-lab-2"] .cr12l2-tbl td{padding:3px 6px;border-bottom:1px solid var(--line);text-align:left;overflow-wrap:anywhere}
+[id="12-lab-2"] .cr12l2-tbl th{font:700 .7rem var(--f-display);color:var(--muted);width:34%}
+[id="12-lab-2"] .cr12l2-tbl td.g{color:var(--good);font-weight:700}
+[id="12-lab-2"] .cr12l2-tbl td.w{color:var(--warm);font-weight:700}
+[id="12-lab-2"] .cr12l2-bar{display:flex;height:16px;border-radius:4px;overflow:hidden;background:var(--paper);border:1px solid var(--line);min-width:80px}
+[id="12-lab-2"] .cr12l2-bar i{display:block;background:var(--warm)}
+[id="12-lab-2"] .cr12l2-tx{fill:var(--ink);font:600 11px var(--f-display)}
+[id="12-lab-2"] .cr12l2-ts{fill:var(--muted);font:500 10px var(--f-mono)}
+</style>
+<div class="opciones">
+  <label>Ruido máximo |e|: <output id="cr12l2-ev">8</output>
+    <input type="range" id="cr12l2-e" min="0" max="40" value="8" step="1">
+  </label>
+  <label>Bit que cifra Alicia
+    <select id="cr12l2-bit"><option value="0">0</option><option value="1" selected>1</option></select>
+  </label>
+</div>
+<div class="btns" role="group" aria-label="Acciones">
+  <button type="button" class="primary" id="cr12l2-cif">Cifrar y descifrar un bit</button>
+  <button type="button" id="cr12l2-mil">Probar 1000 cifrados</button>
+  <button type="button" id="cr12l2-eva">Eva resuelve el sistema (Gauss)</button>
+  <button type="button" id="cr12l2-rs">Nueva clave</button>
+</div>
+<div class="cr12l2-pan">
+  <div class="cr12l2-caja"><span class="cr12l2-rot">La clave de Beto: 8 incógnitas, 16 ecuaciones, módulo 257</span><table class="cr12l2-tbl" id="cr12l2-clave"></table></div>
+  <div class="cr12l2-caja"><span class="cr12l2-rot">El descifrado: ¿cae cerca de 0 o cerca de 128?</span><div class="cr12l2-sv"><svg id="cr12l2-svg" class="cr12l2-svg" viewBox="0 0 440 150" role="img" aria-label="Recta de los enteros módulo 257 donde el valor d cae cerca de 0, y se descifra 0, o cerca de 128, y se descifra 1, con las zonas de acierto y la de error marcadas"></svg></div></div>
+</div>
+<div class="cr12l2-caja" style="margin-top:12px"><span class="cr12l2-rot">Tasa de error al descifrar según el ruido (300 cifrados por fila, semilla fija)</span><div style="overflow-x:auto"><table class="cr12l2-tbl" id="cr12l2-tasa"></table></div></div>
+<div class="readout texto" id="cr12l2-out" aria-live="polite"><span>Cargando…</span></div>
+<p class="hint">Es el cifrado de un bit de Regev (2005) con números de juguete. La clave pública son 16 ecuaciones con ruido b = A·s + e (mod 257) con e entre −E y E; Alicia suma un subconjunto aleatorio de ellas y le añade 128 si el bit es 1; Beto, que conoce s, resta ⟨s, u⟩ y queda la suma de los ruidos más 0 o 128. Si el ruido acumulado supera 257/4 ≈ 64, se descifra mal. Sin ruido, Eva resuelve el sistema por Gauss; con ruido, el secreto que obtiene no es el correcto. Los parámetros reales (ML-KEM-768: n = 256, q = 3329, polinomios y ruido binomial) son otra escala: aquí el ruido tiene que ser pequeño frente a q para que funcione y grande para que proteja.</p></div><div class="prose"><p>¿Y los retículos reales? <b>LWE en anillos</b> (Lyubashevsky, Peikert y Regev, 2010) y <b>en módulos</b> reemplazan los números por <b>polinomios</b> en <span class="math">\mathbb{Z}_q[x]/(x^{256}+1)</span>: un polinomio de 256 coeficientes hace el trabajo de un vector de 256 números, y los productos se calculan rápido con la <b>NTT</b> (<i>Number-Theoretic Transform</i>, una FFT sobre enteros módulo <span class="math">q</span>). Es lo que usan ML-KEM (<span class="math">q = 3329</span>) y ML-DSA (<span class="math">q = 8380417</span>), con claves de kilobytes. El ruido es binomial centrado, de <span class="math">-2</span> a <span class="math">2</span> en ML-KEM-768.</p><p>Una última advertencia: esto vale <b>frente a los ataques que se conocen</b>. Los parámetros se eligen calculando el costo de LLL y BKZ en cada dimensión, y ese cálculo es lo menos estable: cada artículo nuevo puede recortar unos bits. La práctica siguiente lo muestra a escala de juguete.</p></div><div class="practica"><div class="practica-title"><span class="tag">Práctica</span><h3>Rompe un LWE de juguete con LLL y compáralo con tu reducción de Gauss; después, los primeros retos de retículos de CryptoHack</h3></div><p>Necesitas Python 3 y SymPy (<code>pip install sympy</code>, versión 1.12 o más: trae una implementación de LLL). En la carpeta <code>cripto</code>, crea <code>reticulos.py</code> y ejecútalo (<code>python reticulos.py</code>, o <code>python3</code> en macOS y Linux):</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">import random</span>
+<span class="ln">from sympy import Matrix, ZZ</span>
+<span class="ln">from sympy.polys.matrices import DomainMatrix</span>
+<span class="ln"></span>
+<span class="ln"># 1. Reducción de Gauss en 2 dimensiones: de la base mala a la buena</span>
+<span class="ln">def gauss(b1, b2):</span>
+<span class="ln">    n = lambda v: v[0] * v[0] + v[1] * v[1]</span>
+<span class="ln">    while True:</span>
+<span class="ln">        if n(b1) &gt; n(b2):</span>
+<span class="ln">            b1, b2 = b2, b1</span>
+<span class="ln">        mu = round((b1[0] * b2[0] + b1[1] * b2[1]) / n(b1))</span>
+<span class="ln">        if mu == 0:</span>
+<span class="ln">            return b1, b2</span>
+<span class="ln">        b2 = (b2[0] - mu * b1[0], b2[1] - mu * b1[1])</span>
+<span class="ln"></span>
+<span class="ln">print("Gauss:", gauss((27, 34), (32, 42)))</span>
+<span class="ln"></span>
+<span class="ln"># 2. LLL de SymPy sobre la misma base</span>
+<span class="ln">M = DomainMatrix([[ZZ(27), ZZ(34)], [ZZ(32), ZZ(42)]], (2, 2), ZZ)</span>
+<span class="ln">print("LLL:", M.lll().to_Matrix().tolist())</span>
+<span class="ln"></span>
+<span class="ln"># 3. Un LWE de juguete roto con LLL y el redondeo de Babai</span>
+<span class="ln">q, n, m = 97, 4, 14</span>
+<span class="ln">rnd = random.Random(2025)</span>
+<span class="ln">s = [rnd.randrange(q) for _ in range(n)]</span>
+<span class="ln">A = [[rnd.randrange(q) for _ in range(n)] for _ in range(m)]</span>
+<span class="ln">e = [rnd.randint(-2, 2) for _ in range(m)]</span>
+<span class="ln">b = [(sum(A[i][j] * s[j] for j in range(n)) + e[i]) % q for i in range(m)]</span>
+<span class="ln">print("secreto:", s, " ruido:", e)</span>
+<span class="ln"></span>
+<span class="ln"># El retículo {x en Z^m : x = A·s' (mod q)} tiene una base en forma triangular:</span>
+<span class="ln"># con A1 las n primeras filas de A y A2 las demás, C = A2·A1^(-1) mod q</span>
+<span class="ln">A1 = Matrix(A[:n])</span>
+<span class="ln">A2 = Matrix(A[n:])</span>
+<span class="ln">C = (A2 * A1.inv_mod(q)).applyfunc(lambda x: x % q)</span>
+<span class="ln">filas = []</span>
+<span class="ln">for j in range(n):</span>
+<span class="ln">    filas.append([1 if i == j else 0 for i in range(n)] + [int(C[k, j]) for k in range(m - n)])</span>
+<span class="ln">for k in range(m - n):</span>
+<span class="ln">    filas.append([0] * n + [q if i == k else 0 for i in range(m - n)])</span>
+<span class="ln">B = DomainMatrix([[ZZ(x) for x in f] for f in filas], (m, m), ZZ).lll().to_Matrix()</span>
+<span class="ln"># Babai: se redondean las coordenadas de b en la base reducida; el error es b menos ese punto del retículo</span>
+<span class="ln">coef = Matrix([b]) * B.inv()</span>
+<span class="ln">punto = Matrix([[round(c) for c in coef]]) * B</span>
+<span class="ln">err = [int(b[i] - punto[i]) for i in range(m)]</span>
+<span class="ln">print("ruido recuperado:", err, "-&gt; coincide:", err == e)</span>
+<span class="ln"># Con el ruido conocido, s sale por álgebra lineal: A1·s = b1 - e1 (mod q)</span>
+<span class="ln">b1 = Matrix([[(b[i] - err[i]) % q] for i in range(n)])</span>
+<span class="ln">print("secreto recuperado:", [int(x) % q for x in A1.inv_mod(q) * b1], " original:", s)</span></code></pre><button type="button" class="ver-todo" aria-expanded="false">Ver las 49 líneas</button><button type="button" class="copiar copiar-todo">Copiar</button></div><p>Qué observar: Gauss y LLL llevan la base mala <code>(27, 34), (32, 42)</code> a la buena <code>(2, -6), (7, 2)</code>. En la tercera parte, el secreto de cuatro números módulo 97 sale en un segundo: LLL halla el punto del retículo más cercano a <span class="math">b</span> y con él, el ruido. Cambia <code>q, n, m = 97, 4, 14</code> por <code>97, 8, 26</code>: sigue acertando; con <code>97, 12, 38</code>, el ruido recuperado <b>ya no coincide</b>, porque LLL solo aproxima y empeora con la dimensión (en ML-KEM-768 es 768). Después, entra a <a href="https://cryptohack.org/challenges/" target="_blank" rel="noopener">CryptoHack</a>, crea una cuenta y resuelve los primeros retos de retículos (empieza por «Gaussian Reduction», la reducción de arriba).</p></div></section>
+<section><h2>ML-KEM (Kyber) para acordar claves</h2><div class="prose"><p>La pieza que reemplaza a Diffie-Hellman en TLS es un <b>mecanismo de encapsulación de claves</b> (<b>KEM</b>, <i>Key Encapsulation Mechanism</i>). Se parece a un cifrado de clave pública pero hace una sola cosa: producir una clave compartida de 32 bytes. Tiene tres operaciones: <b>KeyGen</b> → <span class="math">(ek, dk)</span> (Alicia genera una clave de <b>encapsulación</b> pública y una de <b>decapsulación</b> secreta); <b>Encaps</b><span class="math">(ek)</span> → <span class="math">(K, ct)</span> (Beto produce una clave <span class="math">K</span> y un texto cifrado <span class="math">ct</span> que la «encapsula»); y <b>Decaps</b><span class="math">(dk, ct)</span> → <span class="math">K</span> (Alicia recupera la misma <span class="math">K</span>).</p><p>Los papeles son <b>asimétricos</b>: en Diffie-Hellman los dos hacen lo mismo y se puede calcular una clave con la clave pública <b>fija</b> de cualquiera (como en <b>X3DH</b>, <i>Extended Triple Diffie-Hellman</i>, el acuerdo inicial de Signal del <a href="10-tls-13.html">capítulo 10</a>). Con un KEM, quien encapsula manda algo y quien decapsula lo recibe; por eso Signal rediseñó parte de su protocolo (<b>PQXDH</b>, <i>Post-Quantum Extended Diffie-Hellman</i>, 2023) en lugar de cambiar una pieza.</p><p><b>ML-KEM</b> (<i>Module-Lattice-based KEM</i>, <b>FIPS 203</b>) es la estandarización de <b>CRYSTALS-Kyber</b> (Bos, Ducas, Kiltz, Lepoint, Lyubashevsky, Schanck, Schwabe, Seiler y Stehlé, elegido por el NIST en julio de 2022; el estándar final es del 13 de agosto de 2024). Por dentro:</p><ul><li><b>KeyGen</b>: se elige una matriz pública <span class="math">A</span> de polinomios, un secreto <span class="math">s</span> y un ruido <span class="math">e</span> pequeños, y se publica <span class="math">t = A s + e</span>. La clave pública es <span class="math">ek = (A, t)</span> (en la práctica, una semilla que genera <span class="math">A</span>) y la secreta es <span class="math">dk = s</span>. Es exactamente el LWE de la sección anterior, en módulos.</li><li><b>Encaps</b>: Beto elige un mensaje aleatorio <span class="math">m</span> de 32 bytes, deriva con un hash <span class="math">(K, r) = G(m, H(ek))</span> y cifra <span class="math">m</span> con <span class="math">ek</span> al estilo Regev, usando <span class="math">r</span> como aleatoriedad, para obtener <span class="math">ct</span>.</li><li><b>Decaps</b>: Alicia descifra <span class="math">ct</span> con <span class="math">s</span> y obtiene <span class="math">m'</span>; <b>vuelve a derivar</b> <span class="math">(K', r')</span> y <b>vuelve a cifrar</b> <span class="math">m'</span> con <span class="math">ek</span>: si el resultado es igual a <span class="math">ct</span>, entrega <span class="math">K'</span>; si no, entrega una clave pseudoaleatoria derivada de un secreto interno (el <b>rechazo implícito</b>).</li></ul><p>Ese último paso, la <b>transformación de Fujisaki-Okamoto</b>, convierte un cifrado de Regev que solo resiste a quien mira en uno que resiste a quien <b>elige textos cifrados</b> y manda cosas raras para ver qué responde el que decapsula (la familia de ataques de Bleichenbacher y de Vaudenay de los capítulos 4 y 7). La lección: nunca se responde distinto a un mensaje mal formado.</p></div><figure class="fig fig-flujo" id="12-diagrama-5"><div class="lienzo"><svg viewBox="0 0 900 560" style="min-width:760px" role="img" aria-label="ML-KEM a grandes rasgos, con los tamaños de ML-KEM-768, con los papeles de un apretón de manos de TLS: Alicia, el navegador, genera el par de claves y Beto, el servidor, encapsula. Paso 1: Alicia genera la clave de encapsulación ek de 1184 bytes, pública, que contiene una matriz A y t igual a A por s más e, y la clave de decapsulación dk de 2400 bytes, que guarda s. Paso 2: manda ek a Beto, en el ClientHello. Paso 3: Beto elige un mensaje m al azar, deriva una clave K de 32 bytes y una aleatoriedad r a partir de m y de un hash de ek, y cifra m con ek usando r para obtener el texto cifrado ct de 1088 bytes. Paso 4: manda ct a Alicia, en el ServerHello. Paso 5: Alicia descifra ct con s para recuperar m, vuelve a derivar K y r, vuelve a cifrar y compara con ct: si coincide, entrega K; si no, entrega una clave pseudoaleatoria derivada de un secreto interno, el rechazo implícito. Los dos terminan con la misma K de 32 bytes." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f125-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f125-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker><marker id="f125-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f125-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f125-l" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--line)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">ML-KEM-768: UN MECANISMO DE ENCAPSULACIÓN DE CLAVES</text>
+<rect x="35" y="38" width="250" height="30" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="160" y="58" class="t t-s t-b" text-anchor="middle">Alicia (navegador: genera las claves)</text>
+<rect x="615" y="38" width="250" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="740" y="58" class="t t-s t-b" text-anchor="middle">Beto (servidor: encapsula)</text>
+<line x1="160" y1="72" x2="160" y2="530" class="vida"/>
+<line x1="740" y1="72" x2="740" y2="530" class="vida"/>
+<rect x="20" y="84" width="360" height="76" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="30" y="108" class="t t-s t-b" text-anchor="start">1. Alicia genera el par de claves</text>
+<text x="30" y="126" class="t t-s" text-anchor="start">elige s y e pequeños, t = A·s + e</text>
+<text x="30" y="144" class="t t-s" text-anchor="start">ek = (A, t), 1184 bytes; dk = s, 2400 bytes</text>
+<line x1="163" y1="190" x2="737" y2="190" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#f125-a)"/>
+<circle cx="182" cy="176" r="10" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="182" y="180" class="t t-s t-b" text-anchor="middle">1</text>
+<text x="450" y="185" class="t t-xs" text-anchor="middle">2. ek (1184 bytes), pública</text>
+<text x="450" y="203" class="t t-xs t-m" text-anchor="middle">en TLS viaja en el key_share del ClientHello</text>
+<rect x="540" y="212" width="340" height="96" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="550" y="237" class="t t-s t-b" text-anchor="start">3. Beto encapsula</text>
+<text x="550" y="255" class="t t-s" text-anchor="start">elige m al azar de 32 bytes</text>
+<text x="550" y="273" class="t t-s" text-anchor="start">(K, r) = G(m, H(ek));  ct = Cifra(ek, m; r)</text>
+<text x="550" y="291" class="t t-s" text-anchor="start">K es la clave compartida (32 bytes)</text>
+<line x1="737" y1="336" x2="163" y2="336" style="stroke:var(--good);stroke-width:1.8" marker-end="url(#f125-g)"/>
+<circle cx="718" cy="322" r="10" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="718" y="326" class="t t-s t-b" text-anchor="middle">2</text>
+<text x="450" y="331" class="t t-xs" text-anchor="middle">4. ct (1088 bytes), texto cifrado</text>
+<text x="450" y="349" class="t t-xs t-m" text-anchor="middle">en TLS viaja en el key_share del ServerHello</text>
+<rect x="20" y="358" width="380" height="112" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="30" y="382" class="t t-s t-b" text-anchor="start">5. Alicia desencapsula</text>
+<text x="30" y="400" class="t t-s" text-anchor="start">m' = Descifra(s, ct)</text>
+<text x="30" y="418" class="t t-s" text-anchor="start">(K', r') = G(m', H(ek)); ct' = Cifra(ek, m'; r')</text>
+<text x="30" y="436" class="t t-s" text-anchor="start">si ct' = ct, entrega K'; si no, entrega</text>
+<text x="30" y="454" class="t t-s" text-anchor="start">una clave pseudoaleatoria (rechazo implícito)</text>
+<rect x="20" y="490" width="860" height="56" rx="6" class="caja"/>
+<text x="450" y="512" class="t t-s" text-anchor="middle">Los dos terminan con la misma clave K de 32 bytes, que alimenta el HKDF y el AEAD de TLS (capítulo 10).</text>
+<text x="450" y="532" class="t t-s" text-anchor="middle">La recifra y comparación del paso 5 (transformación de Fujisaki-Okamoto) da seguridad frente a un atacante que elige textos cifrados.</text>
+</svg></div><figcaption><b>ML-KEM-768 con los papeles de un apretón de TLS.</b> (1) Alicia genera <span class="math">(ek, dk)</span>: <span class="math">ek</span> mide 1184 bytes y <span class="math">dk</span>, 2400. (2) Manda <span class="math">ek</span> en el <code>ClientHello</code>. (3) Beto elige <span class="math">m</span>, deriva <span class="math">(K, r)</span> y cifra. (4) Manda <span class="math">ct</span>, de 1088 bytes, en el <code>ServerHello</code>. (5) Alicia descifra, vuelve a cifrar y compara; si coincide entrega <span class="math">K</span>, y si no, una clave falsa. Los dos terminan con la misma <span class="math">K</span> de 32 bytes.</figcaption></figure><div class="prose"><p>Hay tres variantes, con parámetros de seguridad crecientes (categorías 1, 3 y 5 del NIST, comparables en dificultad de ruptura a AES-128, AES-192 y AES-256):</p><div class="tbl"><table><thead><tr><th>Variante</th><th>Módulo k</th><th>Clave pública</th><th>Clave secreta</th><th>Texto cifrado</th><th>Clave compartida</th></tr></thead><tbody><tr><td>ML-KEM-512</td><td>2</td><td>800 bytes</td><td>1632 bytes</td><td>768 bytes</td><td>32 bytes</td></tr><tr><td>ML-KEM-768</td><td>3</td><td>1184 bytes</td><td>2400 bytes</td><td>1088 bytes</td><td>32 bytes</td></tr><tr><td>ML-KEM-1024</td><td>4</td><td>1568 bytes</td><td>3168 bytes</td><td>1568 bytes</td><td>32 bytes</td></tr></tbody></table></div><p>Compara con X25519 (32 bytes por lado): ML-KEM-768 manda unas 35 veces más, con un costo de tiempo del mismo orden. El problema es el <b>tamaño</b>: un <code>ClientHello</code> con una clave de 1184 bytes ya no cabe en un paquete pequeño (lo verás en la práctica del apartado «Migrar: esquemas híbridos y agilidad criptográfica»). Y las <b>implementaciones</b> han tenido fugas por canal lateral («KyberSlash», 2023, divisiones que tardaban distinto según el secreto): se usa una biblioteca revisada.</p></div></section>
+<section><h2>ML-DSA (Dilithium) y SLH-DSA (SPHINCS+) para firmar</h2><div class="prose"><p>Para firmar hay dos estándares con caminos muy distintos, a propósito: uno basado en retículos y otro basado solo en hashes.</p><p><b>ML-DSA</b> (<i>Module-Lattice-based Digital Signature Algorithm</i>, <b>FIPS 204</b>, de CRYSTALS-Dilithium) es la <b>transformación de Fiat-Shamir</b> del <a href="11-conocimiento-cero.html">capítulo 11</a> sobre retículos: la clave pública es un LWE en módulos y la firma, una prueba no interactiva de que se conoce el secreto. Su técnica de <b>abortos</b> (Lyubashevsky, 2009) descarta los intentos cuya respuesta, del tipo <span class="math">s = k + c\,x</span>, filtraría información y repite con otro <span class="math">k</span>. La firma sale rápido y mide entre 2420 y 4627 bytes, según el nivel.</p><p><b>SLH-DSA</b> (<i>Stateless Hash-based Digital Signature Algorithm</i>, <b>FIPS 205</b>, de SPHINCS+) se apoya <b>solo en funciones hash</b>, la primitiva de la que menos dudas se tiene. Se construye por capas, a partir de una idea de 1979 (Lamport):</p><ul><li><b>Firma de un solo uso (Lamport).</b> Para firmar 256 bits, Alicia genera 256 pares de números secretos, publica los hashes de todos y, al firmar, <b>revela</b> uno de cada par según el bit. Quien verifica hashea y compara. Es segura <b>una sola vez</b>: dos firmas revelan casi todos los secretos.</li><li><b>Árboles de Merkle</b> (Merkle, 1979, <a href="05-hash-y-mac.html">capítulo 5</a>): se publica solo la <b>raíz</b> de un árbol de hashes sobre muchas claves de un solo uso, y cada firma lleva el camino hasta la raíz.</li><li><b>SPHINCS+</b> hace esto sin guardar <b>estado</b> (sin recordar qué clave ya se usó, error fatal si se restaura un respaldo): un hash del mensaje elige la clave de un solo uso entre un número astronómico de árboles organizados en una jerarquía (un «hiperárbol»), y se firma con una variante mejorada de Lamport, <b>WOTS+</b> (<i>Winternitz One-Time Signature</i>), y un árbol de pocos usos, <b>FORS</b> (<i>Forest Of Random Subsets</i>, bosque de subconjuntos aleatorios).</li></ul></div><figure class="fig fig-esquema" id="12-diagrama-8"><div class="lienzo"><svg viewBox="0 0 900 540" style="min-width:760px" role="img" aria-label="SLH-DSA en tres capas. Primera, una firma de un solo uso de tipo Lamport, con cuatro bits de ejemplo: dos números secretos por bit, publicados como hashes; para el mensaje 1 0 1 1 se revela un secreto de cada par y quien verifica lo hashea y compara. Solo sirve una vez. Segunda, un árbol de Merkle sobre cuatro claves de un solo uso, K1 a K4: la clave pública es la raíz y la firma de K3 lleva K3 más sus hermanos, K4 y el hash de K1 y K2, con los que se sube hasta la raíz. Tercera, el hiperárbol: cada hoja de un árbol firma la raíz del árbol de abajo con WOTS+, la raíz de arriba es la clave pública de 32 bytes y, abajo, FORS firma el hash del mensaje; ese hash elige el camino, así que no hay contador que guardar. Tamaños: clave pública de 32 bytes y firma de 7856 bytes en SLH-DSA-SHA2-128s o de 17088 bytes en la variante 128f, y la seguridad depende solo del hash." xmlns="http://www.w3.org/2000/svg">
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">SLH-DSA: DE UNA FIRMA DE UN SOLO USO A UN HIPERÁRBOL</text>
+<line x1="300" y1="40" x2="300" y2="400" class="ln ln-d"/>
+<line x1="600" y1="40" x2="600" y2="400" class="ln ln-d"/>
+<text x="150" y="54" class="t t-s t-b" text-anchor="middle">1. Un solo uso (Lamport)</text>
+<text x="450" y="54" class="t t-s t-b" text-anchor="middle">2. Muchas claves, una raíz (Merkle)</text>
+<text x="750" y="54" class="t t-s t-b" text-anchor="middle">3. Árboles sobre árboles (hiperárbol)</text>
+<text x="20" y="84" class="t t-s t-m" text-anchor="start">mensaje de 4 bits (en la realidad, 256)</text>
+<text x="60" y="106" class="t t-b t-mono" text-anchor="middle">1</text>
+<rect x="38" y="116" width="44" height="28" rx="5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="60" y="134" class="t t-s t-mono" text-anchor="middle">x0</text>
+<rect x="38" y="152" width="44" height="28" rx="5" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.8"/>
+<text x="60" y="170" class="t t-s t-mono" text-anchor="middle">x1</text>
+<text x="120" y="106" class="t t-b t-mono" text-anchor="middle">0</text>
+<rect x="98" y="116" width="44" height="28" rx="5" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.8"/>
+<text x="120" y="134" class="t t-s t-mono" text-anchor="middle">x0</text>
+<rect x="98" y="152" width="44" height="28" rx="5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="120" y="170" class="t t-s t-mono" text-anchor="middle">x1</text>
+<text x="180" y="106" class="t t-b t-mono" text-anchor="middle">1</text>
+<rect x="158" y="116" width="44" height="28" rx="5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="180" y="134" class="t t-s t-mono" text-anchor="middle">x0</text>
+<rect x="158" y="152" width="44" height="28" rx="5" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.8"/>
+<text x="180" y="170" class="t t-s t-mono" text-anchor="middle">x1</text>
+<text x="240" y="106" class="t t-b t-mono" text-anchor="middle">1</text>
+<rect x="218" y="116" width="44" height="28" rx="5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="240" y="134" class="t t-s t-mono" text-anchor="middle">x0</text>
+<rect x="218" y="152" width="44" height="28" rx="5" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.8"/>
+<text x="240" y="170" class="t t-s t-mono" text-anchor="middle">x1</text>
+<text x="20" y="204" class="t t-s t-m" text-anchor="start">en azul, los secretos (dos por bit)</text>
+<text x="20" y="222" class="t t-s" text-anchor="start" style="fill:var(--good)">en verde, los que se revelan</text>
+<text x="20" y="250" class="t t-s" text-anchor="start">Pública: el hash de cada x.</text>
+<text x="20" y="266" class="t t-s" text-anchor="start">Firma: un x de cada par,</text>
+<text x="20" y="282" class="t t-s" text-anchor="start">el que marca el bit.</text>
+<text x="20" y="298" class="t t-s" text-anchor="start">Beto hashea y compara.</text>
+<text x="20" y="324" class="t t-s t-b" text-anchor="start">Solo sirve una vez:</text>
+<text x="20" y="340" class="t t-s" text-anchor="start">dos firmas revelan casi</text>
+<text x="20" y="356" class="t t-s" text-anchor="start">todos los secretos.</text>
+<line x1="453" y1="106" x2="395" y2="142" class="ln"/>
+<line x1="453" y1="106" x2="511" y2="142" class="ln" style="stroke:var(--accent);stroke-width:2"/>
+<line x1="395" y1="168" x2="366" y2="204" class="ln"/>
+<line x1="395" y1="168" x2="424" y2="204" class="ln"/>
+<line x1="511" y1="168" x2="482" y2="204" class="ln" style="stroke:var(--accent);stroke-width:2"/>
+<line x1="511" y1="168" x2="540" y2="204" class="ln"/>
+<rect x="418" y="80" width="70" height="26" rx="5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.8"/>
+<text x="453" y="97" class="t t-s t-b t-mono" text-anchor="middle">raíz</text>
+<rect x="368" y="142" width="54" height="26" rx="5" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.8"/>
+<text x="395" y="159" class="t t-s t-b t-mono" text-anchor="middle">h12</text>
+<rect x="484" y="142" width="54" height="26" rx="5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.8"/>
+<text x="511" y="159" class="t t-s t-b t-mono" text-anchor="middle">h34</text>
+<rect x="341" y="204" width="50" height="26" rx="5" class="caja" />
+<text x="366" y="221" class="t t-s t-b t-mono" text-anchor="middle">K1</text>
+<rect x="399" y="204" width="50" height="26" rx="5" class="caja" />
+<text x="424" y="221" class="t t-s t-b t-mono" text-anchor="middle">K2</text>
+<rect x="457" y="204" width="50" height="26" rx="5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.8"/>
+<text x="482" y="221" class="t t-s t-b t-mono" text-anchor="middle">K3</text>
+<rect x="515" y="204" width="50" height="26" rx="5" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.8"/>
+<text x="540" y="221" class="t t-s t-b t-mono" text-anchor="middle">K4</text>
+<text x="450" y="256" class="t t-s t-m" text-anchor="middle">cada Ki es una clave de un solo uso</text>
+<text x="320" y="284" class="t t-s" text-anchor="start">Pública: solo la raíz.</text>
+<text x="320" y="300" class="t t-s" text-anchor="start">Firma con K3: K3 y sus</text>
+<text x="320" y="316" class="t t-s" text-anchor="start" style="fill:var(--good)">hermanos K4 y h12 (verde).</text>
+<text x="320" y="332" class="t t-s" text-anchor="start">Beto sube con hashes hasta</text>
+<text x="320" y="348" class="t t-s" text-anchor="start">la raíz y la compara.</text>
+<polygon points="750,70 720,106 780,106" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.8"/>
+<text x="620" y="100" class="t t-xs t-m" text-anchor="start">capa 2</text>
+<polygon points="710,130 688,160 732,160" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.8"/>
+<polygon points="800,130 778,160 822,160" class="caja" />
+<text x="620" y="152" class="t t-xs t-m" text-anchor="start">capa 1</text>
+<polygon points="680,188 662,216 698,216" class="caja" />
+<polygon points="725,188 707,216 743,216" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.8"/>
+<polygon points="775,188 757,216 793,216" class="caja" />
+<polygon points="820,188 802,216 838,216" class="caja" />
+<text x="620" y="208" class="t t-xs t-m" text-anchor="start">capa 0</text>
+<line x1="750" y1="106" x2="710" y2="130" class="ln" style="stroke:var(--accent);stroke-width:2"/>
+<line x1="750" y1="106" x2="800" y2="130" class="ln"/>
+<line x1="710" y1="160" x2="680" y2="188" class="ln"/>
+<line x1="710" y1="160" x2="725" y2="188" class="ln" style="stroke:var(--accent);stroke-width:2"/>
+<line x1="800" y1="160" x2="775" y2="188" class="ln"/>
+<line x1="800" y1="160" x2="820" y2="188" class="ln"/>
+<line x1="725" y1="216" x2="725" y2="238" class="ln" style="stroke:var(--accent);stroke-width:2"/>
+<rect x="650" y="238" width="150" height="28" rx="5" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.8"/>
+<text x="725" y="256" class="t t-s t-b" text-anchor="middle">FORS: firma el hash</text>
+<text x="620" y="288" class="t t-s" text-anchor="start">Cada hoja firma (con WOTS+) la raíz</text>
+<text x="620" y="304" class="t t-s" text-anchor="start">del árbol de abajo. La raíz de arriba</text>
+<text x="620" y="320" class="t t-s" text-anchor="start">es la clave pública (32 bytes).</text>
+<text x="620" y="344" class="t t-s" text-anchor="start">El hash del mensaje elige el camino</text>
+<text x="620" y="360" class="t t-s" text-anchor="start">(trazo grueso): sin contador que guardar.</text>
+<rect x="20" y="420" width="860" height="98" rx="6" class="caja"/>
+<text x="36" y="444" class="t t-s t-b" text-anchor="start">Qué se obtiene</text>
+<text x="36" y="464" class="t t-s" text-anchor="start">La seguridad depende solo del hash (SHA-256 o SHAKE): la primitiva de la que menos dudas hay.</text>
+<text x="36" y="482" class="t t-s" text-anchor="start">SLH-DSA-SHA2-128s: clave pública de 32 bytes y firma de 7856 bytes. La variante 128f firma más rápido y pesa 17 088 bytes.</text>
+<text x="36" y="500" class="t t-s" text-anchor="start">Sin estado: a diferencia de LMS y XMSS, no hay que recordar qué clave de un solo uso ya se gastó.</text>
+</svg></div><figcaption><b>SLH-DSA en tres capas, con números de juguete.</b> A la izquierda, Lamport con 4 bits (en la realidad, 256): dos secretos por bit, publicados como hashes; para el mensaje <code>1 0 1 1</code> se revela un secreto de cada par (en verde). En el centro, un árbol de Merkle de cuatro claves de un solo uso: la clave pública es la raíz y la firma de la clave <span class="math">K_3</span> lleva <span class="math">K_3</span> y sus hermanos (en verde), con los que Beto sube hasta la raíz. A la derecha, el hiperárbol: cada hoja de un árbol firma la raíz del de abajo, la raíz de arriba es la clave pública (32 bytes) y, abajo, FORS firma el hash del mensaje; ese hash elige el camino, así que no hay contador. Abajo, tamaños.</figcaption></figure><div class="prose"><p>La ventaja: la seguridad depende <b>solo</b> de que SHA-256 o <b>SHAKE</b> (<i>Secure Hash Algorithm KECCAK</i>, la variante de salida variable de SHA-3) sean buenos hashes, y la clave pública mide <b>32 o 64 bytes</b>. El costo: firmas <b>grandes</b> (de 7856 a 49 856 bytes) y firma lenta. Se reserva como seguro frente a un fallo futuro de los retículos y para firmas que se verifican poco (firmware, raíces de confianza). Existen también los esquemas con estado <b>LMS</b> (<i>Leighton-Micali Signature</i>) y <b>XMSS</b> (<i>eXtended Merkle Signature Scheme</i>), en el <a href="https://www.rfc-editor.org/rfc/rfc8554" target="_blank" rel="noopener">RFC 8554</a> y su familia, que exigen no reutilizar un contador, y <b>FN-DSA</b> (de Falcon), con firmas más chicas pero aritmética de punto flotante difícil de implementar sin fugas.</p></div></section>
+<section><h2>Los estándares del NIST (2024) y el tamaño de las claves</h2><div class="prose"><p>El NIST abrió el concurso en 2016 y tras tres rondas eligió en julio de 2022 Kyber, Dilithium, Falcon y SPHINCS+. Los tres primeros estándares finales se publicaron el <b>13 de agosto de 2024</b>:</p><div class="tbl"><table><thead><tr><th>Estándar</th><th>Nombre</th><th>Para qué</th><th>Familia</th></tr></thead><tbody><tr><td><b>FIPS 203</b></td><td>ML-KEM</td><td>acordar claves</td><td>retículos (módulo-LWE)</td></tr><tr><td><b>FIPS 204</b></td><td>ML-DSA</td><td>firmar</td><td>retículos (módulo-LWE y módulo-SIS, <i>Short Integer Solution</i>)</td></tr><tr><td><b>FIPS 205</b></td><td>SLH-DSA</td><td>firmar</td><td>funciones hash</td></tr></tbody></table></div><p>En marzo de 2025 el NIST agregó <b>HQC</b> (<i>Hamming Quasi-Cyclic</i>), basado en <b>códigos correctores de errores</b>, como KEM de respaldo por si los retículos cayeran. La <b>NSA</b> (<i>National Security Agency</i>, EE. UU.), en su suite <b>CNSA 2.0</b> (<i>Commercial National Security Algorithm Suite</i>, 2022), pide ML-KEM-1024 y ML-DSA-87, con migración entre 2030 y 2035.</p><p>Los tamaños son lo que más cambia en la práctica: ML-DSA-44, 65 y 87 miden 1312, 1952 y 2592 bytes de clave pública y 2420, 3309 y 4627 de firma; SLH-DSA-SHA2-128s y 128f, 32 de clave y 7856 y 17 088 de firma; contra los 32 y 64 de Ed25519 y los 256 y 256 de RSA-2048.</p></div><figure class="fig fig-comparacion" id="12-diagrama-6"><div class="lienzo"><svg viewBox="0 0 900 560" style="min-width:760px" role="img" aria-label="El tamaño de las claves y las firmas, antes y después. Barras horizontales en escala logarítmica, en bytes. Intercambio de claves: X25519 usa 32 bytes por lado; ML-KEM-768 tiene clave pública de 1184 bytes y texto cifrado de 1088; el híbrido X25519MLKEM768 lleva 1216 bytes del cliente y 1120 del servidor. Firmas: Ed25519 tiene clave pública de 32 bytes y firma de 64; RSA-2048, 256 y 256; ML-DSA-65, 1952 de clave y 3309 de firma; SLH-DSA-SHA2-128s, 32 de clave y 7856 de firma; SLH-DSA-SHA2-128f, 32 y 17088. La conclusión: las claves y firmas poscuánticas son de 10 a cientos de veces más grandes, y eso pesa en los protocolos con paquetes limitados." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f126-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f126-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker><marker id="f126-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f126-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f126-l" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--line)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">CUÁNTO PESAN LAS CLAVES Y LAS FIRMAS POSCUÁNTICAS (BYTES, ESCALA LOGARÍTMICA)</text>
+<line x1="250.0" y1="56" x2="250.0" y2="520" style="stroke:var(--line);stroke-width:1;stroke-dasharray:3 4"/>
+<text x="250" y="538" class="t t-xs t-m" text-anchor="middle">10</text>
+<line x1="422.6" y1="56" x2="422.6" y2="520" style="stroke:var(--line);stroke-width:1;stroke-dasharray:3 4"/>
+<text x="422.557" y="538" class="t t-xs t-m" text-anchor="middle">100</text>
+<line x1="595.1" y1="56" x2="595.1" y2="520" style="stroke:var(--line);stroke-width:1;stroke-dasharray:3 4"/>
+<text x="595.113" y="538" class="t t-xs t-m" text-anchor="middle">1.000</text>
+<line x1="767.7" y1="56" x2="767.7" y2="520" style="stroke:var(--line);stroke-width:1;stroke-dasharray:3 4"/>
+<text x="767.67" y="538" class="t t-xs t-m" text-anchor="middle">10.000</text>
+<text x="20" y="76" class="t t-s t-b" text-anchor="start">Acuerdo de claves (lo que viaja)</text>
+<text x="238" y="101" class="t t-xs" text-anchor="end">X25519 (cada lado)</text>
+<rect x="250" y="88" width="87.1669" height="20" rx="3" class="caja"/>
+<text x="343.167" y="103" class="t t-xs t-b" text-anchor="start">32</text>
+<text x="238" y="130" class="t t-xs" text-anchor="end">ML-KEM-768: clave pública</text>
+<rect x="250" y="117" width="357.77" height="20" rx="3" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="613.77" y="132" class="t t-xs t-b" text-anchor="start">1.184</text>
+<text x="238" y="159" class="t t-xs" text-anchor="end">ML-KEM-768: texto cifrado</text>
+<rect x="250" y="146" width="351.434" height="20" rx="3" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="607.434" y="161" class="t t-xs t-b" text-anchor="start">1.088</text>
+<text x="238" y="188" class="t t-xs" text-anchor="end">X25519MLKEM768: cliente</text>
+<rect x="250" y="175" width="359.769" height="20" rx="3" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="615.769" y="190" class="t t-xs t-b" text-anchor="start">1.216</text>
+<text x="238" y="217" class="t t-xs" text-anchor="end">X25519MLKEM768: servidor</text>
+<rect x="250" y="204" width="353.606" height="20" rx="3" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="609.606" y="219" class="t t-xs t-b" text-anchor="start">1.120</text>
+<text x="20" y="245" class="t t-s t-b" text-anchor="start">Firmas (clave pública y firma)</text>
+<text x="238" y="270" class="t t-xs" text-anchor="end">Ed25519: firma</text>
+<rect x="250" y="257" width="139.112" height="20" rx="3" class="caja"/>
+<text x="395.112" y="272" class="t t-xs t-b" text-anchor="start">64</text>
+<text x="238" y="299" class="t t-xs" text-anchor="end">RSA-2048: firma</text>
+<rect x="250" y="286" width="243.001" height="20" rx="3" class="caja"/>
+<text x="499.001" y="301" class="t t-xs t-b" text-anchor="start">256</text>
+<text x="238" y="328" class="t t-xs" text-anchor="end">ML-DSA-44: firma</text>
+<rect x="250" y="315" width="411.343" height="20" rx="3" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="667.343" y="330" class="t t-xs t-b" text-anchor="start">2.420</text>
+<text x="238" y="357" class="t t-xs" text-anchor="end">ML-DSA-65: clave pública</text>
+<rect x="250" y="344" width="395.237" height="20" rx="3" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="651.237" y="359" class="t t-xs t-b" text-anchor="start">1.952</text>
+<text x="238" y="386" class="t t-xs" text-anchor="end">ML-DSA-65: firma</text>
+<rect x="250" y="373" width="434.79" height="20" rx="3" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="690.79" y="388" class="t t-xs t-b" text-anchor="start">3.309</text>
+<text x="238" y="415" class="t t-xs" text-anchor="end">SLH-DSA-128s: firma</text>
+<rect x="250" y="402" width="499.586" height="20" rx="3" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="755.586" y="417" class="t t-xs t-b" text-anchor="start">7.856</text>
+<text x="238" y="444" class="t t-xs" text-anchor="end">SLH-DSA-128f: firma</text>
+<rect x="250" y="431" width="557.822" height="20" rx="3" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="813.822" y="446" class="t t-xs t-b" text-anchor="start">17.088</text>
+</svg></div><figcaption><b>Cuánto pesan las claves y las firmas, en bytes y en escala logarítmica.</b> Cada barra es un tamaño real: X25519, ML-KEM-768 (clave pública y texto cifrado), el híbrido X25519MLKEM768 (1216 del cliente y 1120 del servidor), y las firmas de Ed25519, RSA-2048, ML-DSA-44 (solo la firma), ML-DSA-65 (clave pública y firma) y SLH-DSA-128s y 128f (la firma). Las poscuánticas son de decenas a cientos de veces más grandes.</figcaption></figure><div class="prose"><p>Una cadena de certificados de TLS lleva <b>varias firmas y claves públicas</b>: con ML-DSA-65 son del orden de 15 000 bytes más, que duelen cuando cada paquete cuenta. Por eso se trabaja en alternativas (certificados con árboles de Merkle, cadenas comprimidas) mientras los KEM ya van adelante.</p></div><div class="practica"><div class="practica-title"><span class="tag">En la terminal</span><h3>Genera claves y firmas ML-KEM, ML-DSA y SLH-DSA con OpenSSL 3.5 y mide cada tamaño</h3></div><p>Necesitas <b>OpenSSL 3.5 o más</b> (abril de 2025; trae los tres algoritmos): compruébalo con <code>openssl version</code>. En Windows viene con Git for Windows (en PowerShell, <code>&amp; "C:\Program Files\Git\mingw64\bin\openssl.exe"</code> si no está en el <code>PATH</code>); en Linux tu distribución puede traer una anterior (usa un contenedor o compila la 3.5); en macOS, <code>brew install openssl@3</code>. Trabaja en la carpeta <code>cripto</code>. Primero, un acuerdo de claves con ML-KEM-768:</p><div class="cmds"><div class="cmd-panel" data-so="win mac linux"><div class="cmd-l"><code>openssl genpkey -algorithm ML-KEM-768 -out kem.pem</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>openssl pkey -in kem.pem -pubout -out kem.pub</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>openssl pkeyutl -encap -pubin -inkey kem.pub -out kem.ct -secret kem.ss1</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>openssl pkeyutl -decap -inkey kem.pem -in kem.ct -secret kem.ss2</code><button type="button" class="copiar">Copiar</button></div></div></div><p>Compara los archivos: <code>kem.ct</code> mide 1088 bytes y <code>kem.ss1</code> y <code>kem.ss2</code>, 32 e iguales (PowerShell: <code>(Get-Item kem.ct).Length</code> y <code>fc.exe /b kem.ss1 kem.ss2</code>; Git Bash: <code>wc -c</code> y <code>cmp</code>). Luego firma <code>mensaje.txt</code> con ML-DSA-65 y compara con otros algoritmos:</p><div class="cmds"><div class="cmd-panel" data-so="win mac linux"><div class="cmd-l"><code>openssl genpkey -algorithm ML-DSA-65 -out dsa.pem</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>openssl pkey -in dsa.pem -pubout -out dsa.pub</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>openssl pkeyutl -sign -inkey dsa.pem -rawin -in mensaje.txt -out dsa.sig</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>openssl pkeyutl -verify -pubin -inkey dsa.pub -rawin -in mensaje.txt -sigfile dsa.sig</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>openssl genpkey -algorithm SLH-DSA-SHA2-128s -out slh.pem</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>openssl pkeyutl -sign -inkey slh.pem -rawin -in mensaje.txt -out slh.sig</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>openssl genpkey -algorithm ED25519 -out ed.pem</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>openssl pkeyutl -sign -inkey ed.pem -rawin -in mensaje.txt -out ed.sig</code><button type="button" class="copiar">Copiar</button></div></div></div><p>Qué observar: las firmas deben medir <b>3309</b> bytes (ML-DSA-65), <b>7856</b> (SLH-DSA-SHA2-128s) y <b>64</b> (Ed25519), como en la tabla. La clave pública binaria (<code>openssl pkey -in dsa.pem -pubout -outform DER</code>) mide 1974 bytes para ML-DSA-65: los 1952 de la clave más 22 de cabecera. Mide el tiempo (<code>time</code> en Bash, <code>Measure-Command</code> en PowerShell): ML-DSA firma en una fracción de milisegundo y SLH-DSA-128s tarda mucho más; <code>SLH-DSA-SHA2-128f</code> firma más rápido, pero su firma mide 17 088 bytes.</p></div></section>
+<section><h2>Migrar: esquemas híbridos y agilidad criptográfica</h2><div class="prose"><p>Reemplazar un algoritmo de cuarenta años por uno de siete es una apuesta, y este curso enseña que los algoritmos nuevos se rompen. En 2022 pasó <b>dos veces en el propio concurso</b>: <b>Rainbow</b> (firmas multivariadas, finalista) cayó con un laptop en un fin de semana, y <b>SIKE</b> (isogenias, cuarta ronda) cayó con <b>un solo núcleo</b> en una hora, a manos de Castryck y Decru (<a href="https://eprint.iacr.org/2022/975" target="_blank" rel="noopener">artículo</a>). La confianza en un esquema nuevo no se hereda del concurso.</p></div><div class="caso"><b>Un caso real</b><p>Antes del estándar, Google y Cloudflare probaron acuerdos de claves poscuánticos en TLS con tráfico real (2018 y 2019) y lo hicieron en modo <b>híbrido</b>: cada conexión combinaba X25519 con un esquema poscuántico. Cuando en 2022 se rompió SIKE, ninguna conexión híbrida quedó expuesta: seguían protegidas por X25519 contra todo lo que no fuera un computador cuántico. El costo del híbrido es un puñado de bytes y el seguro cubre dos riesgos a la vez.</p></div><div class="prose"><p>Un <b>esquema híbrido</b> (<i>hybrid</i>) ejecuta <b>los dos</b> algoritmos y deriva la clave de <b>ambos secretos juntos</b>. En TLS 1.3 es el grupo <b><code>X25519MLKEM768</code></b> (código <code>0x11EC</code>, en un borrador del IETF): el <code>key_share</code> del cliente lleva la clave de encapsulación de ML-KEM-768 (1184 bytes) <b>seguida</b> de la clave X25519 (32), 1216 en total; el del servidor, el texto cifrado de ML-KEM (1088) seguido de los 32 de X25519, 1120. Los dos secretos (32 + 32 bytes) se <b>concatenan</b> en ese mismo orden, ML-KEM primero (el nombre del grupo va al revés de la concatenación), y entran al HKDF del <a href="10-tls-13.html">capítulo 10</a> en lugar del único <span class="math">g^{ab}</span>. Para abrir la sesión hay que romper <b>los dos</b>: la seguridad es la del <b>más fuerte</b>. Chrome activó por defecto un híbrido con Kyber, el precursor de ML-KEM, en la versión 124 (abril de 2024) y pasó a ML-KEM en la 131 (noviembre de 2024); OpenSSL 3.5 lo trae primero en su lista, OpenSSH 10.0 usa <code>mlkem768x25519-sha256</code> por defecto (abril de 2025), Signal añadió Kyber en 2023 (PQXDH) e iMessage, en 2024 (PQ3).</p></div><div class="practica"><div class="practica-title"><span class="tag">En la terminal</span><h3>Haz un apretón de TLS 1.3 con el grupo híbrido X25519MLKEM768 y mide cuánto crece el <code>ClientHello</code></h3></div><p>Vuelve a usar el servidor de la práctica del <a href="10-tls-13.html">capítulo 10</a> (<code>localhost.crt</code>, <code>localhost.key</code> y <code>ca.crt</code> en la carpeta <code>cripto</code>) con OpenSSL 3.5 o más. En la <b>terminal 1</b>, el servidor, que solo acepta el grupo híbrido:</p><div class="cmds"><div class="cmd-panel" data-so="win mac linux"><div class="cmd-l"><code>openssl s_server -accept 4433 -cert localhost.crt -key localhost.key -tls1_3 -groups X25519MLKEM768 -www</code><button type="button" class="copiar">Copiar</button></div></div></div><p>En la <b>terminal 2</b>, el cliente. Cuando termine el apretón, escribe <code>GET / HTTP/1.0</code>, dos veces Enter, y después <code>Q</code> y Enter:</p><div class="cmds"><div class="cmd-panel" data-so="win mac linux"><div class="cmd-l"><code>openssl s_client -connect localhost:4433 -tls1_3 -groups X25519MLKEM768 -CAfile ca.crt -msg</code><button type="button" class="copiar">Copiar</button></div></div></div><p>Qué observar: la línea <code>Negotiated TLS1.3 group: X25519MLKEM768</code> y los mensajes <code>ClientHello</code> de 1395 bytes (<code>length 0573</code>) y <code>ServerHello</code> de 1210 (<code>length 04ba</code>), contra los 219 y 122 del capítulo 10: el <code>key_share</code> creció de 32 a 1216 bytes del cliente y a 1120 del servidor (1088 del texto cifrado más 32 de X25519). El resto del apretón es idéntico, y la autenticación sigue con Ed25519, que todavía <b>no</b> es poscuántica: el híbrido protege la confidencialidad, no la identidad del servidor. Prueba un servidor con <code>-groups X25519</code> y un cliente con <code>-groups X25519MLKEM768:X25519</code> (se negocia X25519), y uno con el híbrido y otro con <code>-groups X25519</code> (falla: no hay grupo común).</p></div><div class="prose"><p>Pero migrar no es solo cambiar algoritmos. Hace falta <b>agilidad criptográfica</b> (<i>cryptographic agility</i>): que cambiar de algoritmo sea configuración y no rediseño. En la práctica:</p><ol class="steps"><li><span><b>Inventariar</b> dónde se usa clave pública (TLS, SSH, VPN, firma de código, certificados, claves envueltas): una <b>lista de materiales criptográficos</b> (<b>CBOM</b>, <i>Cryptographic Bill of Materials</i>), como la de software.</span></li><li><span><b>No fijar el algoritmo en el formato</b>: cada firma o certificado dice qué algoritmo usó y deja espacio de <b>tamaño variable</b>; un campo de 256 bytes no sirve para una firma de 3309.</span></li><li><span><b>Negociar</b>, como TLS (<code>supported_groups</code>, <code>signature_algorithms</code>).</span></li><li><span><b>Probar el tamaño</b>: un <code>ClientHello</code> ya no cabe en un paquete y varias <b>cajas intermedias</b> (firewalls, balanceadores) se rompían al verlo fragmentado.</span></li><li><span><b>Priorizar</b>: primero lo que se graba y se abre después (el acuerdo de claves), luego lo que dura (raíces, firmware), luego el resto.</span></li><li><span><b>Poder volver atrás</b>: desactivar un algoritmo roto en horas. SIKE mostró que la agilidad sirve también para abandonar.</span></li></ol></div><div class="ml"><b>En la práctica</b><p>Un equipo que empieza hoy <b>inventaría</b> sus usos de TLS, SSH y VPN, <b>activa el híbrido</b> para el acuerdo de claves donde ambos extremos lo soporten, mide latencia, fallos y tamaño del <code>ClientHello</code>, y <b>deja las firmas para después</b>, salvo las de vida larga.</p></div></section>
+<section><h2>Distribución cuántica de claves: el protocolo BB84</h2><div class="prose"><p>Todo lo anterior es matemática que corre en computadores comunes y <b>resiste</b> a los cuánticos. Hay otra respuesta, de naturaleza distinta: usar la <b>física cuántica</b> misma para acordar una clave. No es criptografía poscuántica (no se ejecuta en un computador común: <b>necesita hardware cuántico</b>, con fuentes de fotones, fibra o espacio libre y detectores) y se llama <b>distribución cuántica de claves</b> (<i>quantum key distribution</i>, QKD). El protocolo fundador es <b>BB84</b> (Charles Bennett y Gilles Brassard, 1984).</p><p>Se apoya en dos hechos físicos: <b>medir un estado cuántico lo perturba</b> y <b>un estado desconocido no se puede copiar</b> (teorema de no clonación, Wootters y Zurek, 1982). Un fotón polarizado se prepara en una de dos <b>bases</b>: la <b>rectilínea</b> (+, polarizaciones 0° y 90°) o la <b>diagonal</b> (×, 45° y 135°). Medido con la base con que se preparó, da el bit sin error; medido con la otra, da un 0 o un 1 <b>al azar</b> y pierde su estado. Quien no sabe la base de cada fotón no puede leerlo sin perturbarlo.</p><p>El protocolo, con Alicia (emisora) y Beto (receptor):</p><ol class="steps"><li><span>Alicia elige <b>bits</b> al azar y, para cada uno, una <b>base</b> al azar, y manda un fotón polarizado según el bit y la base.</span></li><li><span>Beto mide cada fotón en una base elegida <b>al azar</b> (independiente de la de Alicia).</span></li><li><span>Por un canal clásico <b>público</b>, Beto dice con qué base midió cada fotón y Alicia le dice cuáles coinciden (nunca los bits). Se <b>descartan</b> las posiciones en que las bases difieren: es la <b>criba</b> (<i>sifting</i>), y queda la mitad de los fotones, con <b>bits idénticos</b> en ambos si no hubo ruido ni espía.</span></li><li><span>Comparan <b>una muestra</b> de la clave cribada en público (que luego descartan) para estimar el <b>error</b>. Si es alto, <b>abandonan</b>.</span></li><li><span>Con códigos de corrección de errores arreglan las diferencias pequeñas y con <b>amplificación de privacidad</b> (un hash que acorta la clave) borran lo poco que Eva pudiera saber.</span></li></ol></div><figure class="fig fig-flujo" id="12-diagrama-7"><div class="lienzo"><svg viewBox="0 0 900 540" style="min-width:760px" role="img" aria-label="El protocolo BB84 de distribución cuántica de claves, con ocho fotones. Alicia elige bits al azar, 0 1 1 0 1 0 0 1, y bases al azar entre rectilínea, signo más, y diagonal, signo por: más, por, por, más, más, por, más, por. Beto mide cada fotón con una base elegida al azar: más, más, por, por, más, por, por, por. Donde las bases coinciden, posiciones 1, 3, 5, 6 y 8, Beto lee exactamente el bit de Alicia; donde no, obtiene un resultado al azar. Por el canal clásico público comparan solo las bases, no los bits, y se quedan con las posiciones coincidentes: la clave cribada 0 1 1 0 1. Si Eva intercepta y reenvía, mide con la base equivocada la mitad de las veces y en esos casos provoca un error con probabilidad un medio, de modo que la tasa de error de la clave sube al 25 por ciento y Alicia y Beto lo detectan comparando una parte de la clave." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f127-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f127-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker><marker id="f127-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f127-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f127-l" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--line)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">BB84: OCHO FOTONES, LA CLAVE CRIBADA Y EL AVISO DE EVA</text>
+<text x="220" y="70" class="t t-xs t-m" text-anchor="middle">1</text>
+<text x="303" y="70" class="t t-xs t-m" text-anchor="middle">2</text>
+<text x="386" y="70" class="t t-xs t-m" text-anchor="middle">3</text>
+<text x="469" y="70" class="t t-xs t-m" text-anchor="middle">4</text>
+<text x="552" y="70" class="t t-xs t-m" text-anchor="middle">5</text>
+<text x="635" y="70" class="t t-xs t-m" text-anchor="middle">6</text>
+<text x="718" y="70" class="t t-xs t-m" text-anchor="middle">7</text>
+<text x="801" y="70" class="t t-xs t-m" text-anchor="middle">8</text>
+<text x="20" y="106" class="t t-s t-b" text-anchor="start">Bit de Alicia</text>
+<rect x="190" y="82" width="60" height="34" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="220" y="103" class="t t-b t-mono t-b" text-anchor="middle">0</text>
+<rect x="273" y="82" width="60" height="34" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="303" y="103" class="t t-b t-mono t-b" text-anchor="middle">1</text>
+<rect x="356" y="82" width="60" height="34" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="386" y="103" class="t t-b t-mono t-b" text-anchor="middle">1</text>
+<rect x="439" y="82" width="60" height="34" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="469" y="103" class="t t-b t-mono t-b" text-anchor="middle">0</text>
+<rect x="522" y="82" width="60" height="34" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="552" y="103" class="t t-b t-mono t-b" text-anchor="middle">1</text>
+<rect x="605" y="82" width="60" height="34" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="635" y="103" class="t t-b t-mono t-b" text-anchor="middle">0</text>
+<rect x="688" y="82" width="60" height="34" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="718" y="103" class="t t-b t-mono t-b" text-anchor="middle">0</text>
+<rect x="771" y="82" width="60" height="34" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="801" y="103" class="t t-b t-mono t-b" text-anchor="middle">1</text>
+<text x="20" y="150" class="t t-s t-b" text-anchor="start">Base de Alicia</text>
+<rect x="190" y="126" width="60" height="34" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="220" y="147" class="t t-b t-mono t-b" text-anchor="middle">+</text>
+<rect x="273" y="126" width="60" height="34" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="303" y="147" class="t t-b t-mono t-b" text-anchor="middle">×</text>
+<rect x="356" y="126" width="60" height="34" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="386" y="147" class="t t-b t-mono t-b" text-anchor="middle">×</text>
+<rect x="439" y="126" width="60" height="34" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="469" y="147" class="t t-b t-mono t-b" text-anchor="middle">+</text>
+<rect x="522" y="126" width="60" height="34" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="552" y="147" class="t t-b t-mono t-b" text-anchor="middle">+</text>
+<rect x="605" y="126" width="60" height="34" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="635" y="147" class="t t-b t-mono t-b" text-anchor="middle">×</text>
+<rect x="688" y="126" width="60" height="34" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="718" y="147" class="t t-b t-mono t-b" text-anchor="middle">+</text>
+<rect x="771" y="126" width="60" height="34" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="801" y="147" class="t t-b t-mono t-b" text-anchor="middle">×</text>
+<text x="20" y="194" class="t t-s t-b" text-anchor="start">Base de Beto</text>
+<rect x="190" y="170" width="60" height="34" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="220" y="191" class="t t-b t-mono t-b" text-anchor="middle">+</text>
+<rect x="273" y="170" width="60" height="34" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="303" y="191" class="t t-b t-mono t-b" text-anchor="middle">+</text>
+<rect x="356" y="170" width="60" height="34" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="386" y="191" class="t t-b t-mono t-b" text-anchor="middle">×</text>
+<rect x="439" y="170" width="60" height="34" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="469" y="191" class="t t-b t-mono t-b" text-anchor="middle">×</text>
+<rect x="522" y="170" width="60" height="34" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="552" y="191" class="t t-b t-mono t-b" text-anchor="middle">+</text>
+<rect x="605" y="170" width="60" height="34" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="635" y="191" class="t t-b t-mono t-b" text-anchor="middle">×</text>
+<rect x="688" y="170" width="60" height="34" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="718" y="191" class="t t-b t-mono t-b" text-anchor="middle">×</text>
+<rect x="771" y="170" width="60" height="34" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="801" y="191" class="t t-b t-mono t-b" text-anchor="middle">×</text>
+<text x="20" y="238" class="t t-s t-b" text-anchor="start">¿Coinciden?</text>
+<rect x="190" y="214" width="60" height="34" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="220" y="235" class="t t-b t-mono t-b" text-anchor="middle">sí</text>
+<rect x="273" y="214" width="60" height="34" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="303" y="235" class="t t-b t-mono t-b" text-anchor="middle">no</text>
+<rect x="356" y="214" width="60" height="34" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="386" y="235" class="t t-b t-mono t-b" text-anchor="middle">sí</text>
+<rect x="439" y="214" width="60" height="34" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="469" y="235" class="t t-b t-mono t-b" text-anchor="middle">no</text>
+<rect x="522" y="214" width="60" height="34" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="552" y="235" class="t t-b t-mono t-b" text-anchor="middle">sí</text>
+<rect x="605" y="214" width="60" height="34" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="635" y="235" class="t t-b t-mono t-b" text-anchor="middle">sí</text>
+<rect x="688" y="214" width="60" height="34" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="718" y="235" class="t t-b t-mono t-b" text-anchor="middle">no</text>
+<rect x="771" y="214" width="60" height="34" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="801" y="235" class="t t-b t-mono t-b" text-anchor="middle">sí</text>
+<text x="20" y="282" class="t t-s t-b" text-anchor="start">Resultado de Beto</text>
+<rect x="190" y="258" width="60" height="34" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="220" y="279" class="t t-b t-mono t-b" text-anchor="middle">0</text>
+<rect x="273" y="258" width="60" height="34" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="303" y="279" class="t t-b t-mono t-b" text-anchor="middle">?</text>
+<rect x="356" y="258" width="60" height="34" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="386" y="279" class="t t-b t-mono t-b" text-anchor="middle">1</text>
+<rect x="439" y="258" width="60" height="34" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="469" y="279" class="t t-b t-mono t-b" text-anchor="middle">?</text>
+<rect x="522" y="258" width="60" height="34" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="552" y="279" class="t t-b t-mono t-b" text-anchor="middle">1</text>
+<rect x="605" y="258" width="60" height="34" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="635" y="279" class="t t-b t-mono t-b" text-anchor="middle">0</text>
+<rect x="688" y="258" width="60" height="34" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="718" y="279" class="t t-b t-mono t-b" text-anchor="middle">?</text>
+<rect x="771" y="258" width="60" height="34" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="801" y="279" class="t t-b t-mono t-b" text-anchor="middle">1</text>
+<text x="20" y="326" class="t t-s t-b" text-anchor="start">Clave cribada</text>
+<rect x="190" y="302" width="60" height="34" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="220" y="323" class="t t-b t-mono t-b" text-anchor="middle">0</text>
+<rect x="356" y="302" width="60" height="34" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="386" y="323" class="t t-b t-mono t-b" text-anchor="middle">1</text>
+<rect x="522" y="302" width="60" height="34" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="552" y="323" class="t t-b t-mono t-b" text-anchor="middle">1</text>
+<rect x="605" y="302" width="60" height="34" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="635" y="323" class="t t-b t-mono t-b" text-anchor="middle">0</text>
+<rect x="771" y="302" width="60" height="34" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="801" y="323" class="t t-b t-mono t-b" text-anchor="middle">1</text>
+<text x="20" y="360" class="t t-s" text-anchor="start">Se publica por el canal clásico solo la base, nunca el bit. Se descartan las columnas «no».</text>
+<text x="20" y="380" class="t t-xs t-m" text-anchor="start">+ = base rectilínea (0°, 90°), × = base diagonal (45°, 135°). Si la base no coincide, el resultado de Beto es un 0 o un 1 al azar.</text>
+<rect x="20" y="400" width="425" height="130" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<rect x="455" y="400" width="425" height="130" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="34" y="424" class="t t-s t-b" text-anchor="start" style="fill:var(--warm)">Con Eva (intercepta y reenvía)</text>
+<text x="34" y="446" class="t t-s" text-anchor="start">Eva mide con una base al azar: se equivoca la mitad.</text>
+<text x="34" y="468" class="t t-s" text-anchor="start">Si se equivoca, Beto lee mal la mitad de las veces.</text>
+<text x="34" y="490" class="t t-s" text-anchor="start">Error en la clave: 1/2 · 1/2 = 25 %.</text>
+<text x="469" y="424" class="t t-s t-b" text-anchor="start" style="fill:var(--good)">Sin Eva</text>
+<text x="469" y="446" class="t t-s" text-anchor="start">Beto lee los mismos bits que Alicia en las bases</text>
+<text x="469" y="468" class="t t-s" text-anchor="start">coincidentes: error 0 % (con un canal ideal).</text>
+<text x="469" y="490" class="t t-s" text-anchor="start">En la práctica hay ruido (unos pocos por ciento).</text>
+</svg></div><figcaption><b>BB84 con ocho fotones.</b> Alicia elige bits <code>0 1 1 0 1 0 0 1</code> y bases <code>+ × × + + × + ×</code>; Beto mide con bases al azar <code>+ + × × + × × ×</code>. Donde las bases coinciden (posiciones 1, 3, 5, 6 y 8), Beto lee el bit de Alicia; donde no, obtiene un resultado al azar. La clave cribada es <code>0 1 1 0 1</code>. Si Eva intercepta y reenvía, mide con la base equivocada la mitad de las veces y, en esos casos, Beto se equivoca con probabilidad 1/2: la clave cribada tiene un 25 % de errores.</figcaption></figure><div class="prose"><p>Por qué delata a Eva: si intercepta y reenvía, no sabe con qué base se preparó cada fotón. Acierta la base la mitad de las veces (y entonces no perturba nada). Cuando falla, su medición da un resultado al azar y reenvía un fotón en la base equivocada; si en esa posición Alicia y Beto usaron la misma base, Beto lee un bit equivocado la mitad de las veces. El error en la clave cribada sube a <span class="math">\tfrac12 \cdot \tfrac12 = 25\,\%</span>, y la comparación de una muestra de unas decenas de bits lo delata casi con certeza. La garantía viene de la <b>física</b>, no de una suposición de dificultad.</p></div><div class="lab" id="12-lab-3"><div class="lab-title"><span class="tag">Laboratorio</span><h3>BB84 con fotones simulados: Alicia y Beto eligen bases al azar; activa a Eva y mira cómo sube la tasa de error en la clave comparada</h3></div><p class="hint">Manda entre 20 y 400 fotones con Eva activa o no y un ruido natural del canal. La tabla muestra los primeros 12 fotones, qué bases usó cada uno, qué lee Beto y cuáles son parte de la clave cribada (los errores aparecen en rojo). A la derecha ves la tasa de error de la clave (<b>QBER</b>, <i>Quantum Bit Error Rate</i>, tasa de error de bits cuánticos) contra el umbral de abandono del 11 %. Sin Eva y sin ruido la clave coincide siempre; con Eva el error ronda el 25 %. «Promedio de 200 envíos» lo mide con muchas repeticiones.</p><style>
+[id="12-lab-3"] .cr12l3-caja{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px;min-width:0}
+[id="12-lab-3"] .cr12l3-rot{font:700 .7rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin:0 0 6px}
+[id="12-lab-3"] .cr12l3-pan{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:12px;align-items:start;margin-top:12px}
+[id="12-lab-3"] .cr12l3-tbl{width:100%;font:500 .76rem var(--f-mono);border-collapse:collapse}
+[id="12-lab-3"] .cr12l3-tbl th,[id="12-lab-3"] .cr12l3-tbl td{padding:2px 5px;border-bottom:1px solid var(--line);text-align:center}
+[id="12-lab-3"] .cr12l3-tbl th{font:700 .66rem var(--f-display);color:var(--muted)}
+[id="12-lab-3"] .cr12l3-tbl tr.no td{color:var(--muted);opacity:.6}
+[id="12-lab-3"] .cr12l3-tbl td.err{background:var(--warm-soft);color:var(--warm);font-weight:700}
+[id="12-lab-3"] .cr12l3-tbl td.ok{color:var(--good);font-weight:700}
+[id="12-lab-3"] .cr12l3-st{width:100%;font:500 .82rem var(--f-mono);border-collapse:collapse}
+[id="12-lab-3"] .cr12l3-st th,[id="12-lab-3"] .cr12l3-st td{padding:3px 6px;border-bottom:1px solid var(--line);text-align:left}
+[id="12-lab-3"] .cr12l3-st th{font:700 .7rem var(--f-display);color:var(--muted);width:52%}
+[id="12-lab-3"] .cr12l3-st td.g{color:var(--good);font-weight:700}
+[id="12-lab-3"] .cr12l3-st td.w{color:var(--warm);font-weight:700}
+[id="12-lab-3"] .cr12l3-bar{position:relative;height:22px;border-radius:5px;background:var(--paper);border:1px solid var(--line);margin-top:8px;overflow:hidden}
+[id="12-lab-3"] .cr12l3-bar i{position:absolute;left:0;top:0;height:100%;background:var(--accent-soft);border-right:3px solid var(--accent)}
+[id="12-lab-3"] .cr12l3-bar b{position:absolute;top:0;height:100%;width:0;border-left:2px dashed var(--warm)}
+</style>
+<div class="opciones">
+  <label>Fotones que manda Alicia: <output id="cr12l3-nv">100</output>
+    <input type="range" id="cr12l3-n" min="20" max="400" value="100" step="10">
+  </label>
+  <label>Ruido natural del canal: <output id="cr12l3-rv">0</output> %
+    <input type="range" id="cr12l3-r" min="0" max="10" value="0" step="1">
+  </label>
+  <label>¿Eva intercepta y reenvía?
+    <select id="cr12l3-eva"><option value="no">No</option><option value="si" selected>Sí, en todos los fotones</option></select>
+  </label>
+</div>
+<div class="btns" role="group" aria-label="Acciones">
+  <button type="button" class="primary" id="cr12l3-env">Enviar los fotones</button>
+  <button type="button" id="cr12l3-med">Promedio de 200 envíos</button>
+</div>
+<div class="cr12l3-pan">
+  <div class="cr12l3-caja"><span class="cr12l3-rot">Los primeros 12 fotones</span><div style="overflow-x:auto"><table class="cr12l3-tbl" id="cr12l3-tbl"></table></div></div>
+  <div class="cr12l3-caja"><span class="cr12l3-rot">Lo que comparan Alicia y Beto por el canal público</span><table class="cr12l3-st" id="cr12l3-st"></table>
+    <div class="cr12l3-bar" aria-hidden="true"><i id="cr12l3-bq" style="width:0%"></i><b id="cr12l3-bu" style="left:11%"></b></div>
+    <div class="hint" style="margin:4px 0 0">Barra azul: tasa de error medida. Línea discontinua: umbral de abandono (11 %).</div></div>
+</div>
+<div class="readout texto" id="cr12l3-out" aria-live="polite"><span>Cargando…</span></div>
+<p class="hint">Cada fotón se manda en una de dos bases (+ rectilínea o × diagonal) y se mide en una base al azar: si coinciden, Beto lee el bit de Alicia; si no, un 0 o un 1 al azar. Por el canal público comparan solo las bases y se quedan con las posiciones coincidentes (la clave cribada); luego sacrifican una muestra de esa clave para estimar el error. Eva intercepta y reenvía: mide con una base al azar y manda un fotón nuevo en esa base; si falla la base (la mitad de las veces), el fotón reenviado da un resultado equivocado a Beto con probabilidad 1/2, de modo que el error de la clave sube al 25 %. El ruido natural del canal suma errores que no son de Eva, pero que Alicia y Beto no pueden distinguir de los suyos. Semilla fija en cada envío (cada pulsación usa la siguiente).</p></div><div class="prose"><p>Los <b>límites prácticos</b> explican por qué casi nadie lo usa fuera de la investigación: los fotones se pierden en la fibra (unos cientos de kilómetros sin repetidores cuánticos, así que hay que usar <b>nodos de confianza</b> que ven la clave, o satélites como el chino Micius, 2017); la tasa va de kilobits a unos megabits por segundo, así que la clave alimenta un AES; el canal clásico debe estar <b>autenticado</b> (si no, Eva es el intermediario del <a href="06-diffie-hellman.html">capítulo 6</a>), lo que exige un secreto previo o una firma: QKD <b>extiende</b> una clave, no la crea de la nada; y los detectores reales tienen canales laterales (ataques de cegamiento, Lydersen y otros, 2010). Además es punto a punto y con hardware dedicado.</p><p>Por eso las agencias de seguridad de varios países (la NSA, la <b>ANSSI</b> francesa, la <b>BSI</b> alemana y el <b>NCSC</b> británico: las agencias nacionales de ciberseguridad) recomiendan <b>criptografía poscuántica</b> sobre QKD para la mayoría de los casos: es software, escala y funciona sobre Internet. QKD tiene su lugar en enlaces especiales (entre centros de datos dentro de un país, redes de investigación), donde su garantía física compensa el costo.</p></div></section>
+<section><h2>La idea clave</h2><div class="prose"><p>La clave pública del curso (RSA, Diffie-Hellman, curvas elípticas) cae con Shor y hay que <b>reemplazarla</b>; la simétrica y los hashes solo se debilitan y se salvan con <b>256 bits</b>. La amenaza es de hoy por «cosechar ahora, descifrar después», y el reemplazo se apoya en retículos (<b>LWE</b> en <b>ML-KEM</b> y <b>ML-DSA</b>) y en hashes (<b>SLH-DSA</b>), con claves y firmas de kilobytes. Como son algoritmos jóvenes (SIKE cayó en una hora), se migra con <b>híbridos</b> y con <b>agilidad criptográfica</b>: diseñar para poder cambiar de algoritmo <b>antes</b> de que haga falta. BB84 es otra respuesta, con física en vez de matemática, de alcance limitado.</p></div></section>
+<section><h2>Pruébate</h2><div class="quiz"><h3>Pruébate</h3><details><summary>¿Por qué alargar RSA de 2048 a 16 384 bits no protege de un computador cuántico, pero alargar AES de 128 a 256 sí?</summary><p>Shor factoriza en tiempo <b>polinomial</b>: la clave larga solo exige una máquina algo mayor. Grover es <b>cuadrático</b>: <span class="math">2^n</span> baja a <span class="math">2^{n/2}</span>, así que con 256 bits quedan <span class="math">2^{128}</span> pasos.</p></details><details><summary>Un hospital cifra expedientes con TLS y deben seguir secretos 30 años; migrar le lleva 5 y el computador cuántico se estima en 20. ¿Está en riesgo, y por qué no lo salva el secreto hacia adelante?</summary><p>Sí: <span class="math">x + y = 35 &gt; z = 20</span>. El secreto hacia adelante clásico protege contra el robo de la clave del servidor, no contra quien resuelve el logaritmo discreto de <span class="math">g^a</span> y <span class="math">g^b</span> de cada grabación, que es lo que hace Shor.</p></details><details><summary>¿Por qué ML-KEM vuelve a cifrar y compara al decapsular?</summary><p>Es la transformación de Fujisaki-Okamoto: si <span class="math">ct</span> no es lo que habría producido un encapsulador honesto, se entrega una clave falsa. Así no se responde distinto a textos cifrados mal formados, el material de los ataques de texto cifrado elegido.</p></details><details><summary>¿Qué ventaja y qué costo tiene SLH-DSA frente a ML-DSA?</summary><p>Solo depende de la seguridad de la función hash y su clave mide 32 a 64 bytes; pero sus firmas miden 7856 a 49 856 bytes y firmar es lento.</p></details><details><summary>¿Qué protege el híbrido X25519MLKEM768 que no protege X25519 solo, y qué cubre que no cubriría ML-KEM solo?</summary><p>Frente a X25519 solo, protege de un computador cuántico; frente a ML-KEM solo, de un fallo del esquema nuevo (como el de SIKE): hay que romper los dos. La autenticación del servidor no cambia.</p></details><details><summary>En BB84, ¿por qué Eva produce un 25 % de error y no un 50 %?</summary><p>Acierta la base la mitad de las veces y entonces no perturba nada; falla la otra mitad y Beto lee mal con probabilidad 1/2: <span class="math">\tfrac12 \cdot \tfrac12 = \tfrac14</span>.</p></details></div></section>
+<section><h2>Para investigar</h2><div class="investiga"><h3>Para investigar</h3><p class="hint">Estas preguntas no se responden en el capítulo: búscalas por tu cuenta.</p><ol><li>¿Cómo se hacen certificados con firmas dobles (clásica y poscuántica) y por qué se proponen árboles de Merkle para comprimir las cadenas?<small>Pista: busca «Merkle Tree Certificates» y «composite signatures ML-DSA».</small></li><li>¿Qué pasa con QKD si la fuente manda dos fotones iguales en una pulsación?<small>Pista: busca «photon number splitting attack decoy states».</small></li><li>¿Cómo funciona HQC por dentro: qué es un código corrector de errores y qué papel juega allí el ruido, comparado con el de LWE?<small>Pista: busca «HQC code-based KEM Hamming Quasi-Cyclic specification».</small></li><li>¿Qué es SIS (<i>Short Integer Solution</i>) y qué relación tiene con LWE en ML-DSA?<small>Pista: busca «Module-SIS Module-LWE Dilithium security».</small></li><li>¿Qué relación tienen los retículos y LWE con el cifrado homomórfico?<small>Pista: busca «fully homomorphic encryption LWE Gentry bootstrapping».</small></li></ol></div></section>
+<section><h2>Para saber más</h2><div class="vids"><span>Para saber más</span><a class="vid" href="https://csrc.nist.gov/pubs/fips/203/final" target="_blank" rel="noopener">FIPS 203: Module-Lattice-Based Key-Encapsulation Mechanism Standard (ML-KEM) <small>el estándar, en inglés</small></a><a class="vid" href="https://csrc.nist.gov/pubs/fips/204/final" target="_blank" rel="noopener">FIPS 204: Module-Lattice-Based Digital Signature Standard (ML-DSA) <small>el estándar de firmas</small></a><a class="vid" href="https://csrc.nist.gov/pubs/fips/205/final" target="_blank" rel="noopener">FIPS 205: Stateless Hash-Based Digital Signature Standard (SLH-DSA) <small>el estándar de firmas con hashes</small></a><a class="vid" href="https://arxiv.org/abs/quant-ph/9508027" target="_blank" rel="noopener">Polynomial-Time Algorithms for Prime Factorization and Discrete Logarithms on a Quantum Computer <small>Shor, 1994</small></a><a class="vid" href="https://arxiv.org/abs/2505.15917" target="_blank" rel="noopener">How to factor 2048 bit RSA integers with less than a million noisy qubits <small>Gidney, 2025</small></a><a class="vid" href="https://eprint.iacr.org/2022/975" target="_blank" rel="noopener">An efficient key recovery attack on SIDH <small>Castryck y Decru, 2022: cómo cayó SIKE</small></a><a class="vid" href="https://csrc.nist.gov/pubs/ir/8547/final" target="_blank" rel="noopener">NIST IR 8547: Transition to Post-Quantum Cryptography Standards <small>el calendario de transición, versión final</small></a><a class="vid" href="https://signal.org/blog/pqxdh/" target="_blank" rel="noopener">Quantum Resistance and the Signal Protocol <small>PQXDH, el primer protocolo de mensajería con Kyber, precursor de ML-KEM</small></a><a class="vid" href="https://cryptohack.org/challenges/" target="_blank" rel="noopener">CryptoHack: retos de retículos <small>práctica con LLL y reducción de base</small></a><a class="vid" href="https://toc.cryptobook.us/" target="_blank" rel="noopener">A Graduate Course in Applied Cryptography <small>Boneh y Shoup, en línea; el capítulo de criptografía de retículos</small></a></div></section>
+<label class="got"><input type="checkbox" id="got"> Lo tengo claro</label>
+<nav class="pager" id="pager" aria-label="Capítulo anterior y siguiente"></nav>
+</main>
+</div>
+<footer><span>Generado, editado y curado por <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">Alexander A. Ramírez M.</a></span><span>El contenido se comparte bajo la licencia <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es" target="_blank" rel="noopener">CC BY-SA 4.0, Atribución/Reconocimiento-CompartirIgual 4.0 Internacional</a>.</span><span>© 2002–<span data-anio>2026</span> Alexander A. Ramírez M. · <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://github.com/aaramirez" target="_blank" rel="noopener">GitHub</a></span><script>document.querySelectorAll('[data-anio]').forEach(function (e) { e.textContent = new Date().getFullYear(); });</script></footer>
+</div>
+<script src="assets/lab.js"></script>
+<script>
+(function(){
+const raiz=document.querySelector('[id="12-lab-1"]');
+const $=s=>raiz.querySelector(s);
+const NS='http://www.w3.org/2000/svg';
+const BASES={buena:[[7,2],[-2,6]],media:[[12,10],[5,8]],mala:[[27,34],[32,42]]};
+const G=BASES.buena;
+const SC=4.4,CX=240,CY=200;
+let B,pasos;
+function norma2(v){return v[0]*v[0]+v[1]*v[1];}
+function dot(u,v){return u[0]*v[0]+u[1]*v[1];}
+function el(n,a,t){const e=document.createElementNS(NS,n);for(const x in a)e.setAttribute(x,a[x]);if(t!==undefined)e.textContent=t;return e;}
+function puntos(){const p=[];for(let i=-30;i<=30;i++)for(let j=-30;j<=30;j++){const x=i*G[0][0]+j*G[1][0],y=i*G[0][1]+j*G[1][1];if(Math.abs(x)<=54&&Math.abs(y)<=45)p.push([x,y]);}return p;}
+const PTS=puntos();
+function masCorto(){let m=null;PTS.forEach(p=>{if(p[0]===0&&p[1]===0)return;const n=norma2(p);if(!m||n<m[0])m=[n,p];});return m;}
+const CORTO=masCorto();
+function babai(t){
+  const a=B[0][0],b=B[0][1],c=B[1][0],d=B[1][1],det=a*d-b*c;
+  const x=(t[0]*d-t[1]*c)/det,y=(-t[0]*b+t[1]*a)/det;
+  const rx=Math.round(x),ry=Math.round(y);
+  return [rx*a+ry*c,rx*b+ry*d];
+}
+function cercano(t){let m=null;for(let i=-60;i<=60;i++)for(let j=-60;j<=60;j++){const p=[i*G[0][0]+j*G[1][0],i*G[0][1]+j*G[1][1]];const n=(p[0]-t[0])*(p[0]-t[0])+(p[1]-t[1])*(p[1]-t[1]);if(!m||n<m[0])m=[n,p];}return m;}
+function reducido(){const u=B[0],v=B[1];if(norma2(u)>norma2(v))return false;return Math.round(dot(u,v)/norma2(u))===0;}
+function paso(){
+  if(norma2(B[0])>norma2(B[1])){B=[B[1],B[0]];pasos++;return true;}
+  const mu=Math.round(dot(B[0],B[1])/norma2(B[0]));
+  if(mu===0)return false;
+  B=[B[0],[B[1][0]-mu*B[0][0],B[1][1]-mu*B[0][1]]];pasos++;return true;
+}
+function carga(){B=BASES[$('#cr12l1-base').value].map(v=>v.slice());pasos=0;pinta();}
+function pinta(){
+  const tx=parseInt($('#cr12l1-tx').value,10),ty=parseInt($('#cr12l1-ty').value,10);
+  $('#cr12l1-txv').textContent=tx;$('#cr12l1-tyv').textContent=ty;
+  const t=[tx,ty];
+  const X=x=>CX+x*SC,Y=y=>CY-y*SC;
+  const svg=$('#cr12l1-svg');svg.textContent='';
+  svg.appendChild(el('line',{x1:0,y1:CY,x2:480,y2:CY,class:'cr12l1-eje'}));
+  svg.appendChild(el('line',{x1:CX,y1:0,x2:CX,y2:400,class:'cr12l1-eje'}));
+  PTS.forEach(p=>svg.appendChild(el('circle',{cx:X(p[0]),cy:Y(p[1]),r:2.6,class:'cr12l1-pt'})));
+  const defs=el('defs',{});
+  [['a','--accent'],['g','--good']].forEach(m=>{const mk=el('marker',{id:'cr12l1-m'+m[0],viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:7,markerHeight:7,orient:'auto-start-reverse'});mk.appendChild(el('path',{d:'M0 0L10 5L0 10z',style:'fill:var('+m[1]+')'}));defs.appendChild(mk);});
+  svg.appendChild(defs);
+  // vector más corto
+  svg.appendChild(el('line',{x1:X(0),y1:Y(0),x2:X(CORTO[1][0]),y2:Y(CORTO[1][1]),style:'stroke:var(--good);stroke-width:3;stroke-dasharray:6 4','marker-end':'url(#cr12l1-mg)'}));
+  B.forEach((v,i)=>{svg.appendChild(el('line',{x1:X(0),y1:Y(0),x2:X(v[0]),y2:Y(v[1]),style:'stroke:var(--accent);stroke-width:2.4','marker-end':'url(#cr12l1-ma)'}));
+    svg.appendChild(el('text',{x:X(v[0])+6,y:Y(v[1])-6,class:'cr12l1-tx',style:'fill:var(--accent)'},'b'+(i+1)));});
+  // objetivo, babai, cercano
+  const pb=babai(t),pc=cercano(t);
+  svg.appendChild(el('circle',{cx:X(pc[1][0]),cy:Y(pc[1][1]),r:6,style:'fill:var(--good);stroke:var(--card);stroke-width:1.5'}));
+  svg.appendChild(el('circle',{cx:X(pb[0]),cy:Y(pb[1]),r:9,style:'fill:none;stroke:var(--warm);stroke-width:2.4'}));
+  svg.appendChild(el('line',{x1:X(t[0])-7,y1:Y(t[1])-7,x2:X(t[0])+7,y2:Y(t[1])+7,style:'stroke:var(--warm);stroke-width:2.6'}));
+  svg.appendChild(el('line',{x1:X(t[0])-7,y1:Y(t[1])+7,x2:X(t[0])+7,y2:Y(t[1])-7,style:'stroke:var(--warm);stroke-width:2.6'}));
+  // tabla
+  const dist=(p)=>Math.sqrt((p[0]-t[0])*(p[0]-t[0])+(p[1]-t[1])*(p[1]-t[1]));
+  const t1=$('#cr12l1-tbl');t1.textContent='';
+  const fila=(a,b,cl)=>{const tr=document.createElement('tr');const th=document.createElement('th');th.textContent=a;const td=document.createElement('td');td.textContent=b;if(cl)td.className=cl;tr.appendChild(th);tr.appendChild(td);t1.appendChild(tr);};
+  const n1=Math.sqrt(norma2(B[0])),n2=Math.sqrt(norma2(B[1]));
+  const f1=v=>'('+v[0]+', '+v[1]+')';
+  fila('b₁',f1(B[0])+'  largo '+n1.toFixed(1));
+  fila('b₂',f1(B[1])+'  largo '+n2.toFixed(1));
+  fila('Ángulo entre b₁ y b₂',(Math.acos(dot(B[0],B[1])/(n1*n2))*180/Math.PI).toFixed(0)+'°');
+  fila('Vector más corto de verdad',f1(CORTO[1])+'  largo '+Math.sqrt(CORTO[0]).toFixed(1),'g');
+  const mejor=Math.min(n1,n2);
+  fila('El más corto que muestra la base',mejor.toFixed(1),mejor<=Math.sqrt(CORTO[0])+1e-9?'g':'w');
+  fila('Babai (redondear) da',f1(pb)+' a '+dist(pb).toFixed(1),dist(pb)<=dist(pc[1])+1e-9?'g':'w');
+  fila('El punto más cercano es',f1(pc[1])+' a '+dist(pc[1]).toFixed(1),'g');
+  fila('Pasos de reducción',String(pasos));
+  const out=$('#cr12l1-out');out.textContent='';const sp=document.createElement('span');
+  const sw=mejor<=Math.sqrt(CORTO[0])+1e-9,bw=dist(pb)<=dist(pc[1])+1e-9;
+  if(sw&&bw)sp.textContent='Con esta base (casi) perpendicular y corta, el vector más corto se lee directamente de la base y redondear las coordenadas cae en el punto más cercano. Es lo que tiene quien conoce la «trampilla» de un esquema basado en retículos. Vuelve a la base mala y mira cómo se pierde.';
+  else sp.textContent='Con esta base larga y casi paralela, ni el vector más corto se ve (la base muestra uno de largo '+mejor.toFixed(1)+' cuando el mínimo es '+Math.sqrt(CORTO[0]).toFixed(1)+') ni redondear acierta: Babai cae a '+dist(pb).toFixed(1)+' del objetivo y el punto más cercano está a '+dist(pc[1]).toFixed(1)+'. Pulsa «Un paso de reducción» y mira cómo la base se acorta y los dos resultados convergen. En dos dimensiones basta con unos pasos; en cientos, ningún algoritmo conocido lo logra con eficiencia.';
+  out.appendChild(sp);
+}
+$('#cr12l1-base').addEventListener('change',carga);
+$('#cr12l1-tx').addEventListener('input',pinta);
+$('#cr12l1-ty').addEventListener('input',pinta);
+$('#cr12l1-paso').addEventListener('click',()=>{paso();pinta();});
+$('#cr12l1-todo').addEventListener('click',()=>{let n=0;while(paso()&&n++<50);pinta();});
+$('#cr12l1-rs').addEventListener('click',()=>{$('#cr12l1-base').value='mala';$('#cr12l1-tx').value=13;$('#cr12l1-ty').value=9;carga();});
+carga();
+})();
+</script>
+<script>
+(function(){
+const raiz=document.querySelector('[id="12-lab-2"]');
+const $=s=>raiz.querySelector(s);
+const NS='http://www.w3.org/2000/svg';
+const Q=257,N=8,M=16,MITAD=128;
+function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+const mod=x=>((x%Q)+Q)%Q;
+function inv(a){a=mod(a);let r=1,b=a,e=Q-2;while(e>0){if(e&1)r=r*b%Q;b=b*b%Q;e>>=1;}return r;}
+let semilla=0,rnd,S,A,Ebase,ult=null;
+function entero(r,a,b){return a+Math.floor(r()*(b-a+1));}
+function generaClave(){
+  rnd=mulberry(1000+semilla);
+  S=[];for(let i=0;i<N;i++)S.push(entero(rnd,0,Q-1));
+  A=[];for(let i=0;i<M;i++){const f=[];for(let j=0;j<N;j++)f.push(entero(rnd,0,Q-1));A.push(f);}
+  Ebase=[];for(let i=0;i<M;i++)Ebase.push(entero(rnd,-1000,1000)/1000); // ruido normalizado en [-1,1]
+  ult=null;
+}
+function ruido(E){return Ebase.map(x=>Math.round(x*E));}
+function bvec(E){const e=ruido(E);return A.map((f,i)=>mod(f.reduce((s,a,j)=>s+a*S[j],0)+e[i]));}
+function cifra(E,bit,r){
+  const b=bvec(E);const u=new Array(N).fill(0);let v=0;const sub=[];
+  for(let i=0;i<M;i++){if(r()<0.5){sub.push(i);for(let j=0;j<N;j++)u[j]=mod(u[j]+A[i][j]);v=mod(v+b[i]);}}
+  v=mod(v+bit*MITAD);
+  const d=mod(v-u.reduce((s,a,j)=>s+a*S[j],0));
+  const c=d>Q/2?d-Q:d;
+  const dec=Math.abs(c)>Q/4?1:0;
+  return {u:u,v:v,d:d,c:c,dec:dec,sub:sub};
+}
+function el(n,a,t){const e=document.createElementNS(NS,n);for(const x in a)e.setAttribute(x,a[x]);if(t!==undefined)e.textContent=t;return e;}
+function tablaClave(){
+  const E=parseInt($('#cr12l2-e').value,10);
+  const t=$('#cr12l2-clave');t.textContent='';
+  const fila=(a,b,cl)=>{const tr=document.createElement('tr');const th=document.createElement('th');th.textContent=a;const td=document.createElement('td');td.textContent=b;if(cl)td.className=cl;tr.appendChild(th);tr.appendChild(td);t.appendChild(tr);};
+  const e=ruido(E);const b=bvec(E);
+  fila('s (secreto de Beto)','['+S.join(', ')+']');
+  fila('A, fila 1','['+A[0].join(', ')+']');
+  fila('A, fila 2','['+A[1].join(', ')+']');
+  fila('… 14 filas más','');
+  fila('e (ruido, |e| ≤ '+E+')','['+e.join(', ')+']','w');
+  fila('b = A·s + e','['+b.join(', ')+']','g');
+  fila('Umbral q/4','64: más de eso, se descifra mal');
+}
+function pintaSvg(){
+  const svg=$('#cr12l2-svg');svg.textContent='';
+  const X=v=>20+v/Q*400;
+  svg.appendChild(el('rect',{x:X(0),y:50,width:X(Q/4)-X(0),height:30,style:'fill:var(--good-soft)'}));
+  svg.appendChild(el('rect',{x:X(Q-Q/4),y:50,width:X(Q)-X(Q-Q/4),height:30,style:'fill:var(--good-soft)'}));
+  svg.appendChild(el('rect',{x:X(Q/4),y:50,width:X(Q-Q/4)-X(Q/4),height:30,style:'fill:var(--accent-soft)'}));
+  svg.appendChild(el('line',{x1:20,y1:80,x2:420,y2:80,style:'stroke:var(--muted);stroke-width:1.5'}));
+  [[0,'0'],[MITAD,'128 (bit 1)'],[Q,'257']].forEach(p=>{svg.appendChild(el('line',{x1:X(p[0]),y1:76,x2:X(p[0]),y2:86,style:'stroke:var(--muted)'}));svg.appendChild(el('text',{x:X(p[0]),y:100,'text-anchor':'middle',class:'cr12l2-ts'},p[1]));});
+  svg.appendChild(el('text',{x:X(Q/8),y:44,'text-anchor':'middle',class:'cr12l2-tx',style:'fill:var(--good)'},'se descifra 0'));
+  svg.appendChild(el('text',{x:X(Q-Q/8),y:44,'text-anchor':'middle',class:'cr12l2-tx',style:'fill:var(--good)'},'se descifra 0'));
+  svg.appendChild(el('text',{x:X(MITAD),y:44,'text-anchor':'middle',class:'cr12l2-tx',style:'fill:var(--accent)'},'se descifra 1'));
+  if(ult){
+    const ok=ult.dec===ult.bit;
+    svg.appendChild(el('line',{x1:X(ult.d),y1:56,x2:X(ult.d),y2:112,style:'stroke:var('+(ok?'--ink':'--warm')+');stroke-width:3'}));
+    svg.appendChild(el('circle',{cx:X(ult.d),cy:68,r:6,style:'fill:var('+(ok?'--good':'--warm')+');stroke:var(--card);stroke-width:1.5'}));
+    svg.appendChild(el('text',{x:Math.min(Math.max(X(ult.d),60),380),y:128,'text-anchor':'middle',class:'cr12l2-tx',style:'fill:var('+(ok?'--good':'--warm')+')'},'d = '+ult.d+' (ruido '+ult.ruido+')'));
+  }else{
+    svg.appendChild(el('text',{x:220,y:128,'text-anchor':'middle',class:'cr12l2-ts'},'Pulsa «Cifrar y descifrar un bit»'));
+  }
+}
+function tasa(){
+  const t=$('#cr12l2-tasa');t.textContent='';
+  const hd=document.createElement('tr');['Ruido máx. E','Fallos de 300','Tasa'].forEach(x=>{const th=document.createElement('th');th.textContent=x;hd.appendChild(th);});
+  const th3=document.createElement('th');th3.textContent='';hd.appendChild(th3);t.appendChild(hd);
+  [0,5,10,15,20,25,30,40].forEach(E=>{
+    const r=mulberry(5000+E);let f=0;
+    for(let i=0;i<300;i++){const bit=r()<0.5?1:0;const c=cifra(E,bit,r);if(c.dec!==bit)f++;}
+    const tr=document.createElement('tr');
+    [String(E),String(f),(f/3).toFixed(1)+' %'].forEach(x=>{const td=document.createElement('td');td.textContent=x;tr.appendChild(td);});
+    const td=document.createElement('td');const bar=document.createElement('div');bar.className='cr12l2-bar';const i=document.createElement('i');i.style.width=Math.max(f/3,0.4)+'%';bar.appendChild(i);td.appendChild(bar);tr.appendChild(td);t.appendChild(tr);
+  });
+}
+function lee(){return {E:parseInt($('#cr12l2-e').value,10),bit:parseInt($('#cr12l2-bit').value,10)};}
+function salida(txt){const out=$('#cr12l2-out');out.textContent='';const sp=document.createElement('span');sp.textContent=txt;out.appendChild(sp);}
+function uno(){
+  const p=lee();
+  uno.n=(uno.n||0)+1;const rr=mulberry(900+uno.n+semilla*100);
+  const c=cifra(p.E,p.bit,rr);c.bit=p.bit;
+  const ruidoTotal=p.bit?mod(c.d-MITAD):c.d;const rc=ruidoTotal>Q/2?ruidoTotal-Q:ruidoTotal;
+  c.ruido=rc;ult=c;
+  pintaSvg();
+  salida('Alicia cifró el bit '+p.bit+' sumando '+c.sub.length+' de las 16 ecuaciones. Beto calcula d = v − ⟨s, u⟩ = '+c.d+': el ruido acumulado es '+rc+' y '+(p.bit?'128':'0')+' + '+rc+' queda '+(Math.abs(c.c)>Q/4?'más cerca de 128':'más cerca de 0')+', así que descifra '+c.dec+(c.dec===p.bit?': correcto.':': ERROR, el ruido superó 64.'));
+}
+function mil(){
+  const p=lee();const r=mulberry(31337+p.E);let f=0;
+  for(let i=0;i<1000;i++){const bit=r()<0.5?1:0;const c=cifra(p.E,bit,r);if(c.dec!==bit)f++;}
+  salida('Con ruido máximo '+p.E+', de 1000 cifrados fallan '+f+' ('+(f/10).toFixed(1)+' %). '+(f===0?'Descifra siempre: el ruido acumulado cabe en el margen de 64.':'Cada fallo es un bit mal descifrado; por eso los parámetros de ML-KEM se eligen para que la probabilidad de fallo sea de 2^-164 o menos (ML-KEM-768).'));
+}
+function eva(){
+  const p=lee();const b=bvec(p.E);
+  // Gauss mod Q sobre las primeras N ecuaciones
+  const Mx=[];for(let i=0;i<N;i++)Mx.push(A[i].slice().concat([b[i]]));
+  let ok=true;
+  for(let c=0;c<N&&ok;c++){let piv=-1;for(let r=c;r<N;r++)if(Mx[r][c]!==0){piv=r;break;}
+    if(piv<0){ok=false;break;}const tmp=Mx[c];Mx[c]=Mx[piv];Mx[piv]=tmp;
+    const iv=inv(Mx[c][c]);for(let j=0;j<=N;j++)Mx[c][j]=Mx[c][j]*iv%Q;
+    for(let r=0;r<N;r++)if(r!==c&&Mx[r][c]!==0){const f=Mx[r][c];for(let j=0;j<=N;j++)Mx[r][j]=mod(Mx[r][j]-f*Mx[c][j]);}}
+  if(!ok){salida('Con esta clave las 8 primeras ecuaciones no son independientes; pulsa «Nueva clave» y repite.');return;}
+  const sol=Mx.map(f=>f[N]);
+  const igual=sol.every((x,i)=>x===S[i]);
+  salida(igual?'Con ruido máximo '+p.E+' (sin ruido real) Eva resuelve las 8 primeras ecuaciones por Gauss y obtiene s = ['+sol.join(', ')+']: exactamente el secreto. Sin ruido no hay seguridad.':'Eva resuelve las 8 primeras ecuaciones por Gauss y obtiene ['+sol.join(', ')+'], que no es el secreto ['+S.join(', ')+']: el ruido se amplificó en la eliminación. Podría probar con otras ecuaciones o con subconjuntos, pero cada intento arrastra ruido y no sabe cuál es «limpio»; con n = 256 es inviable.');
+}
+function pinta(){$('#cr12l2-ev').textContent=$('#cr12l2-e').value;tablaClave();pintaSvg();}
+$('#cr12l2-e').addEventListener('input',()=>{ult=null;pinta();});
+$('#cr12l2-bit').addEventListener('change',()=>{ult=null;pinta();});
+$('#cr12l2-cif').addEventListener('click',uno);
+$('#cr12l2-mil').addEventListener('click',mil);
+$('#cr12l2-eva').addEventListener('click',eva);
+$('#cr12l2-rs').addEventListener('click',()=>{semilla++;generaClave();pinta();tasa();salida('Clave nueva. Mueve el ruido y cifra un bit.');});
+generaClave();pinta();tasa();salida('Elige el ruido y el bit y pulsa «Cifrar y descifrar un bit». Con ruido 0, el descifrado es exacto; con ruido 8, casi siempre; con 30, falla a veces.');
+})();
+</script>
+<script>
+(function(){
+const raiz=document.querySelector('[id="12-lab-3"]');
+const $=s=>raiz.querySelector(s);
+function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+let cont=0;
+const UMBRAL=11;
+function ronda(n,ruidoPct,eva,rnd){
+  const fil=[];let cribados=0,errores=0;
+  for(let i=0;i<n;i++){
+    const bit=rnd()<0.5?0:1,bA=rnd()<0.5?0:1,bB=rnd()<0.5?0:1;
+    let estado=bit,baseEnvio=bA,bE=null;
+    if(eva){
+      bE=rnd()<0.5?0:1;
+      const lecturaE=(bE===bA)?bit:(rnd()<0.5?0:1);
+      estado=lecturaE;baseEnvio=bE;
+    }
+    let res=(bB===baseEnvio)?estado:(rnd()<0.5?0:1);
+    if(rnd()<ruidoPct/100)res=1-res;
+    const coin=bA===bB;
+    if(coin){cribados++;if(res!==bit)errores++;}
+    fil.push({bit:bit,bA:bA,bE:bE,bB:bB,res:res,coin:coin});
+  }
+  return {fil:fil,cribados:cribados,errores:errores};
+}
+function lee(){return {n:parseInt($('#cr12l3-n').value,10),r:parseInt($('#cr12l3-r').value,10),eva:$('#cr12l3-eva').value==='si'};}
+function base(b){return b===0?'+':'×';}
+function salida(t){const o=$('#cr12l3-out');o.textContent='';const s=document.createElement('span');s.textContent=t;o.appendChild(s);}
+function fila(t,cells,cl){const tr=document.createElement('tr');if(cl)tr.className=cl;cells.forEach(c=>{const e=document.createElement(c.h?'th':'td');e.textContent=c.t;if(c.c)e.className=c.c;tr.appendChild(e);});t.appendChild(tr);}
+function envia(){
+  const p=lee();cont++;const r=mulberry(4242+cont);
+  const R=ronda(p.n,p.r,p.eva,r);
+  $('#cr12l3-nv').textContent=p.n;$('#cr12l3-rv').textContent=p.r;
+  const t=$('#cr12l3-tbl');t.textContent='';
+  const cab=[{t:'#',h:1},{t:'Bit de Alicia',h:1},{t:'Base A',h:1}];
+  if(p.eva)cab.push({t:'Base Eva',h:1});
+  cab.push({t:'Base B',h:1},{t:'Lee Beto',h:1},{t:'¿Clave?',h:1});
+  fila(t,cab);
+  R.fil.slice(0,12).forEach((f,i)=>{
+    const c=[{t:String(i+1)},{t:String(f.bit)},{t:base(f.bA)}];
+    if(p.eva)c.push({t:base(f.bE)});
+    c.push({t:base(f.bB)});
+    const err=f.coin&&f.res!==f.bit;
+    c.push({t:String(f.res),c:err?'err':''});
+    c.push({t:f.coin?(err?'error':'sí'):'no',c:f.coin?(err?'err':'ok'):''});
+    fila(t,c,f.coin?'':'no');
+  });
+  const q=R.cribados?R.errores/R.cribados*100:0;
+  const st=$('#cr12l3-st');st.textContent='';
+  const f2=(a,b,cl)=>{const tr=document.createElement('tr');const th=document.createElement('th');th.textContent=a;const td=document.createElement('td');td.textContent=b;if(cl)td.className=cl;tr.appendChild(th);tr.appendChild(td);st.appendChild(tr);};
+  f2('Fotones enviados',String(p.n));
+  f2('Bases coincidentes (clave cribada)',R.cribados+' ('+(R.cribados/p.n*100).toFixed(0)+' %, se espera 50 %)');
+  f2('Errores en la clave cribada',R.errores+' de '+R.cribados);
+  f2('Tasa de error (QBER)',q.toFixed(1)+' %',q>UMBRAL?'w':'g');
+  f2('Veredicto',q>UMBRAL?'ABANDONAR: alguien escucha o el canal es muy malo':'seguir: corregir errores y amplificar la privacidad',q>UMBRAL?'w':'g');
+  $('#cr12l3-bq').style.width=Math.min(100,q*2)+'%';
+  $('#cr12l3-bu').style.left=(UMBRAL*2)+'%';
+  if(p.eva)salida('Con Eva en la línea, '+R.errores+' de '+R.cribados+' bits de la clave cribada difieren ('+q.toFixed(1)+' %). Teoría: Eva acierta la base la mitad de las veces y, cuando falla, Beto lee mal otra mitad: 25 %. Alicia y Beto lo detectan comparando una muestra de la clave, y abandonan: no leyeron nada que valga.');
+  else salida(p.r?'Sin Eva, el ruido natural de '+p.r+' % produce '+q.toFixed(1)+' % de error. Es poco: se corrige con códigos de errores y se descarta lo que Eva pudiera saber con la amplificación de privacidad. El umbral de abandono ronda el 11 %.':'Sin Eva y sin ruido, la clave cribada coincide en todos los bits ('+R.cribados+' bits compartidos). Activa a Eva para ver cómo la física delata la escucha.');
+}
+function medio(){
+  const p=lee();const r=mulberry(99);let s=0,mn=100,mx=0;
+  for(let i=0;i<200;i++){const R=ronda(p.n,p.r,p.eva,r);const q=R.cribados?R.errores/R.cribados*100:0;s+=q;mn=Math.min(mn,q);mx=Math.max(mx,q);}
+  salida('En 200 envíos de '+p.n+' fotones '+(p.eva?'con':'sin')+' Eva y ruido '+p.r+' %, la tasa de error media es '+(s/200).toFixed(1)+' % (mínimo '+mn.toFixed(1)+' %, máximo '+mx.toFixed(1)+' %). '+(p.eva?'Con pocos fotones el valor baila alrededor del 25 %: por eso se necesitan cientos de bits de muestra para decidir.':'Sin Eva queda en torno al ruido del canal.'));
+}
+['cr12l3-n','cr12l3-r'].forEach(i=>$('#'+i).addEventListener('input',()=>{$('#cr12l3-nv').textContent=$('#cr12l3-n').value;$('#cr12l3-rv').textContent=$('#cr12l3-r').value;}));
+$('#cr12l3-env').addEventListener('click',envia);
+$('#cr12l3-med').addEventListener('click',medio);
+envia();
+})();
+</script>
+</body>
+</html>

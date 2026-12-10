@@ -1,0 +1,1229 @@
+<!doctype html>
+<html lang="es">
+<head>
+<!-- Google Tag Manager -->
+<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','GTM-KX76XF8R');</script>
+<!-- End Google Tag Manager -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Modos de operación · Criptografía · Criptografía</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Las primitivas criptográficas, su matemática y sus protocolos: seguridad demostrable, AES y sus modos, funciones hash y MAC, Diffie-Hellman, RSA, curvas elípticas, firmas, TLS 1.3, pruebas de conocimiento cero y criptografía poscuántica.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400;1,8..60,600&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.css" integrity="sha384-nB0miv6/jRmo5UMMR1wu3Gz6NLsoTkbqJghGIsx//Rlm+ZU03BU6SQNC66uf4l5+" crossorigin="anonymous" referrerpolicy="no-referrer">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.js" integrity="sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-KX76XF8R"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->
+<div class="wrap" data-page="modos-de-operacion">
+<header class="topbar"><a class="brand" href="index.html"><b>Criptografía</b></a><span class="eyebrow">Curso visual e interactivo · Computación</span><a class="al-sitio" href="https://aaramirez.github.io/">← Todos los cursos</a></header>
+<div class="layout">
+<nav class="toc" id="toc" aria-label="Ruta de aprendizaje"></nav>
+<main>
+<header class="page-head"><span class="num">CAPÍTULO 04 DE 12</span><h1>Modos de operación y cifrado autenticado</h1><p class="lede">El capítulo 3 dejó a Alicia con una pieza: una permutación de 16 bytes que, con una llave, parece aleatoria. Su mensaje «Paga $100 a Beto» mide exactamente 16 bytes, un bloque de AES. Los mensajes de verdad miden kilobytes, y la forma de repartirlos entre bloques decide si el cifrado filtra patrones, si se puede romper preguntando solo «¿el relleno es válido?» o si Malorie puede cambiar un 1 por un 9 sin conocer la llave. Este capítulo le da al mensaje confidencialidad de cualquier largo y descubre que cifrar no basta: hace falta autenticar.</p></header>
+<p class="aviso-curado" role="note">El material de Computación está en proceso de curado: puede tener errores.</p>
+<section><h2>ECB y el pingüino que se sigue viendo</h2><div class="prose"><p>El <a href="03-cifrados-de-bloque.html">capítulo 3</a> construyó <b>AES</b> (<i>Advanced Encryption Standard</i>, estándar de cifrado avanzado): una función que toma una llave <span class="math">K</span> y un bloque de 16 bytes y devuelve otro bloque de 16 bytes, invertible, que sin la llave parece al azar. Eso es un <b>cifrado de bloque</b> (<i>block cipher</i>), y solo sabe hacer una cosa: transformar bloques de exactamente 16 bytes. Para cifrar un correo, una foto o un archivo hay que decidir cómo se parte el mensaje y cómo se combinan los bloques. Esa decisión es un <b>modo de operación</b> (<i>mode of operation</i>). El NIST (<i>National Institute of Standards and Technology</i>, de EE. UU.) definió los primeros cinco en <a href="https://csrc.nist.gov/pubs/sp/800/38/a/final" target="_blank" rel="noopener">SP 800-38A</a> (<i>Special Publication</i>, publicación especial), de 2001: <b>ECB</b> (<i>Electronic Codebook</i>, libro de códigos electrónico), <b>CBC</b> (<i>Cipher Block Chaining</i>, encadenamiento de bloques cifrados), <b>CFB</b> (<i>Cipher Feedback</i>, realimentación del cifrado), <b>OFB</b> (<i>Output Feedback</i>, realimentación de la salida) y <b>CTR</b> (<i>Counter</i>, contador).</p></div><div class="analogia"><b>Imagínalo así</b><p>Piensa en un libro de códigos de los antiguos: cada palabra se reemplaza siempre por el mismo código. Si en un telegrama aparece tres veces el código 4871, quien lo intercepta no sabe qué significa, pero sí sabe que las tres palabras son la misma. Y cuando por otra vía descubre que el 4871 es «ataque», lo ha descubierto en todos los telegramas de la historia.</p></div><div class="prose"><p>El modo más simple es exactamente ese libro de códigos. <b>ECB</b> cifra cada bloque por separado con la misma llave: <span class="math">C_i = E_K(P_i)</span>. Es determinista y paralelizable, y es un error en casi cualquier uso, porque <b>bloques de texto claro iguales dan bloques cifrados iguales</b>. Con el mensaje de Alicia no se nota, porque cabe en un bloque. Con el mismo bloque repetido dos veces, con AES-128 y la llave <code>000102…0f</code>, sale <code>cc5e5063f9e1b8f3b5d0c3077fff2970</code> las dos veces: Eva ve que los dos bloques coinciden sin saber nada de la llave.</p></div><figure class="fig fig-esquema" id="04-diagrama-1"><div class="lienzo"><svg viewBox="0 0 900 400" style="min-width:760px" role="img" aria-label="ECB (Electronic Codebook): cada bloque de 16 bytes se cifra por separado con AES y la misma llave. Tres bloques de ejemplo: el primero y el tercero son iguales (Paga $100 a Beto) y producen exactamente el mismo bloque cifrado cc5e5063…; el segundo (Paga $900 a Beto) produce ac323dd6…. Eva ve que el bloque uno y el tres coinciden sin conocer la llave." xmlns="http://www.w3.org/2000/svg"><defs><marker id="e4-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="e4-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="e4-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="e4-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">ECB: CADA BLOQUE POR SU CUENTA, SIN MEZCLAR NADA ENTRE BLOQUES</text>
+<text x="170" y="62" class="t t-xs t-b t-m" text-anchor="middle">bloque 1</text>
+<rect x="75" y="72" width="190" height="36" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="170.0" y="94.0" class="t t-s t-mono" text-anchor="middle">Paga $100 a Beto</text>
+<line x1="170" y1="108" x2="170" y2="152" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#e4-a)"/>
+<rect x="115" y="152" width="110" height="44" rx="6" class="caja" style="fill:var(--card);stroke:var(--muted);stroke-width:1.5"/>
+<text x="170.0" y="170.5" class="t t-s t-b" text-anchor="middle">AES</text>
+<text x="170.0" y="185.5" class="t t-s t-b" text-anchor="middle">llave K</text>
+<line x1="170" y1="196" x2="170" y2="240" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#e4-a)"/>
+<rect x="75" y="240" width="190" height="36" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="170.0" y="262.0" class="t t-s t-mono" text-anchor="middle">C₁ = cc5e5063…</text>
+<text x="450" y="62" class="t t-xs t-b t-m" text-anchor="middle">bloque 2</text>
+<rect x="355" y="72" width="190" height="36" rx="6" class="caja"/>
+<text x="450.0" y="94.0" class="t t-s t-mono" text-anchor="middle">Paga $900 a Beto</text>
+<line x1="450" y1="108" x2="450" y2="152" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#e4-a)"/>
+<rect x="395" y="152" width="110" height="44" rx="6" class="caja" style="fill:var(--card);stroke:var(--muted);stroke-width:1.5"/>
+<text x="450.0" y="170.5" class="t t-s t-b" text-anchor="middle">AES</text>
+<text x="450.0" y="185.5" class="t t-s t-b" text-anchor="middle">llave K</text>
+<line x1="450" y1="196" x2="450" y2="240" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#e4-a)"/>
+<rect x="355" y="240" width="190" height="36" rx="6" class="caja"/>
+<text x="450.0" y="262.0" class="t t-s t-mono" text-anchor="middle">C₂ = ac323dd6…</text>
+<text x="730" y="62" class="t t-xs t-b t-m" text-anchor="middle">bloque 3</text>
+<rect x="635" y="72" width="190" height="36" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="730.0" y="94.0" class="t t-s t-mono" text-anchor="middle">Paga $100 a Beto</text>
+<line x1="730" y1="108" x2="730" y2="152" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#e4-a)"/>
+<rect x="675" y="152" width="110" height="44" rx="6" class="caja" style="fill:var(--card);stroke:var(--muted);stroke-width:1.5"/>
+<text x="730.0" y="170.5" class="t t-s t-b" text-anchor="middle">AES</text>
+<text x="730.0" y="185.5" class="t t-s t-b" text-anchor="middle">llave K</text>
+<line x1="730" y1="196" x2="730" y2="240" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#e4-a)"/>
+<rect x="635" y="240" width="190" height="36" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="730.0" y="262.0" class="t t-s t-mono" text-anchor="middle">C₃ = cc5e5063…</text>
+<rect x="70" y="322" width="760" height="58" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="450" y="346" class="t t-s" text-anchor="middle">Bloques de texto claro iguales con la misma llave dan bloques cifrados iguales: Eva ve que el 1 y el 3 coinciden</text>
+<text x="450" y="361" class="t t-s" text-anchor="middle">y, en una imagen, ve las zonas lisas y la silueta. Es la fuga que el pingüino del laboratorio hace visible.</text>
+</svg></div><figcaption><b>ECB: cada bloque por su cuenta.</b> Tres bloques de ejemplo con AES-128 y la llave <code>000102…0f</code>: el primero y el tercero son el mismo texto, <code>Paga $100 a Beto</code>, y producen el mismo bloque cifrado (<code>cc5e5063…</code>); el segundo, <code>Paga $900 a Beto</code>, produce otro. Nada mezcla un bloque con otro, y esa es toda la falla.</figcaption></figure><div class="prose"><p>La falla es mucho más visible en una imagen, donde las zonas lisas generan miles de bloques idénticos. En el laboratorio cifras la misma imagen con tres modos y comparas lo que Eva ve: con ECB sobrevive la silueta, con CBC y CTR queda ruido. Una imagen de 128 × 128 con un byte por píxel son 1.024 bloques de AES, y con ECB hay solo 136 distintos.</p></div><div class="lab" id="04-lab-1"><div class="lab-title"><span class="tag">Laboratorio</span><h3>El pingüino: cifra una imagen con ECB, CBC y CTR y compara lo que queda visible</h3></div><p class="hint">Cambia entre ECB, CBC y CTR y mira la imagen cifrada y el número de bloques distintos (con ECB, 136 de 1.024; con CBC y CTR, 1.024 de 1.024). Cambia la llave o el <b>IV</b> (<i>initialization vector</i>, vector de inicialización; se explica en la sección siguiente) y comprueba que la silueta de ECB no desaparece: depende del modo, no de la llave. Luego invierte un solo píxel del original y mira cuántos bytes cambian en cada modo.</p><style>
+[id="04-lab-1"] .cr4l1-pan{display:flex;flex-wrap:wrap;gap:12px;margin-top:12px;align-items:flex-start}
+[id="04-lab-1"] .cr4l1-caja{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px;min-width:0;flex:1 1 280px}
+[id="04-lab-1"] .cr4l1-rot{font:700 .7rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin:0 0 6px}
+[id="04-lab-1"] canvas{display:block;width:100%;max-width:256px;aspect-ratio:1/1;image-rendering:pixelated;border:1px solid var(--line);border-radius:6px;background:var(--paper)}
+[id="04-lab-1"] .cr4l1-in{font:500 .82rem var(--f-mono);width:100%;box-sizing:border-box;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink)}
+[id="04-lab-1"] .cr4l1-mini{font:500 .78rem var(--f-display);color:var(--muted);margin:6px 0 0}
+</style>
+<div class="opciones">
+  <label>Llave AES-128 (32 dígitos hexadecimales)
+    <input class="cr4l1-in" id="cr4l1-llave" value="000102030405060708090a0b0c0d0e0f" spellcheck="false" autocomplete="off">
+  </label>
+  <label>IV (CBC) o bloque contador inicial (CTR), 32 dígitos
+    <input class="cr4l1-in" id="cr4l1-iv" value="a0a1a2a3a4a5a6a7a8a9aaabacadaeaf" spellcheck="false" autocomplete="off">
+  </label>
+</div>
+<div class="btns" role="group" aria-label="Modo de operación">
+  <button type="button" id="cr4l1-m-ecb" aria-pressed="true" class="primary">ECB</button>
+  <button type="button" id="cr4l1-m-cbc" aria-pressed="false">CBC</button>
+  <button type="button" id="cr4l1-m-ctr" aria-pressed="false">CTR</button>
+  <button type="button" id="cr4l1-px" aria-pressed="false">Cambiar un píxel del original</button>
+  <button type="button" id="cr4l1-rs">Reiniciar</button>
+</div>
+<div class="cr4l1-pan">
+  <div class="cr4l1-caja"><span class="cr4l1-rot">Alicia: imagen de 128 × 128, un byte por píxel</span><canvas id="cr4l1-o" width="128" height="128" role="img" aria-label="Imagen original: un pingüino de cuerpo oscuro y vientre claro"></canvas><p class="cr4l1-mini" id="cr4l1-po"></p></div>
+  <div class="cr4l1-caja"><span class="cr4l1-rot" id="cr4l1-tc">Eva ve: la imagen cifrada</span><canvas id="cr4l1-c" width="128" height="128" role="img" aria-label="La misma imagen después de cifrarla con el modo elegido"></canvas><p class="cr4l1-mini" id="cr4l1-pc"></p></div>
+</div>
+<div class="readout texto" id="cr4l1-out" aria-live="polite"><span>Cargando…</span></div>
+<p class="hint">Cada fila de la imagen mide 128 bytes, o sea 8 bloques de AES de 16 bytes. Con ECB, dos bloques iguales de la imagen (por ejemplo, 16 píxeles seguidos de fondo) dan dos bloques iguales de texto cifrado, y la silueta sobrevive. Con CBC cada bloque se mezcla con el cifrado del anterior y con CTR cada bloque se mezcla con un contador distinto: el resultado parece ruido. El AES del laboratorio está escrito aquí mismo y se comprueba contra el vector de prueba del FIPS 197. Esto es para entender: en un programa real se usa una biblioteca revisada.</p></div><div class="prose"><p>Que ECB no oculte la igualdad es una falla de definición, no solo de dibujo. Un cifrado determinista no puede ser seguro frente al juego <b>IND-CPA</b> (<i>indistinguishability under chosen-plaintext attack</i>, indistinguibilidad ante texto claro elegido) del <a href="02-seguridad-demostrable.html">capítulo 2</a>: el adversario manda dos mensajes, uno con dos bloques iguales y otro con bloques distintos, y distingue cuál le cifraron con solo mirar si los bloques del cifrado coinciden. Ventaja casi total. Y hay ataques más activos: si Malorie puede pedir que se cifre un texto suyo seguido de un secreto, el reto 12 de Cryptopals («<i>Byte-at-a-time ECB decryption</i>») descifra el secreto byte a byte probando un carácter por vez. Por eso ECB no se usa para nada que no sea un solo bloque aleatorio, y las interfaces de alto nivel de las bibliotecas modernas ni siquiera lo ofrecen.</p></div><div class="practica"><div class="practica-title"><span class="tag">En la terminal</span><h3>Compara ECB y CBC con la biblioteca <code>cryptography</code> de Python</h3></div><p>Vas a cifrar dos bloques idénticos con AES y mirar si el resultado se repite. Trabaja en tu carpeta <code>cripto</code> con su entorno virtual (si ya lo creaste, solo actívalo y salta la instalación). Las llaves de estas prácticas (AES-128, <code>00</code> a <code>0f</code>) no son la del capítulo 3 (AES-256, <code>00</code> a <code>1f</code>): no mezcles sus archivos. En producción se usa una biblioteca revisada como esta, nunca un AES escrito a mano.</p><div class="cmds"><div class="cmd-tabs" role="tablist" aria-label="Sistema operativo"><button type="button" role="tab" data-so="win">Windows</button><button type="button" role="tab" data-so="mac linux">macOS y Linux</button></div><div class="cmd-panel" role="tabpanel" data-so="win"><p class="cmd-nota">Windows (PowerShell)</p><div class="cmd-l"><code>Set-Location $HOME\cripto</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>python -m venv .venv</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>.venv\Scripts\Activate.ps1</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>pip install cryptography</code><button type="button" class="copiar">Copiar</button></div></div><div class="cmd-panel" role="tabpanel" data-so="mac linux"><div class="cmd-l"><code>cd ~/cripto</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>python3 -m venv .venv</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>source .venv/bin/activate</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>pip install cryptography</code><button type="button" class="copiar">Copiar</button></div></div></div><p>Guarda este programa como <code>ecb.py</code> en esa carpeta:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes</span>
+<span class="ln">import os</span>
+<span class="ln"></span>
+<span class="ln">llave = bytes(range(16))            # 00 01 02 ... 0f, solo para el ejemplo</span>
+<span class="ln">mensaje = b"Paga $100 a Beto" * 2   # dos bloques idénticos de 16 bytes</span>
+<span class="ln"></span>
+<span class="ln">def bloques(c):</span>
+<span class="ln">    return [c[i:i + 16].hex() for i in range(0, len(c), 16)]</span>
+<span class="ln"></span>
+<span class="ln">e = Cipher(algorithms.AES(llave), modes.ECB()).encryptor()</span>
+<span class="ln">print("ECB:", bloques(e.update(mensaje) + e.finalize()))</span>
+<span class="ln"></span>
+<span class="ln">iv = os.urandom(16)</span>
+<span class="ln">e = Cipher(algorithms.AES(llave), modes.CBC(iv)).encryptor()</span>
+<span class="ln">print("CBC:", bloques(e.update(mensaje) + e.finalize()))</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><div class="cmds"><div class="cmd-panel" data-so="win mac linux"><div class="cmd-l"><code>python ecb.py</code><button type="button" class="copiar">Copiar</button></div></div></div><p><b>Qué observar:</b> con ECB los dos bloques de salida son idénticos (<code>cc5e5063f9e1b8f3b5d0c3077fff2970</code> repetido). Con CBC los dos bloques son distintos aunque el texto claro sea el mismo, y cambian en cada ejecución porque el IV es aleatorio. En Windows, si <code>python</code> no existe, usa <code>py</code>.</p></div></section>
+<section><h2>CBC, el vector de inicialización y el relleno</h2><div class="prose"><p>Para que un bloque no pueda repetirse, hay que mezclarlo con algo que cambie. <b>CBC</b> mezcla cada bloque de texto claro con el bloque cifrado anterior, con un <b>XOR</b> (<i>exclusive or</i>, o exclusivo: suma cada par de bits sin acarreo), antes de pasarlo por AES:</p><div class="math-display">C_i = E_K(P_i \oplus C_{i-1}), \qquad C_0 = IV, \qquad P_i = D_K(C_i) \oplus C_{i-1}.</div><p>El primer bloque no tiene anterior, y por eso lleva un <b>vector de inicialización</b>, el IV: un bloque que se elige al cifrar y viaja junto al mensaje. No es secreto, pero sí tiene que ser <b>impredecible</b>: aleatorio, distinto en cada mensaje. Si Eva puede adivinar el IV del próximo mensaje, puede armar un bloque que confirme una sospecha sobre un mensaje anterior; esa fue la idea del ataque BEAST (<i>Browser Exploit Against SSL/TLS</i>) contra <b>TLS</b> (<i>Transport Layer Security</i>, seguridad de la capa de transporte) 1.0 en 2011, donde el «IV» del registro siguiente era el último bloque cifrado del anterior, que Eva ya había visto. TLS 1.1 lo corrigió con un IV explícito por registro.</p></div><figure class="fig fig-flujo" id="04-diagrama-2"><div class="lienzo"><svg viewBox="0 0 900 520" style="min-width:760px" role="img" aria-label="CBC (Cipher Block Chaining). Cifrar: cada bloque de texto claro P se combina con XOR con el bloque cifrado anterior (para el primero, el vector de inicialización IV) y el resultado pasa por AES con la llave K para dar el bloque cifrado C. Descifrar: cada bloque cifrado pasa por AES al revés y se combina con XOR con el bloque cifrado anterior, o con el IV para el primero, para recuperar P." xmlns="http://www.w3.org/2000/svg"><defs><marker id="c4-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="c4-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="c4-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="c4-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">CBC: CADA BLOQUE SE MEZCLA CON EL CIFRADO DEL ANTERIOR</text>
+<text x="20" y="52" class="t t-xs t-b" text-anchor="start" style="fill:var(--accent)">CIFRAR</text>
+<rect x="40" y="112" width="64" height="30" rx="6" class="caja"/>
+<text x="72.0" y="131.0" class="t t-s t-b" text-anchor="middle">IV</text>
+<rect x="160" y="62" width="80" height="28" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="200.0" y="80.0" class="t t-s t-b" text-anchor="middle">P₁</text>
+<line x1="200" y1="90" x2="200" y2="111" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#c4-a)"/>
+<circle cx="200" cy="122" r="11" class="caja"/>
+<line x1="192" y1="122" x2="208" y2="122" style="stroke:var(--muted);stroke-width:1.6"/>
+<line x1="200" y1="114" x2="200" y2="130" style="stroke:var(--muted);stroke-width:1.6"/>
+<line x1="200" y1="133" x2="200" y2="160" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#c4-a)"/>
+<rect x="150" y="160" width="100" height="36" rx="6" class="caja" style="fill:var(--card);stroke:var(--muted);stroke-width:1.5"/>
+<text x="200.0" y="174.5" class="t t-s t-b" text-anchor="middle">AES</text>
+<text x="200.0" y="189.5" class="t t-s t-b" text-anchor="middle">llave K</text>
+<line x1="200" y1="196" x2="200" y2="222" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#c4-a)"/>
+<rect x="160" y="222" width="80" height="28" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="200.0" y="240.0" class="t t-s t-b" text-anchor="middle">C₁</text>
+<path d="M 240 236 H 335 V 122 H 458" style="stroke:var(--warm);stroke-width:1.8;fill:none" marker-end="url(#c4-w)"/>
+<rect x="430" y="62" width="80" height="28" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="470.0" y="80.0" class="t t-s t-b" text-anchor="middle">P₂</text>
+<line x1="470" y1="90" x2="470" y2="111" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#c4-a)"/>
+<circle cx="470" cy="122" r="11" class="caja"/>
+<line x1="462" y1="122" x2="478" y2="122" style="stroke:var(--muted);stroke-width:1.6"/>
+<line x1="470" y1="114" x2="470" y2="130" style="stroke:var(--muted);stroke-width:1.6"/>
+<line x1="470" y1="133" x2="470" y2="160" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#c4-a)"/>
+<rect x="420" y="160" width="100" height="36" rx="6" class="caja" style="fill:var(--card);stroke:var(--muted);stroke-width:1.5"/>
+<text x="470.0" y="174.5" class="t t-s t-b" text-anchor="middle">AES</text>
+<text x="470.0" y="189.5" class="t t-s t-b" text-anchor="middle">llave K</text>
+<line x1="470" y1="196" x2="470" y2="222" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#c4-a)"/>
+<rect x="430" y="222" width="80" height="28" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="470.0" y="240.0" class="t t-s t-b" text-anchor="middle">C₂</text>
+<path d="M 510 236 H 605 V 122 H 728" style="stroke:var(--warm);stroke-width:1.8;fill:none" marker-end="url(#c4-w)"/>
+<rect x="700" y="62" width="80" height="28" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="740.0" y="80.0" class="t t-s t-b" text-anchor="middle">P₃</text>
+<line x1="740" y1="90" x2="740" y2="111" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#c4-a)"/>
+<circle cx="740" cy="122" r="11" class="caja"/>
+<line x1="732" y1="122" x2="748" y2="122" style="stroke:var(--muted);stroke-width:1.6"/>
+<line x1="740" y1="114" x2="740" y2="130" style="stroke:var(--muted);stroke-width:1.6"/>
+<line x1="740" y1="133" x2="740" y2="160" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#c4-a)"/>
+<rect x="690" y="160" width="100" height="36" rx="6" class="caja" style="fill:var(--card);stroke:var(--muted);stroke-width:1.5"/>
+<text x="740.0" y="174.5" class="t t-s t-b" text-anchor="middle">AES</text>
+<text x="740.0" y="189.5" class="t t-s t-b" text-anchor="middle">llave K</text>
+<line x1="740" y1="196" x2="740" y2="222" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#c4-a)"/>
+<rect x="700" y="222" width="80" height="28" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="740.0" y="240.0" class="t t-s t-b" text-anchor="middle">C₃</text>
+<line x1="104" y1="127" x2="188" y2="122" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#c4-m)"/>
+<text x="72" y="160" class="t t-xs t-m" text-anchor="middle">se elige al azar</text>
+<text x="72" y="173" class="t t-xs t-m" text-anchor="middle">y viaja con el cifrado</text>
+<line x1="20" y1="276" x2="880" y2="276" style="stroke:var(--muted);stroke-width:1.4" stroke-dasharray="4 4"/>
+<text x="20" y="296" class="t t-xs t-b" text-anchor="start" style="fill:var(--good)">DESCIFRAR</text>
+<rect x="40" y="414" width="64" height="30" rx="6" class="caja"/>
+<text x="72.0" y="433.0" class="t t-s t-b" text-anchor="middle">IV</text>
+<rect x="160" y="302" width="80" height="28" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="200.0" y="320.0" class="t t-s t-b" text-anchor="middle">C₁</text>
+<line x1="200" y1="330" x2="200" y2="350" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#c4-a)"/>
+<rect x="150" y="350" width="100" height="36" rx="6" class="caja" style="fill:var(--card);stroke:var(--muted);stroke-width:1.5"/>
+<text x="200.0" y="364.5" class="t t-s t-b" text-anchor="middle">AES⁻¹</text>
+<text x="200.0" y="379.5" class="t t-s t-b" text-anchor="middle">llave K</text>
+<line x1="200" y1="386" x2="200" y2="411" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#c4-a)"/>
+<circle cx="200" cy="422" r="11" class="caja"/>
+<line x1="192" y1="422" x2="208" y2="422" style="stroke:var(--muted);stroke-width:1.6"/>
+<line x1="200" y1="414" x2="200" y2="430" style="stroke:var(--muted);stroke-width:1.6"/>
+<line x1="200" y1="433" x2="200" y2="462" style="stroke:var(--good);stroke-width:1.8" marker-end="url(#c4-g)"/>
+<rect x="160" y="462" width="80" height="28" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="200.0" y="480.0" class="t t-s t-b" text-anchor="middle">P₁</text>
+<path d="M 240 316 H 335 V 422 H 458" style="stroke:var(--warm);stroke-width:1.8;fill:none" marker-end="url(#c4-w)"/>
+<rect x="430" y="302" width="80" height="28" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="470.0" y="320.0" class="t t-s t-b" text-anchor="middle">C₂</text>
+<line x1="470" y1="330" x2="470" y2="350" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#c4-a)"/>
+<rect x="420" y="350" width="100" height="36" rx="6" class="caja" style="fill:var(--card);stroke:var(--muted);stroke-width:1.5"/>
+<text x="470.0" y="364.5" class="t t-s t-b" text-anchor="middle">AES⁻¹</text>
+<text x="470.0" y="379.5" class="t t-s t-b" text-anchor="middle">llave K</text>
+<line x1="470" y1="386" x2="470" y2="411" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#c4-a)"/>
+<circle cx="470" cy="422" r="11" class="caja"/>
+<line x1="462" y1="422" x2="478" y2="422" style="stroke:var(--muted);stroke-width:1.6"/>
+<line x1="470" y1="414" x2="470" y2="430" style="stroke:var(--muted);stroke-width:1.6"/>
+<line x1="470" y1="433" x2="470" y2="462" style="stroke:var(--good);stroke-width:1.8" marker-end="url(#c4-g)"/>
+<rect x="430" y="462" width="80" height="28" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="470.0" y="480.0" class="t t-s t-b" text-anchor="middle">P₂</text>
+<path d="M 510 316 H 605 V 422 H 728" style="stroke:var(--warm);stroke-width:1.8;fill:none" marker-end="url(#c4-w)"/>
+<rect x="700" y="302" width="80" height="28" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="740.0" y="320.0" class="t t-s t-b" text-anchor="middle">C₃</text>
+<line x1="740" y1="330" x2="740" y2="350" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#c4-a)"/>
+<rect x="690" y="350" width="100" height="36" rx="6" class="caja" style="fill:var(--card);stroke:var(--muted);stroke-width:1.5"/>
+<text x="740.0" y="364.5" class="t t-s t-b" text-anchor="middle">AES⁻¹</text>
+<text x="740.0" y="379.5" class="t t-s t-b" text-anchor="middle">llave K</text>
+<line x1="740" y1="386" x2="740" y2="411" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#c4-a)"/>
+<circle cx="740" cy="422" r="11" class="caja"/>
+<line x1="732" y1="422" x2="748" y2="422" style="stroke:var(--muted);stroke-width:1.6"/>
+<line x1="740" y1="414" x2="740" y2="430" style="stroke:var(--muted);stroke-width:1.6"/>
+<line x1="740" y1="433" x2="740" y2="462" style="stroke:var(--good);stroke-width:1.8" marker-end="url(#c4-g)"/>
+<rect x="700" y="462" width="80" height="28" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="740.0" y="480.0" class="t t-s t-b" text-anchor="middle">P₃</text>
+<line x1="104" y1="429" x2="188" y2="422" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#c4-m)"/>
+<text x="880" y="512" class="t t-s t-m" text-anchor="end">La entrada del XOR es el cifrado anterior: así un bloque cifrado alterado estropea su bloque y cambia a medida el siguiente.</text>
+</svg></div><figcaption><b>CBC, cifrar y descifrar.</b> Arriba, cada bloque de texto claro se combina con XOR con el cifrado del bloque anterior (el primero, con el IV) y pasa por AES con la llave <span class="math">K</span>. Abajo, el camino inverso: cada cifrado pasa por AES al revés y se combina con el cifrado anterior. Las flechas rojas son la cadena que hace que dos bloques iguales ya no den cifrados iguales.</figcaption></figure><div class="prose"><p>CBC tiene dos propiedades que más tarde importan. Cifrar es secuencial (cada bloque necesita el cifrado del anterior), pero descifrar se puede hacer en paralelo, porque cada <span class="math">P_i</span> solo usa <span class="math">C_i</span> y <span class="math">C_{i-1}</span>, ambos ya conocidos. Y la propagación de errores es muy específica: si cambia un bit de <span class="math">C_i</span>, el bloque <span class="math">P_i</span> sale completamente revuelto (AES lo trata como entrada nueva) y el bloque siguiente <span class="math">P_{i+1}</span> sale idéntico salvo por <b>ese mismo bit</b> cambiado. Tener un bit de salida que Malorie controla con precisión, a costa de destrozar el bloque anterior, es lo que usan los ataques de las secciones 3 y 6.</p><p>El otro problema es el largo. CBC trabaja con bloques completos, así que el mensaje se completa con un <b>relleno</b> (<i>padding</i>). El estándar de facto es <b>PKCS#7</b> (<i>Public-Key Cryptography Standards</i>, estándares de criptografía de clave pública; <a href="https://www.rfc-editor.org/rfc/rfc5652" target="_blank" rel="noopener">RFC 5652</a>, de la serie <i>Request for Comments</i> de Internet, §6.3): si faltan <span class="math">n</span> bytes para completar el bloque, se agregan <span class="math">n</span> bytes con el valor <span class="math">n</span> (<code>01</code>, <code>02 02</code>, <code>03 03 03</code>…). Se agrega siempre, incluso cuando el mensaje ya mide un múltiplo de 16: el último byte debe poder leerse sin ambigüedad. <code>Paga $100 a Beto</code> mide 16 bytes, así que lleva detrás un bloque completo de relleno, 16 bytes con el valor <code>10</code>, y el cifrado en CBC mide 32 bytes más el IV.</p></div></section>
+<section><h2>El ataque de oráculo de relleno (Vaudenay, 2002)</h2><div class="prose"><p>Al descifrar, el receptor mira el último byte, comprueba que el relleno sea válido y lo quita. Hasta ahí, parece una tarea de limpieza. Serge Vaudenay publicó en 2002 (<a href="https://link.springer.com/chapter/10.1007/3-540-46035-7_35" target="_blank" rel="noopener">«Security Flaws Induced by CBC Padding», Eurocrypt 2002</a>) que, si un atacante puede saber si el relleno de un mensaje de su elección fue válido, puede descifrar cualquier bloque sin la llave.</p></div><div class="analogia"><b>Imagínalo así</b><p>Un oficinista revisa los formularios que le llegan y rechaza unos con «firma ilegible» y otros con «datos incorrectos». No te dice qué dice el formulario de nadie. Pero si los dos mensajes de error suenan distinto, puedes ir fabricando formularios cada vez más parecidos a uno ajeno y preguntar, uno por uno, «¿ahora la firma sí se lee?». Cada respuesta te dice un poco; juntas te dicen todo el contenido. Ese oficinista es el <b>oráculo</b> (<i>oracle</i>): cualquier pieza de un sistema que responde, con un solo bit, una pregunta sobre un secreto.</p></div><div class="prose"><p>El truco aprovecha la fórmula de descifrado: <span class="math">P_i = I_i \oplus C_{i-1}</span>, donde <span class="math">I_i = D_K(C_i)</span> es el <b>estado intermedio</b> que solo se conoce con la llave. Malorie quiere descubrir <span class="math">I</span> para el bloque <span class="math">C</span> que interceptó; el texto claro entonces es <span class="math">I</span> combinado con el bloque anterior real. Para eso envía al servidor un par (bloque anterior falso <span class="math">C'</span>, bloque real <span class="math">C</span>) y mira si el relleno de <span class="math">P' = I \oplus C'</span> es válido:</p><ol class="steps"><li><span>Pone en <span class="math">C'</span> todo ceros y prueba los 256 valores <span class="math">g</span> del último byte. Para exactamente uno, <span class="math">I_{15} \oplus g = \texttt{01}</span>, el relleno es válido y el servidor lo dice. Entonces <span class="math">I_{15} = g \oplus \texttt{01}</span>, y el último byte del texto claro es <span class="math">I_{15}</span> combinado con el último byte del bloque anterior <b>real</b>.</span></li><li><span>Para el penúltimo byte, fija el último byte de <span class="math">C'</span> en <span class="math">I_{15} \oplus \texttt{02}</span> (así el final de <span class="math">P'</span> es <code>02</code>), prueba los 256 valores del byte 14 hasta que el relleno <code>02 02</code> sea válido, y deduce <span class="math">I_{14}</span>.</span></li><li><span>Repite hasta el byte 0. Con un bloque de 16 bytes, son a lo sumo <span class="math">16 \times 256 = 4.096</span> consultas en vez de las <span class="math">2^{128}</span> de la fuerza bruta.</span></li></ol><p>(Hay un detalle fino en el paso 1: si el penúltimo byte de <span class="math">P'</span> resulta ser <code>02</code>, el valor <span class="math">g</span> que da <code>02</code> en el último byte también produce un relleno válido. Se descarta cambiando el byte 14 de <span class="math">C'</span> y repitiendo la consulta.)</p></div><figure class="fig fig-flujo" id="04-diagrama-3"><div class="lienzo"><svg viewBox="0 0 900 500" style="min-width:760px" role="img" aria-label="Ataque de oráculo de relleno contra CBC. Malorie envía al servidor de Beto un bloque anterior falso C prima, con un valor de prueba g en el último byte, junto al bloque cifrado real C. El servidor descifra, calcula D(C) XOR C prima y responde solo si el relleno PKCS7 es válido. Con 255 de los 256 valores responde relleno inválido; con uno responde válido, y entonces Malorie sabe que el último byte del estado intermedio vale g XOR 01 y, con el bloque anterior real, obtiene el último byte del texto claro. Luego repite con 02 02 para el penúltimo byte, y así hasta el primero." xmlns="http://www.w3.org/2000/svg"><defs><marker id="c4o-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="c4o-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="c4o-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="c4o-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">ORÁCULO DE RELLENO: CADA RESPUESTA «VÁLIDO / INVÁLIDO» REVELA UN BYTE</text>
+<rect x="35.0" y="40" width="190" height="44" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="130.0" y="58.5" class="t t-s t-b" text-anchor="middle">Malorie</text>
+<text x="130.0" y="73.5" class="t t-s t-b" text-anchor="middle">(atacante activa)</text>
+<line x1="130" y1="84" x2="130" y2="486" class="vida"/>
+<rect x="335.0" y="40" width="190" height="44" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="430.0" y="58.5" class="t t-s t-b" text-anchor="middle">Servidor de Beto</text>
+<text x="430.0" y="73.5" class="t t-s t-b" text-anchor="middle">(descifra con la llave K)</text>
+<line x1="430" y1="84" x2="430" y2="486" class="vida"/>
+<rect x="660" y="44" width="220" height="40" rx="6" class="caja" stroke-dasharray="5 4"/>
+<text x="770.0" y="60.5" class="t t-s" text-anchor="middle">Lo que Malorie no tiene:</text>
+<text x="770.0" y="75.5" class="t t-s" text-anchor="middle">la llave K</text>
+<line x1="130" y1="128" x2="430" y2="128" style="stroke:var(--warm);stroke-width:1.8" marker-end="url(#c4o-w)"/>
+<text x="280" y="120" class="t t-s" text-anchor="middle" style="fill:var(--warm)">① C′ = 00…00 g  +  C (el bloque real)</text>
+<rect x="500" y="142" width="190" height="34" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="595.0" y="156.5" class="t t-xs" text-anchor="middle">② descifra: P′ = D(C) ⊕ C′</text>
+<text x="595.0" y="169.5" class="t t-xs" text-anchor="middle">y mira el relleno</text>
+<line x1="430" y1="196" x2="130" y2="196" style="stroke:var(--muted);stroke-width:1.8" stroke-dasharray="5 4" marker-end="url(#c4o-m)"/>
+<text x="280" y="188" class="t t-s" text-anchor="middle">③ «relleno inválido» (255 de 256 valores)</text>
+<line x1="130" y1="236" x2="430" y2="236" style="stroke:var(--warm);stroke-width:1.8" marker-end="url(#c4o-w)"/>
+<text x="280" y="228" class="t t-s" text-anchor="middle" style="fill:var(--warm)">④ prueba con otro g</text>
+<line x1="430" y1="262" x2="130" y2="262" style="stroke:var(--good);stroke-width:1.8" marker-end="url(#c4o-g)"/>
+<text x="280" y="254" class="t t-s" text-anchor="middle" style="fill:var(--good)">⑤ «relleno válido» para un solo g</text>
+<rect x="40" y="292" width="820" height="86" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="60" y="314" class="t t-s" text-anchor="start">Si el relleno es válido, el último byte de P′ vale 01, así que  D(C)[15] ⊕ g = 01  y  I[15] = g ⊕ 01  (el estado intermedio I = D(C)).</text>
+<text x="60" y="334" class="t t-s" text-anchor="start">El texto claro real es P[15] = I[15] ⊕ C_anterior[15]. Malorie nunca vio K: solo vio «válido» o «inválido».</text>
+<text x="60" y="354" class="t t-s" text-anchor="start">Para el byte 14 fija el último byte de C′ en I[15] ⊕ 02, prueba g hasta que el relleno 02 02 sea válido, y así hasta el byte 0.</text>
+<rect x="40" y="396" width="820" height="84" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="60" y="418" class="t t-s" text-anchor="start">Costo: a lo sumo 256 consultas por byte, es decir unas 16 × 128 ≈ 2 000 de media para un bloque de 16 bytes (el laboratorio lo mide).</text>
+<text x="60" y="438" class="t t-s" text-anchor="start">Fuerza bruta sobre el mismo bloque: 2¹²⁸. El «oráculo» es cualquier diferencia observable: un mensaje de error, un código HTTP, un tiempo de respuesta.</text>
+<text x="60" y="458" class="t t-s" text-anchor="start">Defensa: no descifrar nada que no haya pasado la autenticación (cifrar y luego autenticar, o AEAD).</text>
+</svg></div><figcaption><b>El oráculo de relleno, consulta a consulta.</b> Malorie manda al servidor de Beto un bloque anterior falso (ceros y un valor de prueba <span class="math">g</span> al final) y el bloque cifrado real. El servidor descifra y responde, directa o indirectamente, si el relleno era válido. De 256 valores, 255 dan «inválido» y uno «válido»; ese uno revela el último byte del estado intermedio, y con el bloque anterior real, el del texto claro. Se repite hacia la izquierda con <code>02 02</code>, <code>03 03 03</code>… hasta el byte 0.</figcaption></figure><div class="prose"><p>Lo que importa es qué cuenta como «oráculo». Un mensaje de error distinto, un código <b>HTTP</b> (<i>Hypertext Transfer Protocol</i>, protocolo de transferencia de hipertexto) 500 en vez de 403, o simplemente una respuesta que tarda unos microsegundos más cuando el relleno es válido: todas son una diferencia observable. Duong y Rizzo mostraron en 2010 que el <i>framework</i> web ASP.NET tenía un oráculo así en sus cookies y parámetros cifrados, y llegaron a descargar el archivo de configuración de aplicaciones reales (<a href="https://learn.microsoft.com/en-us/security-updates/securitybulletins/2010/ms10-070" target="_blank" rel="noopener">MS10-070</a>, <b>CVE</b>-2010-3332, de <i>Common Vulnerabilities and Exposures</i>, el catálogo público de vulnerabilidades). En 2013, el ataque <i>Lucky Thirteen</i> (AlFardan y Paterson) recuperó texto de TLS a partir de diferencias de tiempo de unos pocos microsegundos al verificar el <b>MAC</b> (<i>Message Authentication Code</i>, código de autenticación de mensaje, la etiqueta del capítulo 5), y en 2014 <b>POODLE</b> (<i>Padding Oracle On Downgraded Legacy Encryption</i>) explotó que <b>SSL</b> 3.0 (<i>Secure Sockets Layer</i>, capa de conexión segura, el antecesor de TLS) no cubre el relleno con el MAC. TLS 1.3 eliminó todas las suites CBC.</p></div><div class="lab" id="04-lab-2"><div class="lab-title"><span class="tag">Laboratorio</span><h3>Oráculo de relleno: descifra un mensaje CBC byte a byte preguntando solo si el relleno es válido</h3></div><p class="hint">Malorie ataca el bloque <code>Paga $100 a Beto</code> sin conocer la llave del servidor. Pulsa «Una consulta» para ver una consulta a la vez, «Terminar este byte» para completar una posición y «Descifrar el bloque» para ver el total (con estos datos son 3.054 consultas para el bloque 1 y 2.259 para el bloque de relleno). Mira cómo la tabla se llena de derecha a izquierda y cuántas consultas gasta cada posición. Después cambia el servidor al que verifica una etiqueta (MAC) antes de mirar el relleno: Malorie ya no aprende nada.</p><style>
+[id="04-lab-2"] .cr4l2-caja{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px;min-width:0;margin-top:12px}
+[id="04-lab-2"] .cr4l2-rot{font:700 .7rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin:0 0 6px}
+[id="04-lab-2"] .cr4l2-esc{overflow-x:auto}
+[id="04-lab-2"] .cr4l2-tbl{border-collapse:collapse;font:500 .78rem var(--f-mono);min-width:640px;width:100%}
+[id="04-lab-2"] .cr4l2-tbl th,[id="04-lab-2"] .cr4l2-tbl td{border:1px solid var(--line);padding:3px 2px;text-align:center;min-width:34px}
+[id="04-lab-2"] .cr4l2-tbl th{font:600 .68rem var(--f-display);color:var(--muted);background:var(--paper)}
+[id="04-lab-2"] .cr4l2-tbl th.f{text-align:left;padding-left:6px;min-width:120px}
+[id="04-lab-2"] .cr4l2-tbl td.hec{background:var(--good-soft);color:var(--ink)}
+[id="04-lab-2"] .cr4l2-tbl td.act{background:var(--warm-soft);outline:2px solid var(--warm);outline-offset:-2px}
+[id="04-lab-2"] .cr4l2-tbl td.txt{font-weight:700}
+[id="04-lab-2"] .cr4l2-barras{display:flex;align-items:flex-end;gap:3px;height:70px;border-bottom:1px solid var(--line);padding-top:4px}
+[id="04-lab-2"] .cr4l2-barras i{flex:1;min-width:6px;background:var(--accent);border-radius:2px 2px 0 0;display:block}
+[id="04-lab-2"] .cr4l2-barras i.v{background:transparent}
+[id="04-lab-2"] .cr4l2-ej{display:flex;justify-content:space-between;font:500 .66rem var(--f-mono);color:var(--muted);margin-bottom:6px}
+[id="04-lab-2"] .cr4l2-q{font:500 .8rem var(--f-mono);margin:4px 0;overflow-wrap:anywhere}
+[id="04-lab-2"] .cr4l2-q b.ok{color:var(--good)}
+[id="04-lab-2"] .cr4l2-q b.no{color:var(--warm)}
+[id="04-lab-2"] .cr4l2-q mark{background:var(--warm-soft);color:var(--ink);padding:0 2px;border-radius:3px}
+</style>
+<div class="opciones">
+  <label>Qué bloque ataca Malorie
+    <select id="cr4l2-blq"><option value="0" selected>Bloque 1: «Paga $100 a Beto» (el anterior es el IV)</option><option value="1">Bloque 2: el relleno (el anterior es el bloque 1)</option></select>
+  </label>
+  <label>Cómo responde el servidor de Beto
+    <select id="cr4l2-srv"><option value="vuln" selected>Distingue «relleno inválido» de lo demás</option><option value="mac">Verifica primero la etiqueta (MAC): siempre el mismo error</option></select>
+  </label>
+</div>
+<div class="btns" role="group" aria-label="Pasos del ataque">
+  <button type="button" class="primary" id="cr4l2-uno">Una consulta</button>
+  <button type="button" id="cr4l2-byte">Terminar este byte</button>
+  <button type="button" id="cr4l2-todo">Descifrar el bloque</button>
+  <button type="button" id="cr4l2-rs">Reiniciar</button>
+</div>
+<div class="cr4l2-caja"><span class="cr4l2-rot">Lo que Malorie va aprendiendo, de derecha a izquierda</span>
+  <div class="cr4l2-esc"><table class="cr4l2-tbl" id="cr4l2-tbl" aria-label="Estado del ataque por posición del bloque"></table></div>
+  <p class="cr4l2-q" id="cr4l2-q"></p>
+</div>
+<div class="cr4l2-caja"><span class="cr4l2-rot">Consultas que costó cada posición (la escala llega a 257)</span>
+  <div class="cr4l2-barras" id="cr4l2-barras" aria-hidden="true"></div>
+  <div class="cr4l2-ej" aria-hidden="true"><span>posición 0</span><span>posición 15</span></div>
+</div>
+<div class="readout texto" id="cr4l2-out" aria-live="polite"><span>Cargando…</span></div>
+<p class="hint">El servidor de Beto descifra con la llave <code>clave-del-server</code> (que Malorie no conoce), mira solo si el relleno PKCS#7 del último bloque es válido y responde «sí» o «no». Con eso basta: Malorie arma bloques «anteriores» falsos y deduce el estado intermedio <code>I = D(C)</code> de AES byte por byte; el texto claro es <code>P = I ⊕ anterior</code>, con el bloque anterior verdadero. Aquí el IV es <code>b0b1…bf</code> y el mensaje es <code>Paga $100 a Beto</code>, de 16 bytes: PKCS#7 le agrega un bloque entero de relleno (<code>10</code> repetido 16 veces). La llamada al servidor es una simulación local: Malorie ataca solo el esquema de juguete de este laboratorio.</p></div><div class="prose"><p>Observa dos cosas en el laboratorio. La primera, que el costo es <b>lineal</b>, no exponencial: 16 bytes × hasta 256 valores. La segunda, que la defensa no está en esconder el mensaje de error, sino en <b>no descifrar</b> nada que no haya pasado una verificación de autenticidad. Si el servidor comprueba un MAC sobre el cifrado antes de tocar el relleno (cifrar y luego autenticar), todo bloque falsificado se rechaza igual, y no hay oráculo que consultar.</p></div><div class="practica"><div class="practica-title"><span class="tag">En la terminal</span><h3>Resuelve el reto 17 de Cryptopals: el oráculo de relleno de CBC</h3></div><p>El reto <a href="https://cryptopals.com/sets/3/challenges/17" target="_blank" rel="noopener">«The CBC padding oracle»</a>, del conjunto 3, no pide cuenta ni registro. Tú escribes el servidor de juguete (cifrar y un oráculo que solo dice «relleno válido: sí o no») y el atacante que descifra con él. Guarda las diez cadenas en base64 que da la página, una por línea, en <code>textos17.txt</code>. Este esqueleto del lado del servidor, <code>oraculo.py</code>, usa la biblioteca <code>cryptography</code>; el ataque es lo que escribes tú, siguiendo los pasos de esta sección. Con el entorno virtual activo (el de la práctica anterior), guarda este archivo como <code>oraculo.py</code>:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">import base64</span>
+<span class="ln">import os</span>
+<span class="ln">import random</span>
+<span class="ln"></span>
+<span class="ln">from cryptography.hazmat.primitives import padding</span>
+<span class="ln">from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes</span>
+<span class="ln"></span>
+<span class="ln">LLAVE = os.urandom(16)</span>
+<span class="ln">TEXTOS = [base64.b64decode(s) for s in open("textos17.txt").read().split()]</span>
+<span class="ln"></span>
+<span class="ln">def cifrar():</span>
+<span class="ln">    """Elige uno de los textos al azar y devuelve (iv, cifrado)."""</span>
+<span class="ln">    texto = random.choice(TEXTOS)</span>
+<span class="ln">    relleno = padding.PKCS7(128).padder()</span>
+<span class="ln">    claro = relleno.update(texto) + relleno.finalize()</span>
+<span class="ln">    iv = os.urandom(16)</span>
+<span class="ln">    e = Cipher(algorithms.AES(LLAVE), modes.CBC(iv)).encryptor()</span>
+<span class="ln">    return iv, e.update(claro) + e.finalize()</span>
+<span class="ln"></span>
+<span class="ln">def oraculo(iv, cifrado):</span>
+<span class="ln">    """True si el relleno PKCS#7 es válido al descifrar; es lo único que el atacante ve."""</span>
+<span class="ln">    d = Cipher(algorithms.AES(LLAVE), modes.CBC(iv)).decryptor()</span>
+<span class="ln">    claro = d.update(cifrado) + d.finalize()</span>
+<span class="ln">    try:</span>
+<span class="ln">        u = padding.PKCS7(128).unpadder()</span>
+<span class="ln">        u.update(claro)</span>
+<span class="ln">        u.finalize()</span>
+<span class="ln">        return True</span>
+<span class="ln">    except ValueError:</span>
+<span class="ln">        return False</span></code></pre><button type="button" class="ver-todo" aria-expanded="false">Ver las 30 líneas</button><button type="button" class="copiar copiar-todo">Copiar</button></div><p>Escribe <code>atacar(iv, cifrado)</code>, que solo puede llamar a <code>oraculo</code>, y haz que cuente cuántas consultas gasta por byte y en total. Guárdalo en <code>ataque17.py</code>, junto a <code>oraculo.py</code>, con esta estructura:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">from oraculo import cifrar, oraculo</span>
+<span class="ln"></span>
+<span class="ln">def atacar(iv, cifrado):</span>
+<span class="ln">    ...  # tu código: solo puede llamar a oraculo(iv_falso, bloque)</span>
+<span class="ln"></span>
+<span class="ln">iv, c = cifrar()</span>
+<span class="ln">print(atacar(iv, c))</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>Corre el ataque (en Windows, si <code>python</code> no existe, usa <code>py</code>):</p><div class="cmds"><div class="cmd-panel" data-so="win mac linux"><div class="cmd-l"><code>python ataque17.py</code><button type="button" class="copiar">Copiar</button></div></div></div><p>Cuando descifres el primer bloque, comprueba que sale una de las diez frases (los renglones empiezan por <code>000000</code>…).</p><p><b>Qué observar:</b> la cantidad de consultas por byte. Con valores probados de 0 a 255 deberías ver unas 128 de media (el máximo es 256, más una consulta de comprobación en el último byte), y un total de unos 2.000 por bloque: el mismo orden que mide el laboratorio. Si tu atacante se atasca justo en el último byte, es el falso positivo <code>02 02</code> del detalle de arriba.</p></div></section>
+<section><h2>CTR: el cifrado de bloque convertido en cifrado de flujo</h2><div class="prose"><p>El oráculo, el relleno y la secuencialidad nacen de un mismo origen: en CBC el texto claro <b>entra</b> a AES. <b>CTR</b> da la vuelta a la idea: AES nunca ve el mensaje. Cifra un contador que crece y usa el resultado como una <b>clave de flujo</b> (<i>keystream</i>) que se combina con el texto claro con un XOR, igual que el cifrado de flujo del capítulo 3, solo que con AES de generador:</p><div class="math-display">C_i = P_i \oplus E_K(N \,\|\, i).</div></div><div class="analogia"><b>Imagínalo así</b><p>Imagina una imprenta que fabrica una página de ruido distinta por cada número de página que le das: la página 0, la 1, la 2. Para ocultar un mensaje le pones encima, letra por letra, la página de ruido correspondiente. Quien tenga la imprenta y el número de página, reimprime el ruido y lo quita. Quien no la tenga ve solo ruido.</p></div><div class="prose"><p><span class="math">N</span> es el <i>nonce</i> (<i>number used once</i>, número que se usa una sola vez): un valor, único por cada mensaje y cada llave, que se junta con un contador de bloques. El estándar actual de AES-GCM (modo autenticado de la sección siguiente) y de TLS usa 12 bytes de nonce y 4 de contador; algunas interfaces usan un bloque contador de 16 bytes que se incrementa entero. Como cada bloque de clave de flujo sale de un contador distinto, CTR no necesita relleno, no encadena nada, se calcula en paralelo y permite saltar a cualquier posición del mensaje (útil para cifrar discos y archivos grandes). Además, solo usa AES en su sentido de cifrar: el descifrado es literalmente la misma operación. Con AES como función pseudoaleatoria (capítulo 2) y un par (nonce, contador) que no se repite jamás, CTR es seguro frente a IND-CPA.</p></div><figure class="fig fig-flujo" id="04-diagrama-4"><div class="lienzo"><svg viewBox="0 0 900 420" style="min-width:760px" role="img" aria-label="CTR (Counter). Para cada bloque se cifra con AES un bloque contador formado por el nonce y un número que crece, 0, 1, 2; el resultado es la clave de flujo, que se combina con XOR con el bloque de texto claro para dar el bloque cifrado. Descifrar es la misma operación. Los bloques son independientes y se pueden calcular en paralelo." xmlns="http://www.w3.org/2000/svg"><defs><marker id="ct4-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="ct4-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="ct4-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="ct4-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">CTR: AES GENERA UNA CLAVE DE FLUJO A PARTIR DE UN CONTADOR</text>
+<rect x="60" y="56" width="780" height="30" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="450.0" y="75.0" class="t t-s t-mono" text-anchor="middle">bloque contador = nonce (12 bytes, único por mensaje y llave) + contador de 4 bytes: 0, 1, 2, …</text>
+<rect x="130" y="104" width="140" height="30" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="200.0" y="123.0" class="t t-s t-mono" text-anchor="middle">nonce + 0</text>
+<line x1="200" y1="134" x2="200" y2="158" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#ct4-a)"/>
+<rect x="150" y="158" width="100" height="36" rx="6" class="caja" style="fill:var(--card);stroke:var(--muted);stroke-width:1.5"/>
+<text x="200.0" y="172.5" class="t t-s t-b" text-anchor="middle">AES</text>
+<text x="200.0" y="187.5" class="t t-s t-b" text-anchor="middle">llave K</text>
+<line x1="200" y1="194" x2="200" y2="226" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#ct4-a)"/>
+<text x="212" y="214" class="t t-xs t-m" text-anchor="start">clave de flujo</text>
+<circle cx="200" cy="238" r="11" class="caja"/>
+<line x1="192" y1="238" x2="208" y2="238" style="stroke:var(--muted);stroke-width:1.6"/>
+<line x1="200" y1="230" x2="200" y2="246" style="stroke:var(--muted);stroke-width:1.6"/>
+<path d="M 90 238 H 188" style="stroke:var(--muted);stroke-width:1.8;fill:none" marker-end="url(#ct4-m)"/>
+<line x1="200" y1="249" x2="200" y2="296" style="stroke:var(--warm);stroke-width:1.8" marker-end="url(#ct4-w)"/>
+<rect x="160" y="296" width="80" height="30" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="200.0" y="315.0" class="t t-s t-b" text-anchor="middle">C₁</text>
+<rect x="400" y="104" width="140" height="30" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="470.0" y="123.0" class="t t-s t-mono" text-anchor="middle">nonce + 1</text>
+<line x1="470" y1="134" x2="470" y2="158" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#ct4-a)"/>
+<rect x="420" y="158" width="100" height="36" rx="6" class="caja" style="fill:var(--card);stroke:var(--muted);stroke-width:1.5"/>
+<text x="470.0" y="172.5" class="t t-s t-b" text-anchor="middle">AES</text>
+<text x="470.0" y="187.5" class="t t-s t-b" text-anchor="middle">llave K</text>
+<line x1="470" y1="194" x2="470" y2="226" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#ct4-a)"/>
+<text x="482" y="214" class="t t-xs t-m" text-anchor="start">clave de flujo</text>
+<circle cx="470" cy="238" r="11" class="caja"/>
+<line x1="462" y1="238" x2="478" y2="238" style="stroke:var(--muted);stroke-width:1.6"/>
+<line x1="470" y1="230" x2="470" y2="246" style="stroke:var(--muted);stroke-width:1.6"/>
+<path d="M 360 238 H 458" style="stroke:var(--muted);stroke-width:1.8;fill:none" marker-end="url(#ct4-m)"/>
+<line x1="470" y1="249" x2="470" y2="296" style="stroke:var(--warm);stroke-width:1.8" marker-end="url(#ct4-w)"/>
+<rect x="430" y="296" width="80" height="30" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="470.0" y="315.0" class="t t-s t-b" text-anchor="middle">C₂</text>
+<rect x="670" y="104" width="140" height="30" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="740.0" y="123.0" class="t t-s t-mono" text-anchor="middle">nonce + 2</text>
+<line x1="740" y1="134" x2="740" y2="158" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#ct4-a)"/>
+<rect x="690" y="158" width="100" height="36" rx="6" class="caja" style="fill:var(--card);stroke:var(--muted);stroke-width:1.5"/>
+<text x="740.0" y="172.5" class="t t-s t-b" text-anchor="middle">AES</text>
+<text x="740.0" y="187.5" class="t t-s t-b" text-anchor="middle">llave K</text>
+<line x1="740" y1="194" x2="740" y2="226" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#ct4-a)"/>
+<text x="752" y="214" class="t t-xs t-m" text-anchor="start">clave de flujo</text>
+<circle cx="740" cy="238" r="11" class="caja"/>
+<line x1="732" y1="238" x2="748" y2="238" style="stroke:var(--muted);stroke-width:1.6"/>
+<line x1="740" y1="230" x2="740" y2="246" style="stroke:var(--muted);stroke-width:1.6"/>
+<path d="M 630 238 H 728" style="stroke:var(--muted);stroke-width:1.8;fill:none" marker-end="url(#ct4-m)"/>
+<line x1="740" y1="249" x2="740" y2="296" style="stroke:var(--warm);stroke-width:1.8" marker-end="url(#ct4-w)"/>
+<rect x="700" y="296" width="80" height="30" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="740.0" y="315.0" class="t t-s t-b" text-anchor="middle">C₃</text>
+<rect x="76" y="224" width="62" height="28" rx="6" class="caja"/>
+<text x="107.0" y="242.0" class="t t-s t-b" text-anchor="middle">P₁</text>
+<rect x="346" y="224" width="62" height="28" rx="6" class="caja"/>
+<text x="377.0" y="242.0" class="t t-s t-b" text-anchor="middle">P₂</text>
+<rect x="616" y="224" width="62" height="28" rx="6" class="caja"/>
+<text x="647.0" y="242.0" class="t t-s t-b" text-anchor="middle">P₃</text>
+<rect x="60" y="352" width="780" height="50" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="450" y="374" class="t t-s" text-anchor="middle">Descifrar es idéntico: C ⊕ clave de flujo = P. Los bloques no dependen unos de otros (se calculan en paralelo)</text>
+<text x="450" y="389" class="t t-s" text-anchor="middle">y no hay relleno: el último bloque puede ser corto. Pero repetir nonce con la misma llave repite la clave de flujo.</text>
+</svg></div><figcaption><b>CTR, bloque a bloque.</b> El bloque contador (nonce más número de bloque: 0, 1, 2…) pasa por AES con la llave <span class="math">K</span> y produce la clave de flujo; esta se combina con XOR con el bloque de texto claro para dar el cifrado. Descifrar es idéntico. Los bloques no dependen unos de otros y no hay relleno.</figcaption></figure><div class="prose"><p>Todo el modo descansa en esa frase condicional: «un par (nonce, contador) que no se repite jamás».</p></div></section>
+<section><h2>Repetir el <i>nonce</i>: el error que lo rompe todo</h2><div class="prose"><p>Si Alicia cifra dos mensajes con la misma llave y el mismo nonce, la clave de flujo es idéntica. Combina los dos cifrados con XOR y la clave de flujo se cancela:</p><div class="math-display">C_1 \oplus C_2 = (P_1 \oplus KS) \oplus (P_2 \oplus KS) = P_1 \oplus P_2.</div><p>Es exactamente la falla de la libreta de un solo uso usada dos veces del <a href="02-seguridad-demostrable.html">capítulo 2</a>. Eva no recupera la clave, recupera algo casi tan bueno: el XOR de los dos mensajes. Si conoce uno (por ejemplo, porque sabe que todos los pagos empiezan con <code>Paga $</code>, o porque es un encabezado de archivo estándar), obtiene el otro al instante. Y si no conoce ninguno, el texto en español tiene tanta estructura (espacios, letras frecuentes) que probar palabras probables en cada posición (<i>crib dragging</i>) separa los dos mensajes.</p></div><figure class="fig fig-flujo" id="04-diagrama-6"><div class="lienzo"><svg viewBox="0 0 900 440" style="min-width:760px" role="img" aria-label="Reutilizar el nonce en CTR: con la misma llave y el mismo nonce, la clave de flujo KS es idéntica para dos mensajes. Alicia cifra Paga $100 a Beto y La clave es 4071 con la misma KS. Eva combina con XOR los dos cifrados: la clave de flujo se cancela y queda M1 XOR M2. Si Eva conoce M1, obtiene M2 completo." xmlns="http://www.w3.org/2000/svg"><defs><marker id="n4-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="n4-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="n4-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="n4-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">NONCE REPETIDO: LA CLAVE DE FLUJO SE CANCELA Y QUEDA M₁ ⊕ M₂</text>
+<rect x="300" y="50" width="300" height="40" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="450.0" y="67.0" class="t t-s" text-anchor="middle">clave de flujo KS = AES(K, nonce + contador)</text>
+<text x="450.0" y="81.0" class="t t-s" text-anchor="middle">(la misma para los dos mensajes)</text>
+<rect x="40" y="150" width="170" height="36" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="125.0" y="172.0" class="t t-xs t-mono" text-anchor="middle">M₁ = Paga $100 a Beto</text>
+<rect x="40" y="230" width="170" height="36" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="125.0" y="252.0" class="t t-xs t-mono" text-anchor="middle">M₂ = La clave es 4071</text>
+<circle cx="290" cy="168" r="11" class="caja"/>
+<line x1="282" y1="168" x2="298" y2="168" style="stroke:var(--muted);stroke-width:1.6"/>
+<line x1="290" y1="160" x2="290" y2="176" style="stroke:var(--muted);stroke-width:1.6"/>
+<circle cx="290" cy="248" r="11" class="caja"/>
+<line x1="282" y1="248" x2="298" y2="248" style="stroke:var(--muted);stroke-width:1.6"/>
+<line x1="290" y1="240" x2="290" y2="256" style="stroke:var(--muted);stroke-width:1.6"/>
+<line x1="210" y1="168" x2="278" y2="168" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#n4-m)"/>
+<line x1="210" y1="248" x2="278" y2="248" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#n4-m)"/>
+<path d="M 450 90 V 130 H 290 V 157" style="stroke:var(--accent);stroke-width:1.8;fill:none" marker-end="url(#n4-a)"/>
+<path d="M 450 90 V 208 H 290 V 237" style="stroke:var(--accent);stroke-width:1.8;fill:none" marker-end="url(#n4-a)"/>
+<line x1="302" y1="168" x2="380" y2="168" style="stroke:var(--warm);stroke-width:1.8" marker-end="url(#n4-w)"/>
+<line x1="302" y1="248" x2="380" y2="248" style="stroke:var(--warm);stroke-width:1.8" marker-end="url(#n4-w)"/>
+<rect x="380" y="150" width="100" height="36" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="430.0" y="164.5" class="t t-xs t-mono" text-anchor="middle">C₁</text>
+<text x="430.0" y="179.5" class="t t-xs t-mono" text-anchor="middle">26ad857a…</text>
+<rect x="380" y="230" width="100" height="36" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="430.0" y="244.5" class="t t-xs t-mono" text-anchor="middle">C₂</text>
+<text x="430.0" y="259.5" class="t t-xs t-mono" text-anchor="middle">3aadc278…</text>
+<text x="430" y="300" class="t t-xs t-m" text-anchor="middle">lo que viaja por la red (Eva lo ve)</text>
+<line x1="480" y1="168" x2="560" y2="198" style="stroke:var(--warm);stroke-width:1.8" marker-end="url(#n4-w)"/>
+<line x1="480" y1="248" x2="560" y2="218" style="stroke:var(--warm);stroke-width:1.8" marker-end="url(#n4-w)"/>
+<circle cx="575" cy="208" r="11" class="caja"/>
+<line x1="567" y1="208" x2="583" y2="208" style="stroke:var(--muted);stroke-width:1.6"/>
+<line x1="575" y1="200" x2="575" y2="216" style="stroke:var(--muted);stroke-width:1.6"/>
+<line x1="587" y1="208" x2="640" y2="208" style="stroke:var(--warm);stroke-width:1.8" marker-end="url(#n4-w)"/>
+<rect x="640" y="184" width="220" height="48" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="750.0" y="204.5" class="t t-s t-b" text-anchor="middle">C₁ ⊕ C₂ = M₁ ⊕ M₂</text>
+<text x="750.0" y="219.5" class="t t-s t-b" text-anchor="middle">(KS desaparece)</text>
+<rect x="40" y="332" width="820" height="86" rx="6" class="caja"/>
+<text x="60" y="354" class="t t-s" text-anchor="start">Eva conoce el formato «Paga $100 a Beto» (M₁) y calcula  M₂ = (C₁ ⊕ C₂) ⊕ M₁ = «La clave es 4071». Sin tocar la llave.</text>
+<text x="60" y="374" class="t t-s" text-anchor="start">Con texto en español, aunque no conozca ninguno de los dos, el «crib dragging» (probar palabras probables) los separa a ambos.</text>
+<text x="60" y="394" class="t t-s" text-anchor="start">Es la misma falla de la libreta de un solo uso usada dos veces (cap. 2). AES-GCM con nonce repetido es peor: además delata la llave de autenticación.</text>
+</svg></div><figcaption><b>Nonce repetido en CTR.</b> La clave de flujo <span class="math">KS</span> sale de la llave y del nonce, así que es la misma para los dos mensajes. Alicia cifra <code>Paga $100 a Beto</code> y <code>La clave es 4071</code>; Eva combina los dos cifrados, <span class="math">KS</span> desaparece y queda <span class="math">M_1 \oplus M_2</span>. Si conoce <span class="math">M_1</span>, calcula <span class="math">M_2</span>.</figcaption></figure><div class="prose"><p>Esto no es un error de principiante. Las redes Wi-Fi con <b>WEP</b> (<i>Wired Equivalent Privacy</i>, privacidad equivalente a la cableada; usa el cifrado de flujo RC4 con un vector de 24 bits, que por la paradoja del cumpleaños se repite ya a los pocos miles de paquetes, unos 5.000) cayeron así y también por los sesgos de RC4. En 2017, el ataque <b>KRACK</b> (<i>Key Reinstallation Attack</i>, ataque de reinstalación de llave; Vanhoef y Piessens) engañó a un dispositivo <b>WPA2</b> (<i>Wi-Fi Protected Access 2</i>, acceso protegido a Wi-Fi 2) para que reinstalara una llave ya usada y reiniciara su contador de paquetes: mismo nonce, misma clave de flujo (<a href="https://www.krackattacks.com/" target="_blank" rel="noopener">krackattacks.com</a>). Y en 2016 investigadores encontraron servidores <b>HTTPS</b> (<i>HTTP Secure</i>, HTTP sobre TLS) que repetían el nonce de AES-GCM (<i>Galois/Counter Mode</i>, que se explica abajo), lo que permite falsificar mensajes (<a href="https://eprint.iacr.org/2016/475" target="_blank" rel="noopener">«Nonce-Disrespecting Adversaries»</a>). El segundo experimento del laboratorio de la sección siguiente reproduce el caso del mensaje conocido.</p><p>¿Cómo se elige un nonce que no se repita? Hay tres estrategias. Un <b>contador</b> por llave (cada mensaje, +1) no repite nunca, pero exige guardar el estado de forma fiable: un respaldo restaurado o dos servidores con la misma llave lo rompen. Un <b>nonce aleatorio</b> de 96 bits no necesita estado, pero por la paradoja del cumpleaños (capítulo 5), el NIST limita a <span class="math">2^{32}</span> cifrados por llave cuando el nonce es aleatorio. Y los <b>nonces largos</b>, como los 192 bits de XChaCha20-Poly1305, hacen aleatorio y seguro lo que con 96 bits es arriesgado. Para quien no pueda garantizar la unicidad existen los modos resistentes al mal uso del nonce, como AES-GCM-SIV (<i>synthetic initialization vector</i>, vector de inicialización sintético; <a href="https://www.rfc-editor.org/rfc/rfc8452" target="_blank" rel="noopener">RFC 8452</a>).</p></div></section>
+<section><h2>Cifrar no es autenticar: maleabilidad</h2><div class="prose"><p>Aun con el nonce perfecto, CTR tiene un problema distinto. Cifrar protege el <b>secreto</b>, no la <b>integridad</b>: Eva no puede leer el mensaje, pero Malorie puede cambiarlo, y Beto no tiene forma de enterarse. La razón es la misma que hace tan cómodo a CTR: el cifrado es un XOR con una clave de flujo, y un XOR es lineal. Si Malorie sabe que el byte de índice 6 de <code>Paga $100 a Beto</code> es <code>1</code> (0x31) y quiere un <code>9</code> (0x39), combina el byte 6 del cifrado con <span class="math">\Delta = \texttt{31} \oplus \texttt{39} = \texttt{08}</span>, y Beto, al descifrar, calcula <span class="math">(C \oplus \Delta) \oplus KS = P \oplus \Delta</span>. Sin tocar ni conocer la llave, el pago pasó de 100 a 900. A esta propiedad, que lo cifrado se pueda modificar de forma predecible, se le llama <b>maleabilidad</b> (<i>malleability</i>).</p></div><figure class="fig fig-comparacion" id="04-diagrama-5"><div class="lienzo"><svg viewBox="0 0 900 430" style="min-width:760px" role="img" aria-label="Maleabilidad de CTR: Malorie no conoce la llave pero sabe que el byte de índice 6 del mensaje es el carácter 1 (0x31) y quiere un 9 (0x39). Hace XOR del byte 6 del texto cifrado con 0x31 XOR 0x39 = 0x08, de 05 a 0d, deja el resto igual, y Beto descifra Paga $900 a Beto sin que nada lo detecte." xmlns="http://www.w3.org/2000/svg"><defs><marker id="m4-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="m4-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="m4-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="m4-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">MALEABILIDAD DE CTR: UN XOR EN EL CIFRADO ES EL MISMO XOR EN EL TEXTO CLARO</text>
+<text x="184" y="60" class="t t-xs t-m" text-anchor="end">índice</text>
+<text x="211.0" y="60" class="t t-xs t-m" text-anchor="middle">0</text>
+<text x="253.0" y="60" class="t t-xs t-m" text-anchor="middle">1</text>
+<text x="295.0" y="60" class="t t-xs t-m" text-anchor="middle">2</text>
+<text x="337.0" y="60" class="t t-xs t-m" text-anchor="middle">3</text>
+<text x="379.0" y="60" class="t t-xs t-m" text-anchor="middle">4</text>
+<text x="421.0" y="60" class="t t-xs t-m" text-anchor="middle">5</text>
+<text x="463.0" y="60" class="t t-xs t-m" text-anchor="middle">6</text>
+<text x="505.0" y="60" class="t t-xs t-m" text-anchor="middle">7</text>
+<text x="547.0" y="60" class="t t-xs t-m" text-anchor="middle">8</text>
+<text x="589.0" y="60" class="t t-xs t-m" text-anchor="middle">9</text>
+<text x="631.0" y="60" class="t t-xs t-m" text-anchor="middle">10</text>
+<text x="673.0" y="60" class="t t-xs t-m" text-anchor="middle">11</text>
+<text x="715.0" y="60" class="t t-xs t-m" text-anchor="middle">12</text>
+<text x="757.0" y="60" class="t t-xs t-m" text-anchor="middle">13</text>
+<text x="799.0" y="60" class="t t-xs t-m" text-anchor="middle">14</text>
+<text x="841.0" y="60" class="t t-xs t-m" text-anchor="middle">15</text>
+<text x="180" y="99" class="t t-s t-b" text-anchor="end">mensaje de Alicia</text>
+<rect x="192" y="78" width="38" height="32" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="211.0" y="98.0" class="t t-s t-mono" text-anchor="middle">P</text>
+<rect x="234" y="78" width="38" height="32" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="253.0" y="98.0" class="t t-s t-mono" text-anchor="middle">a</text>
+<rect x="276" y="78" width="38" height="32" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="295.0" y="98.0" class="t t-s t-mono" text-anchor="middle">g</text>
+<rect x="318" y="78" width="38" height="32" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="337.0" y="98.0" class="t t-s t-mono" text-anchor="middle">a</text>
+<rect x="360" y="78" width="38" height="32" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="379.0" y="98.0" class="t t-s t-mono" text-anchor="middle">␣</text>
+<rect x="402" y="78" width="38" height="32" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="421.0" y="98.0" class="t t-s t-mono" text-anchor="middle">$</text>
+<rect x="444" y="78" width="38" height="32" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="463.0" y="98.0" class="t t-s t-b t-mono" text-anchor="middle">1</text>
+<rect x="486" y="78" width="38" height="32" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="505.0" y="98.0" class="t t-s t-mono" text-anchor="middle">0</text>
+<rect x="528" y="78" width="38" height="32" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="547.0" y="98.0" class="t t-s t-mono" text-anchor="middle">0</text>
+<rect x="570" y="78" width="38" height="32" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="589.0" y="98.0" class="t t-s t-mono" text-anchor="middle">␣</text>
+<rect x="612" y="78" width="38" height="32" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="631.0" y="98.0" class="t t-s t-mono" text-anchor="middle">a</text>
+<rect x="654" y="78" width="38" height="32" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="673.0" y="98.0" class="t t-s t-mono" text-anchor="middle">␣</text>
+<rect x="696" y="78" width="38" height="32" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="715.0" y="98.0" class="t t-s t-mono" text-anchor="middle">B</text>
+<rect x="738" y="78" width="38" height="32" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="757.0" y="98.0" class="t t-s t-mono" text-anchor="middle">e</text>
+<rect x="780" y="78" width="38" height="32" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="799.0" y="98.0" class="t t-s t-mono" text-anchor="middle">t</text>
+<rect x="822" y="78" width="38" height="32" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="841.0" y="98.0" class="t t-s t-mono" text-anchor="middle">o</text>
+<text x="180" y="151" class="t t-s t-b" text-anchor="end">cifrado que viaja</text>
+<rect x="192" y="130" width="38" height="32" rx="6" class="caja"/>
+<text x="211.0" y="150.0" class="t t-s t-mono" text-anchor="middle">26</text>
+<rect x="234" y="130" width="38" height="32" rx="6" class="caja"/>
+<text x="253.0" y="150.0" class="t t-s t-mono" text-anchor="middle">ad</text>
+<rect x="276" y="130" width="38" height="32" rx="6" class="caja"/>
+<text x="295.0" y="150.0" class="t t-s t-mono" text-anchor="middle">85</text>
+<rect x="318" y="130" width="38" height="32" rx="6" class="caja"/>
+<text x="337.0" y="150.0" class="t t-s t-mono" text-anchor="middle">7a</text>
+<rect x="360" y="130" width="38" height="32" rx="6" class="caja"/>
+<text x="379.0" y="150.0" class="t t-s t-mono" text-anchor="middle">d4</text>
+<rect x="402" y="130" width="38" height="32" rx="6" class="caja"/>
+<text x="421.0" y="150.0" class="t t-s t-mono" text-anchor="middle">a7</text>
+<rect x="444" y="130" width="38" height="32" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="463.0" y="150.0" class="t t-s t-b t-mono" text-anchor="middle">05</text>
+<rect x="486" y="130" width="38" height="32" rx="6" class="caja"/>
+<text x="505.0" y="150.0" class="t t-s t-mono" text-anchor="middle">4e</text>
+<rect x="528" y="130" width="38" height="32" rx="6" class="caja"/>
+<text x="547.0" y="150.0" class="t t-s t-mono" text-anchor="middle">9f</text>
+<rect x="570" y="130" width="38" height="32" rx="6" class="caja"/>
+<text x="589.0" y="150.0" class="t t-s t-mono" text-anchor="middle">fe</text>
+<rect x="612" y="130" width="38" height="32" rx="6" class="caja"/>
+<text x="631.0" y="150.0" class="t t-s t-mono" text-anchor="middle">6f</text>
+<rect x="654" y="130" width="38" height="32" rx="6" class="caja"/>
+<text x="673.0" y="150.0" class="t t-s t-mono" text-anchor="middle">95</text>
+<rect x="696" y="130" width="38" height="32" rx="6" class="caja"/>
+<text x="715.0" y="150.0" class="t t-s t-mono" text-anchor="middle">29</text>
+<rect x="738" y="130" width="38" height="32" rx="6" class="caja"/>
+<text x="757.0" y="150.0" class="t t-s t-mono" text-anchor="middle">6f</text>
+<rect x="780" y="130" width="38" height="32" rx="6" class="caja"/>
+<text x="799.0" y="150.0" class="t t-s t-mono" text-anchor="middle">3b</text>
+<rect x="822" y="130" width="38" height="32" rx="6" class="caja"/>
+<text x="841.0" y="150.0" class="t t-s t-mono" text-anchor="middle">c5</text>
+<text x="180" y="203" class="t t-s t-b" text-anchor="end">Malorie: XOR con 0x08</text>
+<rect x="444" y="182" width="38" height="32" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="463.0" y="202.0" class="t t-s t-b t-mono" text-anchor="middle">08</text>
+<text x="180" y="255" class="t t-s t-b" text-anchor="end">cifrado alterado</text>
+<rect x="192" y="234" width="38" height="32" rx="6" class="caja"/>
+<text x="211.0" y="254.0" class="t t-s t-mono" text-anchor="middle">26</text>
+<rect x="234" y="234" width="38" height="32" rx="6" class="caja"/>
+<text x="253.0" y="254.0" class="t t-s t-mono" text-anchor="middle">ad</text>
+<rect x="276" y="234" width="38" height="32" rx="6" class="caja"/>
+<text x="295.0" y="254.0" class="t t-s t-mono" text-anchor="middle">85</text>
+<rect x="318" y="234" width="38" height="32" rx="6" class="caja"/>
+<text x="337.0" y="254.0" class="t t-s t-mono" text-anchor="middle">7a</text>
+<rect x="360" y="234" width="38" height="32" rx="6" class="caja"/>
+<text x="379.0" y="254.0" class="t t-s t-mono" text-anchor="middle">d4</text>
+<rect x="402" y="234" width="38" height="32" rx="6" class="caja"/>
+<text x="421.0" y="254.0" class="t t-s t-mono" text-anchor="middle">a7</text>
+<rect x="444" y="234" width="38" height="32" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="463.0" y="254.0" class="t t-s t-b t-mono" text-anchor="middle">0d</text>
+<rect x="486" y="234" width="38" height="32" rx="6" class="caja"/>
+<text x="505.0" y="254.0" class="t t-s t-mono" text-anchor="middle">4e</text>
+<rect x="528" y="234" width="38" height="32" rx="6" class="caja"/>
+<text x="547.0" y="254.0" class="t t-s t-mono" text-anchor="middle">9f</text>
+<rect x="570" y="234" width="38" height="32" rx="6" class="caja"/>
+<text x="589.0" y="254.0" class="t t-s t-mono" text-anchor="middle">fe</text>
+<rect x="612" y="234" width="38" height="32" rx="6" class="caja"/>
+<text x="631.0" y="254.0" class="t t-s t-mono" text-anchor="middle">6f</text>
+<rect x="654" y="234" width="38" height="32" rx="6" class="caja"/>
+<text x="673.0" y="254.0" class="t t-s t-mono" text-anchor="middle">95</text>
+<rect x="696" y="234" width="38" height="32" rx="6" class="caja"/>
+<text x="715.0" y="254.0" class="t t-s t-mono" text-anchor="middle">29</text>
+<rect x="738" y="234" width="38" height="32" rx="6" class="caja"/>
+<text x="757.0" y="254.0" class="t t-s t-mono" text-anchor="middle">6f</text>
+<rect x="780" y="234" width="38" height="32" rx="6" class="caja"/>
+<text x="799.0" y="254.0" class="t t-s t-mono" text-anchor="middle">3b</text>
+<rect x="822" y="234" width="38" height="32" rx="6" class="caja"/>
+<text x="841.0" y="254.0" class="t t-s t-mono" text-anchor="middle">c5</text>
+<text x="180" y="307" class="t t-s t-b" text-anchor="end">lo que descifra Beto</text>
+<rect x="192" y="286" width="38" height="32" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="211.0" y="306.0" class="t t-s t-mono" text-anchor="middle">P</text>
+<rect x="234" y="286" width="38" height="32" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="253.0" y="306.0" class="t t-s t-mono" text-anchor="middle">a</text>
+<rect x="276" y="286" width="38" height="32" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="295.0" y="306.0" class="t t-s t-mono" text-anchor="middle">g</text>
+<rect x="318" y="286" width="38" height="32" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="337.0" y="306.0" class="t t-s t-mono" text-anchor="middle">a</text>
+<rect x="360" y="286" width="38" height="32" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="379.0" y="306.0" class="t t-s t-mono" text-anchor="middle">␣</text>
+<rect x="402" y="286" width="38" height="32" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="421.0" y="306.0" class="t t-s t-mono" text-anchor="middle">$</text>
+<rect x="444" y="286" width="38" height="32" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="463.0" y="306.0" class="t t-s t-b t-mono" text-anchor="middle">9</text>
+<rect x="486" y="286" width="38" height="32" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="505.0" y="306.0" class="t t-s t-mono" text-anchor="middle">0</text>
+<rect x="528" y="286" width="38" height="32" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="547.0" y="306.0" class="t t-s t-mono" text-anchor="middle">0</text>
+<rect x="570" y="286" width="38" height="32" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="589.0" y="306.0" class="t t-s t-mono" text-anchor="middle">␣</text>
+<rect x="612" y="286" width="38" height="32" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="631.0" y="306.0" class="t t-s t-mono" text-anchor="middle">a</text>
+<rect x="654" y="286" width="38" height="32" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="673.0" y="306.0" class="t t-s t-mono" text-anchor="middle">␣</text>
+<rect x="696" y="286" width="38" height="32" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="715.0" y="306.0" class="t t-s t-mono" text-anchor="middle">B</text>
+<rect x="738" y="286" width="38" height="32" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="757.0" y="306.0" class="t t-s t-mono" text-anchor="middle">e</text>
+<rect x="780" y="286" width="38" height="32" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="799.0" y="306.0" class="t t-s t-mono" text-anchor="middle">t</text>
+<rect x="822" y="286" width="38" height="32" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="841.0" y="306.0" class="t t-s t-mono" text-anchor="middle">o</text>
+<line x1="463.0" y1="110" x2="463.0" y2="130" style="stroke:var(--warm);stroke-width:1.8" marker-end="url(#m4-w)"/>
+<line x1="463.0" y1="266" x2="463.0" y2="286" style="stroke:var(--warm);stroke-width:1.8" marker-end="url(#m4-w)"/>
+<rect x="40" y="346" width="820" height="66" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="60" y="368" class="t t-s" text-anchor="start">Con KS la clave de flujo (que Malorie no conoce):  C = P ⊕ KS  →  C′ = C ⊕ Δ  →  P′ = C′ ⊕ KS = P ⊕ Δ.</text>
+<text x="60" y="388" class="t t-s" text-anchor="start">Aquí Δ = 0x31 ⊕ 0x39 = 0x08 en el índice 6: «1» pasa a ser «9». Malorie solo necesita saber qué hay en esa posición.</text>
+<text x="60" y="408" class="t t-s" text-anchor="start">Sin una etiqueta de autenticación, Beto no tiene cómo notarlo.</text>
+</svg></div><figcaption><b>Maleabilidad de CTR, byte a byte.</b> El texto claro, su cifrado, el XOR de Malorie en el índice 6 (de <code>05</code> a <code>0d</code>) y lo que descifra Beto: <code>Paga $900 a Beto</code>. Todos los demás bytes quedan idénticos. La relación es <span class="math">P' = P \oplus \Delta</span>, y la conoce cualquiera que sepa qué hay en esa posición.</figcaption></figure><div class="prose"><p>No es un defecto solo de CTR. En CBC, como se vio, un bit cambiado en <span class="math">C_{i-1}</span> cambia el mismo bit en <span class="math">P_i</span> (a costa de <span class="math">P_{i-1}</span>); y como el IV no está autenticado, tocar el IV cambia el primer bloque sin dañar ningún otro. El reto 16 de Cryptopals («<i>CBC bitflipping attacks</i>») usa esto para ponerse permisos de administrador en una cookie.</p></div><div class="lab" id="04-lab-3"><div class="lab-title"><span class="tag">Laboratorio</span><h3>Maleabilidad en CTR: cambia <code>$100</code> por <code>$900</code> en un mensaje cifrado sin conocer la clave</h3></div><p class="hint">Alicia cifra <code>Paga $100 a Beto</code> con AES-CTR y Malorie modifica un byte del cifrado: elige la posición (por defecto, 6) y el carácter que quiere (por defecto, <code>9</code>) y el laboratorio calcula el XOR, lo aplica y muestra lo que lee Beto. Prueba los cuatro modos: CTR, CBC (donde se toca el IV), CTR más <b>HMAC</b> (<i>hash-based message authentication code</i>, código de autenticación con hash; <a href="05-hash-y-mac.html">capítulo 5</a>) y AES-GCM. En el segundo experimento, Alicia repite el nonce en dos mensajes: mira cómo Eva obtiene el segundo con solo conocer el formato del primero.</p><style>
+[id="04-lab-3"] .cr4l3-caja{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px;min-width:0;margin-top:12px}
+[id="04-lab-3"] .cr4l3-rot{font:700 .7rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin:0 0 6px}
+[id="04-lab-3"] .cr4l3-esc{overflow-x:auto}
+[id="04-lab-3"] .cr4l3-tbl{border-collapse:collapse;font:500 .78rem var(--f-mono);min-width:640px;width:100%}
+[id="04-lab-3"] .cr4l3-tbl th,[id="04-lab-3"] .cr4l3-tbl td{border:1px solid var(--line);padding:3px 2px;text-align:center;min-width:34px}
+[id="04-lab-3"] .cr4l3-tbl th{font:600 .68rem var(--f-display);color:var(--muted);background:var(--paper)}
+[id="04-lab-3"] .cr4l3-tbl th.f{text-align:left;padding-left:6px;min-width:150px}
+[id="04-lab-3"] .cr4l3-tbl td.sec{background:var(--accent-soft)}
+[id="04-lab-3"] .cr4l3-tbl td.cam{background:var(--warm-soft);outline:2px solid var(--warm);outline-offset:-2px}
+[id="04-lab-3"] .cr4l3-tbl td.ok{background:var(--good-soft)}
+[id="04-lab-3"] .cr4l3-in{font:500 .85rem var(--f-mono);box-sizing:border-box;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink);width:6.5em}
+[id="04-lab-3"] .cr4l3-msg{font:500 .85rem var(--f-mono);margin:4px 0;overflow-wrap:anywhere}
+[id="04-lab-3"] .cr4l3-msg b{color:var(--accent)}
+[id="04-lab-3"] .cr4l3-msg b.no{color:var(--warm)}
+[id="04-lab-3"] .cr4l3-msg b.ok{color:var(--good)}
+</style>
+<div class="btns" role="group" aria-label="Cómo cifró Alicia">
+  <button type="button" id="cr4l3-m-ctr" class="primary" aria-pressed="true">AES-CTR</button>
+  <button type="button" id="cr4l3-m-cbc" aria-pressed="false">AES-CBC (se toca el IV)</button>
+  <button type="button" id="cr4l3-m-etm" aria-pressed="false">AES-CTR + HMAC</button>
+  <button type="button" id="cr4l3-m-gcm" aria-pressed="false">AES-GCM</button>
+</div>
+<div class="opciones">
+  <label>Posición del byte que Malorie quiere cambiar (0 a 15)
+    <input class="cr4l3-in" type="number" id="cr4l3-pos" min="0" max="15" value="6">
+  </label>
+  <label>Carácter que quiere poner ahí
+    <input class="cr4l3-in" id="cr4l3-car" maxlength="1" value="9" spellcheck="false" autocomplete="off">
+  </label>
+</div>
+<div class="cr4l3-caja"><span class="cr4l3-rot">Alicia → Malorie → Beto, con el mismo formato conocido de siempre: «Paga $100 a Beto»</span>
+  <div class="cr4l3-esc"><table class="cr4l3-tbl" id="cr4l3-tbl" aria-label="Mensaje, cifrado, cifrado alterado y lo que lee Beto"></table></div>
+  <p class="cr4l3-msg" id="cr4l3-xor"></p>
+  <p class="cr4l3-msg" id="cr4l3-beto"></p>
+</div>
+<div class="readout texto" id="cr4l3-out" aria-live="polite"><span>Cargando…</span></div>
+
+<div class="cr4l3-caja"><span class="cr4l3-rot">Segundo experimento: Alicia repite el nonce con CTR</span>
+  <div class="btns" role="group" aria-label="Nonce de la segunda cifra">
+    <button type="button" id="cr4l3-n-igual" class="primary" aria-pressed="true">Mismo nonce en los dos mensajes</button>
+    <button type="button" id="cr4l3-n-dist" aria-pressed="false">Nonce distinto en cada mensaje</button>
+  </div>
+  <div class="cr4l3-esc"><table class="cr4l3-tbl" id="cr4l3-tbl2" aria-label="Dos mensajes cifrados con el mismo nonce"></table></div>
+  <div class="readout texto" id="cr4l3-out2" aria-live="polite"><span>Cargando…</span></div>
+</div>
+<p class="hint">Llave AES-128 <code>000102030405060708090a0b0c0d0e0f</code>, nonce de 12 bytes <code>00112233445566778899aabb</code> y contador de 4 bytes que parte de cero. Malorie no conoce la llave: solo sabe que el mensaje tiene el formato <code>Paga $100 a Beto</code> y qué carácter quiere cambiar. En el modo con HMAC la etiqueta cubre el nonce y el texto cifrado (cifrar y luego autenticar); en GCM la etiqueta la calcula el propio modo con la Web Crypto API del navegador. Todo el cifrado corre aquí, en tu navegador.</p></div><div class="prose"><p>La defensa es agregar a cada mensaje una <b>etiqueta de autenticación</b> (<i>authentication tag</i>) que dependa de la llave y de todo el cifrado, y verificarla antes de descifrar. Hay tres maneras de combinar cifrar y autenticar, y no son equivalentes. Cifrar y luego autenticar (<i>encrypt-then-MAC</i>: se cifra y se calcula el MAC del cifrado) es la que da seguridad en general; Bellare y Namprempre lo demostraron en 2000 (<a href="https://eprint.iacr.org/2000/025" target="_blank" rel="noopener">eprint 2000/025</a>) y Krawczyk lo analizó para SSL y <b>SSH</b> (<i>Secure Shell</i>, acceso remoto seguro) en 2001 (<a href="https://eprint.iacr.org/2001/045" target="_blank" rel="noopener">eprint 2001/045</a>). Autenticar y luego cifrar (<i>MAC-then-encrypt</i>, el diseño de SSL y TLS antiguos) obliga a descifrar antes de verificar, que es la puerta del oráculo de relleno; Moxie Marlinspike lo resumió en 2011 como «el principio de la perdición criptográfica»: si hay que hacer algo con un mensaje antes de comprobar su autenticidad, tarde o temprano habrá un ataque. Cifrar y autenticar en paralelo (<i>encrypt-and-MAC</i>, el de SSH original) filtra información del texto claro en el MAC. Para no tener que acertar el orden cada vez, existe una pieza que lo hace por ti.</p></div><div class="practica"><div class="practica-title"><span class="tag">En la terminal</span><h3>Modifica un cifrado en CTR y en GCM con la biblioteca <code>cryptography</code></h3></div><p>Vas a repetir el ataque del laboratorio contra un mensaje real: cifrado en AES-CTR, cambias el byte 6 y miras lo que lee Beto; luego el mismo intento contra AES-GCM. Usa la carpeta <code>cripto</code> y el entorno virtual de la práctica anterior. Guarda este programa como <code>maleable.py</code>:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">import os</span>
+<span class="ln">from cryptography.exceptions import InvalidTag</span>
+<span class="ln">from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes</span>
+<span class="ln">from cryptography.hazmat.primitives.ciphers.aead import AESGCM</span>
+<span class="ln"></span>
+<span class="ln">llave = bytes(range(16))</span>
+<span class="ln">nonce = os.urandom(12)</span>
+<span class="ln">mensaje = b"Paga $100 a Beto"</span>
+<span class="ln"></span>
+<span class="ln"># AES-CTR: el bloque contador son 16 bytes (el nonce de 12 y un contador de 4 en cero)</span>
+<span class="ln">e = Cipher(algorithms.AES(llave), modes.CTR(nonce + bytes(4))).encryptor()</span>
+<span class="ln">c = bytearray(e.update(mensaje) + e.finalize())</span>
+<span class="ln">c[6] ^= 0x08                        # Malorie: '1' (0x31) XOR 0x08 = '9' (0x39)</span>
+<span class="ln">d = Cipher(algorithms.AES(llave), modes.CTR(nonce + bytes(4))).decryptor()</span>
+<span class="ln">print("CTR:", (d.update(bytes(c)) + d.finalize()).decode())</span>
+<span class="ln"></span>
+<span class="ln"># AES-GCM: el mismo ataque, pero ahora el mensaje lleva etiqueta</span>
+<span class="ln">aead = AESGCM(llave)</span>
+<span class="ln">g = bytearray(aead.encrypt(nonce, mensaje, b"alicia a beto"))</span>
+<span class="ln">g[6] ^= 0x08</span>
+<span class="ln">try:</span>
+<span class="ln">    print("GCM:", aead.decrypt(nonce, bytes(g), b"alicia a beto").decode())</span>
+<span class="ln">except InvalidTag:</span>
+<span class="ln">    print("GCM: InvalidTag, Beto descarta el mensaje")</span></code></pre><button type="button" class="ver-todo" aria-expanded="false">Ver las 24 líneas</button><button type="button" class="copiar copiar-todo">Copiar</button></div><div class="cmds"><div class="cmd-panel" data-so="win mac linux"><div class="cmd-l"><code>python maleable.py</code><button type="button" class="copiar">Copiar</button></div></div></div><p><b>Qué observar:</b> con CTR sale <code>Paga $900 a Beto</code> y no hay ningún error: la modificación pasa. Con GCM Python lanza <code>InvalidTag</code> y no entrega nada, porque el byte cambiado ya no coincide con la etiqueta. Cambia el índice 6 por otro, o el <code>0x08</code> por otro valor, y comprueba que con CTR cada byte modificado aparece en el mismo lugar del texto descifrado, y que con GCM cualquier cambio, incluso en la etiqueta o en los datos <code>b"alicia a beto"</code>, se detecta.</p></div></section>
+<section><h2>Cifrado autenticado (AEAD): AES-GCM y ChaCha20-Poly1305</h2><div class="prose"><p>Un <b>cifrado autenticado con datos asociados</b> (<b>AEAD</b>, <i>Authenticated Encryption with Associated Data</i>) es la pieza que empaqueta cifrado y autenticación en una sola operación con una interfaz que no deja equivocarse en el orden. Recibe una llave <span class="math">K</span>, un nonce <span class="math">N</span>, un texto claro <span class="math">P</span> y unos <b>datos asociados</b> (<i>associated data</i>, <span class="math">AD</span>: texto que viaja en claro, como una cabecera con el emisor y el destino, pero que también queda autenticado), y devuelve el texto cifrado <span class="math">C</span> y una etiqueta <span class="math">T</span>. Al descifrar se verifica <span class="math">T</span> <b>primero</b>: si no coincide, no hay texto claro, solo un rechazo. Eso da confidencialidad y, además, hace imposible fabricar un cifrado válido sin la llave: cumple el juego más fuerte del capítulo 2, <b>IND-CCA</b> (<i>indistinguishability under chosen-ciphertext attack</i>, indistinguibilidad ante texto cifrado elegido). Es lo que hoy se pide como mínimo, y lo único que admite TLS 1.3.</p></div><figure class="fig fig-esquema" id="04-diagrama-7"><div class="lienzo"><svg viewBox="0 0 900 520" style="min-width:760px" role="img" aria-label="Cifrado autenticado con datos asociados (AEAD). Cifrar: entran la llave, un nonce único, los datos asociados (visibles pero autenticados, por ejemplo una cabecera) y el texto claro; salen el texto cifrado y una etiqueta de autenticación. Descifrar: entran la llave, el nonce, los datos asociados, el texto cifrado y la etiqueta; el receptor comprueba la etiqueta primero y, si no coincide, rechaza todo y no entrega texto claro. Abajo se comparan AES-GCM y ChaCha20-Poly1305." xmlns="http://www.w3.org/2000/svg"><defs><marker id="ae4-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="ae4-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="ae4-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="ae4-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">AEAD: EL CIFRADO Y LA ETIQUETA VAN JUNTOS, Y LA ETIQUETA SE COMPRUEBA PRIMERO</text>
+<text x="40" y="56" class="t t-xs t-b" text-anchor="start" style="fill:var(--accent)">CIFRAR (Alicia)</text>
+<rect x="30" y="68" width="170" height="32" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="115.0" y="88.0" class="t t-s" text-anchor="middle">llave K</text>
+<rect x="30" y="108" width="170" height="32" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="115.0" y="128.0" class="t t-s" text-anchor="middle">nonce N (único)</text>
+<rect x="30" y="148" width="170" height="32" rx="6" class="caja"/>
+<text x="115.0" y="168.0" class="t t-s" text-anchor="middle">datos asociados AD (en claro)</text>
+<rect x="30" y="188" width="170" height="32" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="115.0" y="208.0" class="t t-s" text-anchor="middle">texto claro P</text>
+<line x1="200" y1="84" x2="262" y2="128" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#ae4-m)"/>
+<line x1="200" y1="124" x2="262" y2="138" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#ae4-m)"/>
+<line x1="200" y1="164" x2="262" y2="148" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#ae4-m)"/>
+<line x1="200" y1="204" x2="262" y2="158" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#ae4-m)"/>
+<rect x="262" y="96" width="150" height="86" rx="6" class="caja" style="fill:var(--card);stroke:var(--muted);stroke-width:1.5"/>
+<text x="337.0" y="135.5" class="t t-s t-b" text-anchor="middle">AEAD</text>
+<text x="337.0" y="150.5" class="t t-s t-b" text-anchor="middle">Encrypt</text>
+<line x1="412" y1="126" x2="470" y2="100" style="stroke:var(--warm);stroke-width:1.8" marker-end="url(#ae4-w)"/>
+<line x1="412" y1="152" x2="470" y2="170" style="stroke:var(--warm);stroke-width:1.8" marker-end="url(#ae4-w)"/>
+<rect x="470" y="80" width="150" height="36" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="545.0" y="102.0" class="t t-s" text-anchor="middle">texto cifrado C</text>
+<rect x="470" y="154" width="150" height="36" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="545.0" y="176.0" class="t t-s" text-anchor="middle">etiqueta T (16 bytes)</text>
+<line x1="620" y1="98" x2="660" y2="98" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#ae4-m)"/>
+<line x1="620" y1="172" x2="660" y2="172" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#ae4-m)"/>
+<rect x="660" y="76" width="210" height="120" rx="6" class="caja"/>
+<text x="765.0" y="125.0" class="t t-s" text-anchor="middle">viaja a Beto:</text>
+<text x="765.0" y="140.0" class="t t-s" text-anchor="middle">N, AD, C y T</text>
+<text x="765.0" y="155.0" class="t t-s" text-anchor="middle">(la llave no)</text>
+<line x1="30" y1="226" x2="870" y2="226" style="stroke:var(--muted);stroke-width:1.4" stroke-dasharray="4 4"/>
+<text x="40" y="248" class="t t-xs t-b" text-anchor="start" style="fill:var(--good)">DESCIFRAR (Beto)</text>
+<rect x="30" y="262" width="190" height="40" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="125.0" y="286.0" class="t t-s" text-anchor="middle">K, N, AD, C, T</text>
+<line x1="220" y1="282" x2="262" y2="282" style="stroke:var(--good);stroke-width:1.8" marker-end="url(#ae4-g)"/>
+<rect x="262" y="254" width="160" height="56" rx="6" class="caja" style="fill:var(--card);stroke:var(--muted);stroke-width:1.5"/>
+<text x="342.0" y="271.0" class="t t-s t-b" text-anchor="middle">AEAD</text>
+<text x="342.0" y="286.0" class="t t-s t-b" text-anchor="middle">Decrypt</text>
+<text x="342.0" y="301.0" class="t t-s t-b" text-anchor="middle">¿T correcta?</text>
+<line x1="422" y1="270" x2="500" y2="270" style="stroke:var(--good);stroke-width:1.8" marker-end="url(#ae4-g)"/>
+<text x="460" y="262" class="t t-s t-b" text-anchor="middle" style="fill:var(--good)">sí</text>
+<rect x="500" y="252" width="160" height="36" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="580.0" y="274.0" class="t t-s t-b" text-anchor="middle">entrega P</text>
+<line x1="422" y1="298" x2="500" y2="324" style="stroke:var(--warm);stroke-width:1.8" marker-end="url(#ae4-w)"/>
+<text x="448" y="326" class="t t-s t-b" text-anchor="middle" style="fill:var(--warm)">no</text>
+<rect x="500" y="308" width="160" height="36" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="580.0" y="330.0" class="t t-s t-b" text-anchor="middle">rechaza todo (⊥)</text>
+<text x="680" y="276" class="t t-s t-m" text-anchor="start">Una etiqueta que no coincide: no se</text>
+<text x="680" y="292" class="t t-s t-m" text-anchor="start">descifra, no se muestra ningún error</text>
+<text x="680" y="308" class="t t-s t-m" text-anchor="start">distinto y nada se filtra.</text>
+<rect x="30" y="366" width="840" height="134" rx="6" class="caja"/>
+<text x="50" y="388" class="t t-s t-b" text-anchor="start">AES-GCM</text>
+<text x="50" y="430" class="t t-s t-b" text-anchor="start">ChaCha20-Poly1305</text>
+<text x="250" y="388" class="t t-s" text-anchor="start">AES-CTR para cifrar y GHASH (multiplicación en GF(2¹²⁸)) para la etiqueta</text>
+<text x="250" y="406" class="t t-s t-m" text-anchor="start">nonce de 96 bits · etiqueta de 128 bits · rápido con AES-NI y PCLMULQDQ</text>
+<text x="250" y="430" class="t t-s" text-anchor="start">ChaCha20 para cifrar y Poly1305 (módulo 2¹³⁰ − 5) para la etiqueta</text>
+<text x="250" y="448" class="t t-s t-m" text-anchor="start">nonce de 96 bits · etiqueta de 128 bits · rápido en software, sin hardware especial (RFC 8439)</text>
+<text x="50" y="482" class="t t-s" text-anchor="start">Los dos fallan gravemente si el nonce se repite con la misma llave. En TLS 1.3 el nonce es el número de secuencia del registro ⊕ un IV fijo: nunca se repite.</text>
+</svg></div><figcaption><b>AEAD.</b> Arriba, Alicia entrega a la función la llave, un nonce único, los datos asociados y el texto claro, y obtiene el texto cifrado y la etiqueta; a Beto viajan el nonce, los datos asociados, el cifrado y la etiqueta. Abajo, Beto comprueba la etiqueta antes de descifrar y rechaza todo si no coincide. En la tabla, los dos AEAD de uso general.</figcaption></figure><div class="prose"><p>Los dos AEAD de uso general siguen la misma idea con piezas distintas. <b>AES-GCM</b> (modo de contador de Galois; McGrew y Viega, 2004; <a href="https://csrc.nist.gov/pubs/sp/800/38/d/final" target="_blank" rel="noopener">NIST SP 800-38D</a>, 2007) cifra con CTR y calcula la etiqueta con <b>GHASH</b>, un polinomio evaluado en el campo <span class="math">GF(2^{128})</span> con una llave <span class="math">H = E_K(0^{128})</span>: <span class="math">X_i = (X_{i-1} \oplus A_i) \cdot H</span> sobre cada bloque de datos asociados y de cifrado, más un bloque con las longitudes, y la etiqueta es ese resultado combinado con un XOR con <span class="math">E_K(N \,\|\, 1)</span>. Es muy rápido en procesadores con las instrucciones <b>AES-NI</b> (<i>AES New Instructions</i>, instrucciones de AES del procesador) y PCLMULQDQ (multiplicación sin acarreo). <b>ChaCha20-Poly1305</b> (<a href="https://www.rfc-editor.org/rfc/rfc8439" target="_blank" rel="noopener">RFC 8439</a>) cifra con ChaCha20 y calcula la etiqueta con <b>Poly1305</b>, un polinomio módulo <span class="math">2^{130} - 5</span> con una llave de un solo uso que sale del primer bloque de ChaCha20; no necesita hardware especial y es la alternativa en teléfonos y chips sin AES acelerado. Ambos usan nonce de 96 bits y etiqueta de 128 bits.</p><p>En los dos, repetir el nonce con la misma llave es catastrófico y peor que en CTR a secas. En GCM, dos cifrados con el mismo nonce además delatan la llave de GHASH (<span class="math">H</span>), con lo que Eva puede falsificar etiquetas de mensajes nuevos: es el «ataque prohibido» de Joux (2006). Y la etiqueta no se debe truncar a la ligera.</p><div class="tbl"><table><thead><tr><th>Modo</th><th>Confidencialidad</th><th>Integridad</th><th>Qué exige</th></tr></thead><tbody><tr><td>ECB</td><td>mala: filtra bloques iguales</td><td>no</td><td>nada; no usarlo</td></tr><tr><td>CBC</td><td>sí, con IV aleatorio</td><td>no</td><td>relleno y MAC aparte, bien ordenados</td></tr><tr><td>CTR</td><td>sí</td><td>no</td><td>un nonce que no se repita</td></tr><tr><td>GCM, ChaCha20-Poly1305</td><td>sí</td><td>sí (etiqueta)</td><td>un nonce que no se repita</td></tr></tbody></table></div></div><div class="ml"><b>En la práctica</b><p>Cuando un equipo de desarrollo necesita cifrar un campo o un archivo, la regla se reduce a tres decisiones. Una: no elegir el modo, elegir una interfaz de alto nivel que ya sea AEAD (la clase <code>AESGCM</code> o <code>ChaCha20Poly1305</code> de la biblioteca <code>cryptography</code>, <code>crypto_secretbox</code> de libsodium, <code>AES-GCM</code> de la <b>API</b> —<i>application programming interface</i>, interfaz de programación de aplicaciones— de Web Crypto) y no tocar los modos de bloque a mano. Dos: decidir cómo se generan los nonces (un contador por llave, o aleatorio de 96 bits con rotación de llaves antes de <span class="math">2^{32}</span> mensajes) y escribirlo como parte del diseño. Tres: pasar como datos asociados todo lo que acompaña al mensaje y debe quedar atado a él (el identificador del usuario, la versión del formato), para que nadie pueda tomar un cifrado válido y pegarlo en otro contexto.</p></div></section>
+<section><h2>La idea clave</h2><div class="prose"><p>Cifrar un mensaje largo exige un modo de operación, y cada modo falla de una forma propia: ECB deja ver los bloques repetidos, CBC con su relleno abre un oráculo, y CTR se rompe con un nonce repetido. Y todos tienen un fallo común más profundo: son maleables, porque cifrar da secreto pero no integridad. <b>Usa siempre cifrado autenticado (AES-GCM o ChaCha20-Poly1305), con un nonce que nunca se repite con la misma llave.</b> El capítulo 5 construye la pieza que falta por debajo de la etiqueta: las funciones hash y los MAC.</p></div></section>
+<section><h2>Pruébate</h2><div class="quiz"><h3>Pruébate</h3><details><summary>¿Por qué ECB no cumple IND-CPA aunque AES sea una buena permutación pseudoaleatoria?</summary><p>Porque es determinista: dos bloques de texto claro iguales siempre dan dos bloques cifrados iguales, y el adversario del juego distingue entre un mensaje con bloques repetidos y otro sin ellos mirando si los cifrados coinciden. La seguridad de AES se aplica a un bloque; el modo es el que debe evitar filtrar la igualdad.</p></details><details><summary>En CBC, ¿qué le pasa al texto claro cuando cambia un bit del bloque cifrado <span class="math">C_i</span>?</summary><p>El bloque <span class="math">P_i</span> sale completamente revuelto y el bloque <span class="math">P_{i+1}</span> sale igual salvo por el mismo bit que se cambió. Por eso Malorie puede controlar un bit del bloque siguiente a cambio de destruir el actual.</p></details><details><summary>¿Qué es lo único que necesita ver Malorie para descifrar un bloque con el ataque de oráculo de relleno, y cuántas consultas cuesta como máximo por bloque de 16 bytes?</summary><p>Una respuesta de un bit («relleno válido» o «inválido», por mensaje, código o tiempo de respuesta). Como máximo 256 consultas por byte, unas 4.096 por bloque, en vez de <span class="math">2^{128}</span> pruebas de fuerza bruta.</p></details><details><summary>Alicia cifra dos mensajes con AES-CTR, la misma llave y el mismo nonce. ¿Qué obtiene Eva sin conocer la llave?</summary><p>El XOR de los dos textos claros (<span class="math">C_1 \oplus C_2 = P_1 \oplus P_2</span>), porque la clave de flujo se cancela. Si conoce uno de los dos o puede adivinar palabras probables, recupera el otro.</p></details><details><summary>Malorie sabe que el byte 6 de un mensaje cifrado con CTR es <code>1</code> y quiere un <code>9</code>. ¿Qué hace y por qué funciona?</summary><p>Combina el byte 6 del cifrado con XOR con <span class="math">\texttt{31} \oplus \texttt{39} = \texttt{08}</span>. Funciona porque descifrar es <span class="math">C \oplus KS</span> y el XOR es lineal: <span class="math">(C \oplus \Delta) \oplus KS = P \oplus \Delta</span>.</p></details><details><summary>¿Por qué se verifica la etiqueta de un AEAD antes de descifrar, y qué falla si se hace al revés?</summary><p>Para que nada de lo que Malorie manipule llegue a procesarse: sin descifrar no hay relleno que consultar ni texto que se pueda modificar con efecto. Hacerlo al revés (MAC-then-encrypt) obliga a descifrar datos no autenticados, que es la puerta del oráculo de relleno.</p></details></div></section>
+<section><h2>Para investigar</h2><div class="investiga"><h3>Para investigar</h3><p class="hint">Estas preguntas no se responden en el capítulo: búscalas por tu cuenta.</p><ol><li>¿Qué son los modos CFB y OFB, que el NIST definió junto a ECB, CBC y CTR, y por qué casi no se usan hoy?<small>Pista: busca «SP 800-38A CFB OFB modos de realimentación».</small></li><li>¿Cómo se cifra un disco o una partición con el modo XTS (<i>XEX-based tweaked-codebook mode with ciphertext stealing</i>), y por qué no usa AES-GCM para eso?<small>Pista: busca «XTS-AES IEEE 1619 cifrado de disco».</small></li><li>¿Qué es AES-GCM-SIV y qué pierde y qué conserva cuando el nonce se repite?<small>Pista: busca «<a href="https://www.rfc-editor.org/rfc/rfc8452" target="_blank" rel="noopener">RFC 8452</a> nonce misuse resistance».</small></li><li>Con PCLMULQDQ el producto de dos bloques sale de 255 bits: ¿cómo se reduce módulo el polinomio de <span class="math">GF(2^{128})</span> para volver a 128 bits?<small>Pista: busca «GHASH reduction carry-less multiplication Gueron».</small></li><li>¿Por qué la longitud del relleno cambia cuántos bloques procesa el HMAC en TLS 1.2 con CBC (la raíz de Lucky Thirteen) y cómo lo corrigen las bibliotecas?<small>Pista: busca «Lucky Thirteen AlFardan Paterson constant-time countermeasure».</small></li></ol></div></section>
+<section><h2>Para saber más</h2><div class="vids"><span>Para saber más</span><a class="vid" href="https://csrc.nist.gov/pubs/sp/800/38/a/final" target="_blank" rel="noopener">NIST SP 800-38A: Recommendation for Block Cipher Modes of Operation (2001) <small>la definición de ECB, CBC, CFB, OFB y CTR, en inglés</small></a><a class="vid" href="https://csrc.nist.gov/pubs/sp/800/38/d/final" target="_blank" rel="noopener">NIST SP 800-38D: Galois/Counter Mode and GMAC (2007) <small>la especificación de AES-GCM, con los límites de uso de los nonces, en inglés</small></a><a class="vid" href="https://www.rfc-editor.org/rfc/rfc8439" target="_blank" rel="noopener">RFC 8439: ChaCha20 and Poly1305 for IETF Protocols <small>el AEAD de ChaCha20-Poly1305, con vectores de prueba, en inglés</small></a><a class="vid" href="https://link.springer.com/chapter/10.1007/3-540-46035-7_35" target="_blank" rel="noopener">Vaudenay: Security Flaws Induced by CBC Padding (Eurocrypt 2002) <small>el artículo original del oráculo de relleno, en inglés</small></a><a class="vid" href="https://toc.cryptobook.us/" target="_blank" rel="noopener">Boneh y Shoup: A Graduate Course in Applied Cryptography <small>los modos de operación y el cifrado autenticado con sus demostraciones, libro en línea y gratuito, en inglés</small></a><a class="vid" href="https://cryptopals.com/sets/3" target="_blank" rel="noopener">Cryptopals, conjunto 3 <small>el reto 17 (oráculo de relleno) y el 18 (implementar CTR), en inglés</small></a></div></section>
+<label class="got"><input type="checkbox" id="got"> Lo tengo claro</label>
+<nav class="pager" id="pager" aria-label="Capítulo anterior y siguiente"></nav>
+</main>
+</div>
+<footer><span>Generado, editado y curado por <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">Alexander A. Ramírez M.</a></span><span>El contenido se comparte bajo la licencia <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es" target="_blank" rel="noopener">CC BY-SA 4.0, Atribución/Reconocimiento-CompartirIgual 4.0 Internacional</a>.</span><span>© 2002–<span data-anio>2026</span> Alexander A. Ramírez M. · <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://github.com/aaramirez" target="_blank" rel="noopener">GitHub</a></span><script>document.querySelectorAll('[data-anio]').forEach(function (e) { e.textContent = new Date().getFullYear(); });</script></footer>
+</div>
+<script src="assets/lab.js"></script>
+<script>
+(function(){
+var raiz=document.querySelector('[id="04-lab-1"]');
+function $(s){return raiz.querySelector(s);}
+/* ---- utilidades ---- */
+function hx(u){return Array.from(u,function(x){return x.toString(16).padStart(2,'0');}).join('');}
+function unhx(s){s=s.replace(/[^0-9a-fA-F]/g,'');if(s.length%2)s='0'+s;var o=new Uint8Array(s.length/2);for(var i=0;i<o.length;i++)o[i]=parseInt(s.substr(2*i,2),16);return o;}
+function utf8(s){return new TextEncoder().encode(s);}
+function xorB(a,b){var o=new Uint8Array(a.length);for(var i=0;i<a.length;i++)o[i]=a[i]^b[i%b.length];return o;}
+function cat(){var n=0,i;for(i=0;i<arguments.length;i++)n+=arguments[i].length;var o=new Uint8Array(n),k=0;for(i=0;i<arguments.length;i++){o.set(arguments[i],k);k+=arguments[i].length;}return o;}
+/* ---- AES-128 (FIPS 197) ---- */
+var SB=new Uint8Array(256),ISB=new Uint8Array(256);
+(function(){
+  var p=1,q=1,r8=function(x,n){return((x<<n)|(x>>(8-n)))&255;};
+  do{
+    p=(p^((p<<1)&255)^((p&128)?27:0))&255;
+    q^=(q<<1)&255;q^=(q<<2)&255;q^=(q<<4)&255;if(q&128)q^=9;q&=255;
+    SB[p]=(q^r8(q,1)^r8(q,2)^r8(q,3)^r8(q,4)^99)&255;
+  }while(p!==1);
+  SB[0]=99;
+  for(var i=0;i<256;i++)ISB[SB[i]]=i;
+})();
+function xt(a){return((a<<1)^((a&128)?27:0))&255;}
+function gm(a,b){var r=0;while(b){if(b&1)r^=a;a=xt(a);b>>=1;}return r;}
+function aesKey(k){
+  var w=new Uint8Array(176),rc=1,i,j,t;w.set(k);
+  for(i=16;i<176;i+=4){
+    t=[w[i-4],w[i-3],w[i-2],w[i-1]];
+    if(i%16===0){t=[SB[t[1]]^rc,SB[t[2]],SB[t[3]],SB[t[0]]];rc=xt(rc);}
+    for(j=0;j<4;j++)w[i+j]=w[i-16+j]^t[j];
+  }
+  return w;
+}
+function aesEnc(w,b){
+  var s=new Uint8Array(b),r,i,c,t;
+  for(i=0;i<16;i++)s[i]^=w[i];
+  for(r=1;r<=10;r++){
+    for(i=0;i<16;i++)s[i]=SB[s[i]];
+    t=new Uint8Array(s);
+    for(c=0;c<4;c++)for(i=0;i<4;i++)s[c*4+i]=t[((c+i)%4)*4+i];
+    if(r<10)for(c=0;c<4;c++){
+      var a0=s[c*4],a1=s[c*4+1],a2=s[c*4+2],a3=s[c*4+3];
+      s[c*4]=xt(a0)^xt(a1)^a1^a2^a3;s[c*4+1]=a0^xt(a1)^xt(a2)^a2^a3;
+      s[c*4+2]=a0^a1^xt(a2)^xt(a3)^a3;s[c*4+3]=xt(a0)^a0^a1^a2^xt(a3);
+    }
+    for(i=0;i<16;i++)s[i]^=w[r*16+i];
+  }
+  return s;
+}
+function aesDec(w,b){
+  var s=new Uint8Array(b),r,i,c,t;
+  for(i=0;i<16;i++)s[i]^=w[160+i];
+  for(r=9;r>=0;r--){
+    t=new Uint8Array(s);
+    for(c=0;c<4;c++)for(i=0;i<4;i++)s[((c+i)%4)*4+i]=t[c*4+i];
+    for(i=0;i<16;i++)s[i]=ISB[s[i]];
+    for(i=0;i<16;i++)s[i]^=w[r*16+i];
+    if(r>0)for(c=0;c<4;c++){
+      var a0=s[c*4],a1=s[c*4+1],a2=s[c*4+2],a3=s[c*4+3];
+      s[c*4]=gm(a0,14)^gm(a1,11)^gm(a2,13)^gm(a3,9);s[c*4+1]=gm(a0,9)^gm(a1,14)^gm(a2,11)^gm(a3,13);
+      s[c*4+2]=gm(a0,13)^gm(a1,9)^gm(a2,14)^gm(a3,11);s[c*4+3]=gm(a0,11)^gm(a1,13)^gm(a2,9)^gm(a3,14);
+    }
+  }
+  return s;
+}
+var okAES=(function(){var v=aesEnc(aesKey(unhx('000102030405060708090a0b0c0d0e0f')),unhx('00112233445566778899aabbccddeeff'));return hx(v)==='69c4e0d86a7b0430d8cdb78070b4c55a';})();
+function modoECB(w,m){var o=new Uint8Array(m.length);for(var i=0;i<m.length;i+=16)o.set(aesEnc(w,m.subarray(i,i+16)),i);return o;}
+function modoCBC(w,iv,m){var o=new Uint8Array(m.length),p=iv,i,b;for(i=0;i<m.length;i+=16){b=aesEnc(w,xorB(m.subarray(i,i+16),p));o.set(b,i);p=b;}return o;}
+function cbcDesc(w,iv,c){var o=new Uint8Array(c.length),p=iv,i;for(i=0;i<c.length;i+=16){o.set(xorB(aesDec(w,c.subarray(i,i+16)),p),i);p=c.subarray(i,i+16);}return o;}
+function contador(iv,i){var b=new Uint8Array(iv),k=15,c=i;while(c>0&&k>=0){c+=b[k];b[k]=c&255;c=Math.floor(c/256);k--;}return b;}
+function modoCTR(w,iv,m){var o=new Uint8Array(m.length),i,k;for(i=0;i<m.length;i+=16){k=aesEnc(w,contador(iv,i/16));for(var j=0;j<16&&i+j<m.length;j++)o[i+j]=m[i+j]^k[j];}return o;}
+function pkcs7(m){var n=16-(m.length%16),o=new Uint8Array(m.length+n);o.set(m);o.fill(n,m.length);return o;}
+function relleno_ok(p){var n=p[p.length-1];if(n<1||n>16)return false;for(var i=0;i<n;i++)if(p[p.length-1-i]!==n)return false;return true;}
+
+var N=128,modo='ecb',cambiado=false,PX=(68*N+54);
+var NIVELES={fondo:205,cuerpo:25,vientre:245,pico:150,suelo:120};
+function elip(x,y,cx,cy,rx,ry){var a=(x-cx)/rx,b=(y-cy)/ry;return a*a+b*b<=1;}
+function original(){
+  var o=new Uint8Array(N*N);
+  for(var y0=0;y0<N;y0++)for(var x0=0;x0<N;x0++){
+    var x=x0*96/N,y=y0*96/N,v=NIVELES.fondo;
+    if(y>=93)v=NIVELES.suelo;
+    else{
+      if(elip(x,y,48,54,25,36)||elip(x,y,48,23,15,15)||elip(x,y,19,56,6,20)||elip(x,y,77,56,6,20))v=NIVELES.cuerpo;
+      if(elip(x,y,48,62,16,24))v=NIVELES.vientre;
+      if(elip(x,y,42,21,4,4)||elip(x,y,54,21,4,4))v=NIVELES.vientre;
+      if(elip(x,y,42,21,1.5,1.5)||elip(x,y,54,21,1.5,1.5))v=NIVELES.cuerpo;
+      if(y>=26&&y<=32&&Math.abs(x-48)<=(32-y))v=NIVELES.pico;
+      if(elip(x,y,36,90,9,3)||elip(x,y,60,90,9,3))v=NIVELES.pico;
+    }
+    o[y0*N+x0]=v;
+  }
+  return o;
+}
+var ORIG=original();
+function claveBytes(){var k=unhx($('#cr4l1-llave').value);var o=new Uint8Array(16);o.set(k.subarray(0,16));return o;}
+function ivBytes(){var k=unhx($('#cr4l1-iv').value);var o=new Uint8Array(16);o.set(k.subarray(0,16));return o;}
+function cifra(m,md){
+  var w=aesKey(claveBytes()),iv=ivBytes();
+  if(md==='ecb')return modoECB(w,m);
+  if(md==='cbc')return modoCBC(w,iv,m);
+  return modoCTR(w,iv,m);
+}
+function pinta(cv,bytes,cambios){
+  var ctx=cv.getContext('2d'),im=ctx.createImageData(N,N),i;
+  for(i=0;i<N*N;i++){var v=bytes[i];im.data[4*i]=v;im.data[4*i+1]=v;im.data[4*i+2]=v;im.data[4*i+3]=255;}
+  ctx.putImageData(im,0,0);
+  if(cambios){
+    var warm=getComputedStyle(raiz).getPropertyValue('--warm').trim()||'#d4492f';
+    ctx.fillStyle=warm;ctx.globalAlpha=0.55;
+    for(i=0;i<N*N;i++)if(cambios[i])ctx.fillRect(i%N,Math.floor(i/N),1,1);
+    ctx.globalAlpha=1;
+  }
+}
+function distintos(c){var s={},n=0,i;for(i=0;i<c.length;i+=16){var k=hx(c.subarray(i,i+16));if(!s[k]){s[k]=1;n++;}}return n;}
+var NOM={ecb:'ECB',cbc:'CBC',ctr:'CTR'};
+function actualiza(){
+  var o=new Uint8Array(ORIG);
+  if(cambiado)o[PX]=o[PX]^255;
+  var c=cifra(o,modo),c0=cifra(ORIG,modo);
+  var diff=null,nb=0,nbytes=0;
+  if(cambiado){diff=new Uint8Array(N*N);var blq={};for(var i=0;i<N*N;i++)if(c[i]!==c0[i]){diff[i]=1;nbytes++;blq[Math.floor(i/16)]=1;}nb=Object.keys(blq).length;}
+  var oc=new Uint8Array(ORIG);
+  pinta($('#cr4l1-o'),o,null);
+  if(cambiado){var cv=$('#cr4l1-o'),ctx=cv.getContext('2d');ctx.strokeStyle=getComputedStyle(raiz).getPropertyValue('--warm').trim()||'#d4492f';ctx.lineWidth=1;ctx.strokeRect(PX%N-2.5,Math.floor(PX/N)-2.5,6,6);}
+  pinta($('#cr4l1-c'),c,diff);
+  var total=c.length/16,dist=distintos(c),distO=distintos(ORIG);
+  $('#cr4l1-tc').textContent='Eva ve: la imagen cifrada con '+NOM[modo];
+  $('#cr4l1-po').textContent='Bloques de 16 bytes: '+total+' en total, '+distO+' distintos.';
+  $('#cr4l1-pc').textContent='Bloques de 16 bytes: '+total+' en total, '+dist+' distintos.';
+  ['ecb','cbc','ctr'].forEach(function(m){var b=$('#cr4l1-m-'+m);b.setAttribute('aria-pressed',m===modo?'true':'false');b.classList.toggle('primary',m===modo);});
+  $('#cr4l1-px').setAttribute('aria-pressed',cambiado?'true':'false');
+  var t;
+  if(modo==='ecb')t='Con ECB, '+total+' bloques cifrados dan solo '+dist+' bloques distintos: cada zona lisa de la imagen deja el mismo bloque de texto cifrado una y otra vez, y por eso se reconoce la silueta del pingüino sin saber nada de la llave.';
+  else if(modo==='cbc')t='Con CBC, '+total+' bloques cifrados dan '+dist+' distintos: cada bloque se mezcla con el texto cifrado del anterior antes de pasar por AES, así que la repetición del original no se nota.';
+  else t='Con CTR, '+total+' bloques cifrados dan '+dist+' distintos: cada bloque se mezcla con AES de un contador diferente, así que la repetición del original no se nota.';
+  if(cambiado){
+    t+=' Al invertir un solo píxel del original, el texto cifrado cambia en '+nbytes+' byte'+(nbytes===1?'':'s')+' (los marcados en rojo, en '+nb+' bloque'+(nb===1?'':'s')+')';
+    if(modo==='ecb')t+=': solo ese bloque de 16 bytes, y los demás ni se enteran.';
+    else if(modo==='cbc')t+=': ese bloque y todos los que vienen detrás, porque cada uno se mezcló con el texto cifrado del anterior (hacia atrás no cambia nada).';
+    else t+=': exactamente el byte equivalente, lo que anticipa la maleabilidad de CTR que verás en el tercer laboratorio.';
+  }
+  if(!okAES)t+=' (¡El AES del laboratorio no pasó la prueba del FIPS 197!)';
+  var sp=document.createElement('span');sp.textContent=t;var out=$('#cr4l1-out');out.textContent='';out.appendChild(sp);
+}
+['ecb','cbc','ctr'].forEach(function(m){$('#cr4l1-m-'+m).addEventListener('click',function(){modo=m;actualiza();});});
+$('#cr4l1-px').addEventListener('click',function(){cambiado=!cambiado;actualiza();});
+$('#cr4l1-rs').addEventListener('click',function(){modo='ecb';cambiado=false;$('#cr4l1-llave').value='000102030405060708090a0b0c0d0e0f';$('#cr4l1-iv').value='a0a1a2a3a4a5a6a7a8a9aaabacadaeaf';actualiza();});
+$('#cr4l1-llave').addEventListener('input',actualiza);$('#cr4l1-iv').addEventListener('input',actualiza);
+actualiza();
+})();
+</script>
+<script>
+(function(){
+var raiz=document.querySelector('[id="04-lab-2"]');
+function $(s){return raiz.querySelector(s);}
+/* ---- utilidades ---- */
+function hx(u){return Array.from(u,function(x){return x.toString(16).padStart(2,'0');}).join('');}
+function unhx(s){s=s.replace(/[^0-9a-fA-F]/g,'');if(s.length%2)s='0'+s;var o=new Uint8Array(s.length/2);for(var i=0;i<o.length;i++)o[i]=parseInt(s.substr(2*i,2),16);return o;}
+function utf8(s){return new TextEncoder().encode(s);}
+function xorB(a,b){var o=new Uint8Array(a.length);for(var i=0;i<a.length;i++)o[i]=a[i]^b[i%b.length];return o;}
+function cat(){var n=0,i;for(i=0;i<arguments.length;i++)n+=arguments[i].length;var o=new Uint8Array(n),k=0;for(i=0;i<arguments.length;i++){o.set(arguments[i],k);k+=arguments[i].length;}return o;}
+/* ---- AES-128 (FIPS 197) ---- */
+var SB=new Uint8Array(256),ISB=new Uint8Array(256);
+(function(){
+  var p=1,q=1,r8=function(x,n){return((x<<n)|(x>>(8-n)))&255;};
+  do{
+    p=(p^((p<<1)&255)^((p&128)?27:0))&255;
+    q^=(q<<1)&255;q^=(q<<2)&255;q^=(q<<4)&255;if(q&128)q^=9;q&=255;
+    SB[p]=(q^r8(q,1)^r8(q,2)^r8(q,3)^r8(q,4)^99)&255;
+  }while(p!==1);
+  SB[0]=99;
+  for(var i=0;i<256;i++)ISB[SB[i]]=i;
+})();
+function xt(a){return((a<<1)^((a&128)?27:0))&255;}
+function gm(a,b){var r=0;while(b){if(b&1)r^=a;a=xt(a);b>>=1;}return r;}
+function aesKey(k){
+  var w=new Uint8Array(176),rc=1,i,j,t;w.set(k);
+  for(i=16;i<176;i+=4){
+    t=[w[i-4],w[i-3],w[i-2],w[i-1]];
+    if(i%16===0){t=[SB[t[1]]^rc,SB[t[2]],SB[t[3]],SB[t[0]]];rc=xt(rc);}
+    for(j=0;j<4;j++)w[i+j]=w[i-16+j]^t[j];
+  }
+  return w;
+}
+function aesEnc(w,b){
+  var s=new Uint8Array(b),r,i,c,t;
+  for(i=0;i<16;i++)s[i]^=w[i];
+  for(r=1;r<=10;r++){
+    for(i=0;i<16;i++)s[i]=SB[s[i]];
+    t=new Uint8Array(s);
+    for(c=0;c<4;c++)for(i=0;i<4;i++)s[c*4+i]=t[((c+i)%4)*4+i];
+    if(r<10)for(c=0;c<4;c++){
+      var a0=s[c*4],a1=s[c*4+1],a2=s[c*4+2],a3=s[c*4+3];
+      s[c*4]=xt(a0)^xt(a1)^a1^a2^a3;s[c*4+1]=a0^xt(a1)^xt(a2)^a2^a3;
+      s[c*4+2]=a0^a1^xt(a2)^xt(a3)^a3;s[c*4+3]=xt(a0)^a0^a1^a2^xt(a3);
+    }
+    for(i=0;i<16;i++)s[i]^=w[r*16+i];
+  }
+  return s;
+}
+function aesDec(w,b){
+  var s=new Uint8Array(b),r,i,c,t;
+  for(i=0;i<16;i++)s[i]^=w[160+i];
+  for(r=9;r>=0;r--){
+    t=new Uint8Array(s);
+    for(c=0;c<4;c++)for(i=0;i<4;i++)s[((c+i)%4)*4+i]=t[c*4+i];
+    for(i=0;i<16;i++)s[i]=ISB[s[i]];
+    for(i=0;i<16;i++)s[i]^=w[r*16+i];
+    if(r>0)for(c=0;c<4;c++){
+      var a0=s[c*4],a1=s[c*4+1],a2=s[c*4+2],a3=s[c*4+3];
+      s[c*4]=gm(a0,14)^gm(a1,11)^gm(a2,13)^gm(a3,9);s[c*4+1]=gm(a0,9)^gm(a1,14)^gm(a2,11)^gm(a3,13);
+      s[c*4+2]=gm(a0,13)^gm(a1,9)^gm(a2,14)^gm(a3,11);s[c*4+3]=gm(a0,11)^gm(a1,13)^gm(a2,9)^gm(a3,14);
+    }
+  }
+  return s;
+}
+function modoECB(w,m){var o=new Uint8Array(m.length);for(var i=0;i<m.length;i+=16)o.set(aesEnc(w,m.subarray(i,i+16)),i);return o;}
+function modoCBC(w,iv,m){var o=new Uint8Array(m.length),p=iv,i,b;for(i=0;i<m.length;i+=16){b=aesEnc(w,xorB(m.subarray(i,i+16),p));o.set(b,i);p=b;}return o;}
+function cbcDesc(w,iv,c){var o=new Uint8Array(c.length),p=iv,i;for(i=0;i<c.length;i+=16){o.set(xorB(aesDec(w,c.subarray(i,i+16)),p),i);p=c.subarray(i,i+16);}return o;}
+function contador(iv,i){var b=new Uint8Array(iv),k=15,c=i;while(c>0&&k>=0){c+=b[k];b[k]=c&255;c=Math.floor(c/256);k--;}return b;}
+function modoCTR(w,iv,m){var o=new Uint8Array(m.length),i,k;for(i=0;i<m.length;i+=16){k=aesEnc(w,contador(iv,i/16));for(var j=0;j<16&&i+j<m.length;j++)o[i+j]=m[i+j]^k[j];}return o;}
+function pkcs7(m){var n=16-(m.length%16),o=new Uint8Array(m.length+n);o.set(m);o.fill(n,m.length);return o;}
+function relleno_ok(p){var n=p[p.length-1];if(n<1||n>16)return false;for(var i=0;i<n;i++)if(p[p.length-1-i]!==n)return false;return true;}
+
+var LLAVE=utf8('clave-del-server'),W=aesKey(LLAVE),IV=unhx('b0b1b2b3b4b5b6b7b8b9babbbcbdbebf');
+var MSG=utf8('Paga $100 a Beto'),CT=modoCBC(W,IV,pkcs7(MSG));
+var S;
+function previo(){return S.blq===0?IV:CT.subarray(0,16);}
+function bloque(){return CT.subarray(16*S.blq,16*S.blq+16);}
+function nuevo(){
+  S={blq:+$('#cr4l2-blq').value,srv:$('#cr4l2-srv').value,j:15,g:0,I:new Array(16).fill(null),P:new Array(16).fill(null),cuenta:new Array(16).fill(0),q:0,verif:null,fin:false,atascado:false,ultima:null};
+}
+function oraculo(f){
+  if(S.srv==='mac')return false;
+  return relleno_ok(xorB(aesDec(W,bloque()),f));
+}
+function falso(j,g){
+  var f=new Uint8Array(16),v=16-j;
+  for(var k=j+1;k<16;k++)f[k]=S.I[k]^v;
+  f[j]=g;return f;
+}
+function acepta(g){
+  var j=S.j,v=16-j;S.I[j]=g^v;S.P[j]=S.I[j]^previo()[j];S.j--;S.g=0;S.verif=null;
+  if(S.j<0)S.fin=true;
+}
+function consulta(){
+  if(S.fin||S.atascado)return false;
+  var j=S.j,f,ok,g;
+  if(S.verif!==null){
+    g=S.verif;f=falso(15,g);f[14]^=255;ok=oraculo(f);S.q++;S.cuenta[15]++;
+    S.ultima={f:f,g:g,pos:14,ok:ok,nota:'comprobación: se cambia el byte 14 para descartar un relleno 02 02'};
+    if(ok)acepta(g);else{S.g=g+1;S.verif=null;}
+    return true;
+  }
+  g=S.g;f=falso(j,g);ok=oraculo(f);S.q++;S.cuenta[j]++;
+  S.ultima={f:f,g:g,pos:j,ok:ok,nota:''};
+  if(ok){if(j===15)S.verif=g;else acepta(g);}
+  else{S.g++;if(S.g>255)S.atascado=true;}
+  return true;
+}
+function hexo(n){return n.toString(16).padStart(2,'0');}
+function pinta(){
+  var t=$('#cr4l2-tbl');t.textContent='';
+  function fila(tit,fn,cls){
+    var tr=document.createElement('tr'),th=document.createElement('th');th.className='f';th.textContent=tit;tr.appendChild(th);
+    for(var i=0;i<16;i++){var td=document.createElement('td');var r=fn(i);td.textContent=r[0];var c=(cls||'')+(r[1]?' '+r[1]:'');td.className=c.trim();tr.appendChild(td);}
+    t.appendChild(tr);
+  }
+  var th0=document.createElement('tr'),h=document.createElement('th');h.className='f';h.textContent='posición';th0.appendChild(h);
+  for(var i=0;i<16;i++){var x=document.createElement('th');x.textContent=i;th0.appendChild(x);}t.appendChild(th0);
+  var act=function(i){return(!S.fin&&!S.atascado&&i===S.j)?'act':'';};
+  fila('bloque anterior real',function(i){return[hexo(previo()[i]),act(i)];});
+  fila('bloque anterior falso',function(i){
+    if(!S.ultima)return['··',act(i)];
+    return[hexo(S.ultima.f[i]),i===S.ultima.pos?'act':''];});
+  fila('estado I = D(C)',function(i){return[S.I[i]===null?'??':hexo(S.I[i]),S.I[i]!==null?'hec':act(i)];});
+  fila('texto claro (hex)',function(i){return[S.P[i]===null?'??':hexo(S.P[i]),S.P[i]!==null?'hec':''];});
+  fila('texto claro',function(i){var p=S.P[i];return[p===null?'?':(p>=32&&p<127?String.fromCharCode(p):'·'),p!==null?'hec txt':''];});
+  var q=$('#cr4l2-q');q.textContent='';
+  if(!S.ultima)q.textContent='Todavía no hay consultas. Cada «Una consulta» manda al servidor un bloque anterior falso y el bloque cifrado real, y el servidor responde si el relleno quedó válido.';
+  else{
+    var u=S.ultima;q.appendChild(document.createTextNode('Última consulta, n.º '+S.q+': posición '+u.pos+', valor probado '+hexo(u.g)+'. Respuesta del servidor: '));
+    var b=document.createElement('b');b.className=u.ok?'ok':'no';b.textContent=u.ok?'relleno válido':(S.srv==='mac'?'error de etiqueta':'relleno inválido');q.appendChild(b);
+    if(u.nota)q.appendChild(document.createTextNode(' ('+u.nota+').'));
+  }
+  var ba=$('#cr4l2-barras');ba.textContent='';
+  for(i=0;i<16;i++){var e=document.createElement('i');var c=S.cuenta[i];e.style.height=Math.max(0,Math.round(100*c/257))+'%';if(!c)e.className='v';e.title='posición '+i+': '+c+' consultas';ba.appendChild(e);}
+  var rec='';for(i=0;i<16;i++)rec+=S.P[i]===null?'?':(S.P[i]>=32&&S.P[i]<127?String.fromCharCode(S.P[i]):'·');
+  var o=$('#cr4l2-out');o.textContent='';var sp=document.createElement('span');
+  var n=S.cuenta.filter(function(c){return c>0;}).length;
+  if(S.atascado)sp.textContent='Ningún valor de 0 a 255 produjo una respuesta distinta en la posición '+S.j+' tras '+S.q+' consultas. Con un servidor que verifica la etiqueta antes de mirar el relleno, todas las respuestas son iguales y Malorie no aprende nada: la defensa no es esconder el error, es no descifrar nada que no haya pasado la autenticación.';
+  else if(S.fin)sp.textContent='Bloque descifrado sin conocer la llave: «'+rec+'» con '+S.q+' consultas en total ('+(S.q/16).toFixed(1).replace('.',',')+' por byte, de un máximo de unas 256). Descifrar a la fuerza el mismo bloque de 128 bits costaría 2¹²⁸ pruebas; el oráculo lo reduce a miles.';
+  else if(S.q===0)sp.textContent='Pulsa «Una consulta» o «Terminar este byte». Malorie empieza por el último byte del bloque: busca el valor que hace que el servidor vea un relleno 01.';
+  else sp.textContent='Texto recuperado hasta ahora: «'+rec+'». Llevas '+S.q+' consultas; en la posición '+S.j+' se han hecho '+S.cuenta[S.j]+'. Cada valor probado que el servidor rechaza descarta una de las 256 posibilidades de ese byte.';
+  o.appendChild(sp);
+}
+function reinicia(){nuevo();pinta();}
+$('#cr4l2-uno').addEventListener('click',function(){consulta();pinta();});
+$('#cr4l2-byte').addEventListener('click',function(){var j=S.j,k=0;while(!S.fin&&!S.atascado&&S.j===j&&k<600){consulta();k++;}pinta();});
+$('#cr4l2-todo').addEventListener('click',function(){var k=0;while(!S.fin&&!S.atascado&&k<6000){consulta();k++;}pinta();});
+$('#cr4l2-rs').addEventListener('click',reinicia);
+$('#cr4l2-blq').addEventListener('change',reinicia);$('#cr4l2-srv').addEventListener('change',reinicia);
+reinicia();
+})();
+</script>
+<script>
+(function(){
+var raiz=document.querySelector('[id="04-lab-3"]');
+function $(s){return raiz.querySelector(s);}
+/* ---- utilidades ---- */
+function hx(u){return Array.from(u,function(x){return x.toString(16).padStart(2,'0');}).join('');}
+function unhx(s){s=s.replace(/[^0-9a-fA-F]/g,'');if(s.length%2)s='0'+s;var o=new Uint8Array(s.length/2);for(var i=0;i<o.length;i++)o[i]=parseInt(s.substr(2*i,2),16);return o;}
+function utf8(s){return new TextEncoder().encode(s);}
+function xorB(a,b){var o=new Uint8Array(a.length);for(var i=0;i<a.length;i++)o[i]=a[i]^b[i%b.length];return o;}
+function cat(){var n=0,i;for(i=0;i<arguments.length;i++)n+=arguments[i].length;var o=new Uint8Array(n),k=0;for(i=0;i<arguments.length;i++){o.set(arguments[i],k);k+=arguments[i].length;}return o;}
+/* ---- AES-128 (FIPS 197) ---- */
+var SB=new Uint8Array(256),ISB=new Uint8Array(256);
+(function(){
+  var p=1,q=1,r8=function(x,n){return((x<<n)|(x>>(8-n)))&255;};
+  do{
+    p=(p^((p<<1)&255)^((p&128)?27:0))&255;
+    q^=(q<<1)&255;q^=(q<<2)&255;q^=(q<<4)&255;if(q&128)q^=9;q&=255;
+    SB[p]=(q^r8(q,1)^r8(q,2)^r8(q,3)^r8(q,4)^99)&255;
+  }while(p!==1);
+  SB[0]=99;
+  for(var i=0;i<256;i++)ISB[SB[i]]=i;
+})();
+function xt(a){return((a<<1)^((a&128)?27:0))&255;}
+function gm(a,b){var r=0;while(b){if(b&1)r^=a;a=xt(a);b>>=1;}return r;}
+function aesKey(k){
+  var w=new Uint8Array(176),rc=1,i,j,t;w.set(k);
+  for(i=16;i<176;i+=4){
+    t=[w[i-4],w[i-3],w[i-2],w[i-1]];
+    if(i%16===0){t=[SB[t[1]]^rc,SB[t[2]],SB[t[3]],SB[t[0]]];rc=xt(rc);}
+    for(j=0;j<4;j++)w[i+j]=w[i-16+j]^t[j];
+  }
+  return w;
+}
+function aesEnc(w,b){
+  var s=new Uint8Array(b),r,i,c,t;
+  for(i=0;i<16;i++)s[i]^=w[i];
+  for(r=1;r<=10;r++){
+    for(i=0;i<16;i++)s[i]=SB[s[i]];
+    t=new Uint8Array(s);
+    for(c=0;c<4;c++)for(i=0;i<4;i++)s[c*4+i]=t[((c+i)%4)*4+i];
+    if(r<10)for(c=0;c<4;c++){
+      var a0=s[c*4],a1=s[c*4+1],a2=s[c*4+2],a3=s[c*4+3];
+      s[c*4]=xt(a0)^xt(a1)^a1^a2^a3;s[c*4+1]=a0^xt(a1)^xt(a2)^a2^a3;
+      s[c*4+2]=a0^a1^xt(a2)^xt(a3)^a3;s[c*4+3]=xt(a0)^a0^a1^a2^xt(a3);
+    }
+    for(i=0;i<16;i++)s[i]^=w[r*16+i];
+  }
+  return s;
+}
+function aesDec(w,b){
+  var s=new Uint8Array(b),r,i,c,t;
+  for(i=0;i<16;i++)s[i]^=w[160+i];
+  for(r=9;r>=0;r--){
+    t=new Uint8Array(s);
+    for(c=0;c<4;c++)for(i=0;i<4;i++)s[((c+i)%4)*4+i]=t[c*4+i];
+    for(i=0;i<16;i++)s[i]=ISB[s[i]];
+    for(i=0;i<16;i++)s[i]^=w[r*16+i];
+    if(r>0)for(c=0;c<4;c++){
+      var a0=s[c*4],a1=s[c*4+1],a2=s[c*4+2],a3=s[c*4+3];
+      s[c*4]=gm(a0,14)^gm(a1,11)^gm(a2,13)^gm(a3,9);s[c*4+1]=gm(a0,9)^gm(a1,14)^gm(a2,11)^gm(a3,13);
+      s[c*4+2]=gm(a0,13)^gm(a1,9)^gm(a2,14)^gm(a3,11);s[c*4+3]=gm(a0,11)^gm(a1,13)^gm(a2,9)^gm(a3,14);
+    }
+  }
+  return s;
+}
+function modoECB(w,m){var o=new Uint8Array(m.length);for(var i=0;i<m.length;i+=16)o.set(aesEnc(w,m.subarray(i,i+16)),i);return o;}
+function modoCBC(w,iv,m){var o=new Uint8Array(m.length),p=iv,i,b;for(i=0;i<m.length;i+=16){b=aesEnc(w,xorB(m.subarray(i,i+16),p));o.set(b,i);p=b;}return o;}
+function cbcDesc(w,iv,c){var o=new Uint8Array(c.length),p=iv,i;for(i=0;i<c.length;i+=16){o.set(xorB(aesDec(w,c.subarray(i,i+16)),p),i);p=c.subarray(i,i+16);}return o;}
+function contador(iv,i){var b=new Uint8Array(iv),k=15,c=i;while(c>0&&k>=0){c+=b[k];b[k]=c&255;c=Math.floor(c/256);k--;}return b;}
+function modoCTR(w,iv,m){var o=new Uint8Array(m.length),i,k;for(i=0;i<m.length;i+=16){k=aesEnc(w,contador(iv,i/16));for(var j=0;j<16&&i+j<m.length;j++)o[i+j]=m[i+j]^k[j];}return o;}
+function pkcs7(m){var n=16-(m.length%16),o=new Uint8Array(m.length+n);o.set(m);o.fill(n,m.length);return o;}
+function relleno_ok(p){var n=p[p.length-1];if(n<1||n>16)return false;for(var i=0;i<n;i++)if(p[p.length-1-i]!==n)return false;return true;}
+
+/* ---- SHA-256 (FIPS 180-4), con estado inicial y desplazamiento de longitud para la extensión ---- */
+var K256=[],H256=[];
+(function(){
+  var pr=[],n=2,i;
+  while(pr.length<64){var ok=true;for(i=0;i<pr.length;i++)if(n%pr[i]===0){ok=false;break;}if(ok)pr.push(n);n++;}
+  for(i=0;i<64;i++){var c=Math.cbrt(pr[i]);K256.push(Math.floor((c-Math.floor(c))*4294967296)>>>0);}
+  for(i=0;i<8;i++){var s=Math.sqrt(pr[i]);H256.push(Math.floor((s-Math.floor(s))*4294967296)>>>0);}
+})();
+function rotr(x,n){return(x>>>n)|(x<<(32-n));}
+function sha256Bloque(H,b,o){
+  var W=new Array(64),i,a,t1,t2;
+  for(i=0;i<16;i++)W[i]=((b[o+4*i]<<24)|(b[o+4*i+1]<<16)|(b[o+4*i+2]<<8)|b[o+4*i+3])>>>0;
+  for(i=16;i<64;i++){
+    var s0=rotr(W[i-15],7)^rotr(W[i-15],18)^(W[i-15]>>>3),s1=rotr(W[i-2],17)^rotr(W[i-2],19)^(W[i-2]>>>10);
+    W[i]=(W[i-16]+s0+W[i-7]+s1)>>>0;
+  }
+  a=H.slice();
+  for(i=0;i<64;i++){
+    var S1=rotr(a[4],6)^rotr(a[4],11)^rotr(a[4],25),ch=(a[4]&a[5])^(~a[4]&a[6]);
+    t1=(a[7]+S1+ch+K256[i]+W[i])>>>0;
+    var S0=rotr(a[0],2)^rotr(a[0],13)^rotr(a[0],22),mj=(a[0]&a[1])^(a[0]&a[2])^(a[1]&a[2]);
+    t2=(S0+mj)>>>0;
+    a=[(t1+t2)>>>0,a[0],a[1],a[2],(a[3]+t1)>>>0,a[4],a[5],a[6]];
+  }
+  for(i=0;i<8;i++)H[i]=(H[i]+a[i])>>>0;
+}
+function sha256Relleno(n,previos){var t=n+previos,rel=(64-((t+9)%64))%64,o=new Uint8Array(1+rel+8),bits=t*8;o[0]=128;
+  var dv=new DataView(o.buffer);dv.setUint32(o.length-8,Math.floor(bits/4294967296));dv.setUint32(o.length-4,bits>>>0);return o;}
+function sha256Estado(m,H0,previos){
+  var H=H0?H0.slice():H256.slice(),p=previos||0,x=cat(m,sha256Relleno(m.length,p));
+  for(var o=0;o<x.length;o+=64)sha256Bloque(H,x,o);
+  return H;
+}
+function estadoBytes(H){var o=new Uint8Array(32),dv=new DataView(o.buffer);for(var i=0;i<8;i++)dv.setUint32(4*i,H[i]);return o;}
+function bytesEstado(b){var dv=new DataView(b.buffer,b.byteOffset,32),H=[];for(var i=0;i<8;i++)H.push(dv.getUint32(4*i));return H;}
+function sha256(m){return estadoBytes(sha256Estado(m));}
+function hmac256(k,m){
+  if(k.length>64)k=sha256(k);
+  var kk=new Uint8Array(64);kk.set(k);
+  var ip=new Uint8Array(64),op=new Uint8Array(64);
+  for(var i=0;i<64;i++){ip[i]=kk[i]^54;op[i]=kk[i]^92;}
+  return sha256(cat(op,sha256(cat(ip,m))));
+}
+
+var LLAVE=unhx('000102030405060708090a0b0c0d0e0f'),W=aesKey(LLAVE),NONCE=unhx('00112233445566778899aabb');
+var CLAVE_MAC=utf8('clave-de-alicia-y-beto');
+var M1=utf8('Paga $100 a Beto'),M2=utf8('La clave es 4071');
+var IV16=cat(NONCE,new Uint8Array(4)),IVCBC=unhx('c0c1c2c3c4c5c6c7c8c9cacbcccdcecf');
+var modo='ctr',same=true,tok=0;
+function car(b){return b>=32&&b<127?String.fromCharCode(b):'·';}
+function esc(u){var s='';for(var i=0;i<u.length;i++)s+=car(u[i]);return s;}
+function gcmOk(){return window.crypto&&crypto.subtle;}
+function fila(t,tit,bytes,fn,cls){
+  var tr=document.createElement('tr'),th=document.createElement('th');th.className='f';th.textContent=tit;tr.appendChild(th);
+  for(var i=0;i<16;i++){var td=document.createElement('td');td.textContent=(fn===car&&bytes[i]===32)?'␣':fn(bytes[i]);var c=cls?cls(i):'';if(c)td.className=c;tr.appendChild(td);}
+  t.appendChild(tr);
+}
+function cab(t,rot){var tr=document.createElement('tr'),th=document.createElement('th');th.className='f';th.textContent=rot||'posición';tr.appendChild(th);for(var i=0;i<16;i++){var x=document.createElement('th');x.textContent=i;tr.appendChild(x);}t.appendChild(tr);}
+function setTxt(el,pieces){el.textContent='';var sp=document.createElement('span');pieces.forEach(function(p){if(typeof p==='string')sp.appendChild(document.createTextNode(p));else{var b=document.createElement('b');if(p.c)b.className=p.c;b.textContent=p.t;sp.appendChild(b);}});el.appendChild(sp);}
+function igualesB(a,b){if(a.length!==b.length)return false;var d=0;for(var i=0;i<a.length;i++)d|=a[i]^b[i];return d===0;}
+async function escena(){
+  var mi=++tok;
+  var pos=Math.max(0,Math.min(15,Math.floor(+$('#cr4l3-pos').value||0)));
+  var deseado=$('#cr4l3-car').value;var d=deseado?deseado.charCodeAt(0)&255:M1[pos];
+  var x=M1[pos]^d;
+  var ct,tag=null,aviso='',altC,altTag,beto,rechazo=null,sobre;
+  var cifrado;
+  if(modo==='ctr'){ct=modoCTR(W,IV16,M1);cifrado=ct;}
+  else if(modo==='cbc'){var m=pkcs7(M1);var c=modoCBC(W,IVCBC,m);ct=IVCBC;cifrado=ct;sobre=c;}
+  else if(modo==='etm'){ct=modoCTR(W,IV16,M1);tag=hmac256(CLAVE_MAC,cat(NONCE,ct));cifrado=ct;}
+  else{
+    if(!gcmOk()){setTxt($('#cr4l3-out'),['Tu navegador no ofrece la Web Crypto API en este contexto, así que el modo GCM no está disponible aquí.']);return;}
+    var k=await crypto.subtle.importKey('raw',LLAVE,'AES-GCM',false,['encrypt','decrypt']);
+    var r=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv:NONCE},k,M1));
+    ct=r.subarray(0,16);tag=r.subarray(16);cifrado=ct;
+    if(mi!==tok)return;
+  }
+  altC=new Uint8Array(cifrado);altC[pos]^=x;altTag=tag;
+  var leido;
+  if(modo==='ctr'){leido=modoCTR(W,IV16,altC);}
+  else if(modo==='cbc'){var p=cbcDesc(W,altC,sobre);leido=p.subarray(0,16);}
+  else if(modo==='etm'){
+    var t2=hmac256(CLAVE_MAC,cat(NONCE,altC));
+    if(!igualesB(t2,tag)){rechazo='etiqueta HMAC inválida';}else leido=modoCTR(W,IV16,altC);
+  }else{
+    var k2=await crypto.subtle.importKey('raw',LLAVE,'AES-GCM',false,['decrypt']);
+    try{var pl=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:NONCE},k2,cat(altC,tag)));leido=pl;}catch(e){rechazo='etiqueta GCM inválida';}
+    if(mi!==tok)return;
+  }
+  var t=$('#cr4l3-tbl');t.textContent='';cab(t);
+  fila(t,'mensaje de Alicia',M1,car,function(i){return i===pos?'cam':'sec';});
+  fila(t,modo==='cbc'?'IV que viaja':'cifrado que viaja',cifrado,function(b){return b.toString(16).padStart(2,'0');},function(i){return '';});
+  fila(t,modo==='cbc'?'IV tras Malorie':'cifrado tras Malorie',altC,function(b){return b.toString(16).padStart(2,'0');},function(i){return i===pos?'cam':'';});
+  if(rechazo)fila(t,'lo que lee Beto',new Uint8Array(16),function(){return '—';},function(){return '';});
+  else fila(t,'lo que lee Beto',leido,car,function(i){return i===pos?'cam':'ok';});
+  setTxt($('#cr4l3-xor'),['Malorie sabe que en la posición '+pos+' hay «'+car(M1[pos])+'» (0x'+M1[pos].toString(16)+') y quiere «'+car(d)+'» (0x'+d.toString(16)+'). Calcula ',{t:'XOR = 0x'+x.toString(16).padStart(2,'0')},' y lo aplica al byte '+pos+' del '+(modo==='cbc'?'IV':'cifrado')+'.'+(tag?' La etiqueta viaja sin cambios: '+hx(tag).slice(0,16)+'…':'')]);
+  if(rechazo)setTxt($('#cr4l3-beto'),['Beto: ',{t:'error, '+rechazo+'. Descarta el mensaje sin descifrarlo.',c:'ok'}]);
+  else setTxt($('#cr4l3-beto'),['Beto lee: ',{t:'«'+esc(leido)+'»',c:esc(leido)===esc(M1)?'':'no'}]);
+  var msg;
+  if(rechazo)msg='La modificación se detectó: la etiqueta ya no corresponde al texto cifrado y Beto no entrega nada. Malorie no puede calcular una etiqueta nueva sin la llave de autenticación, y por eso cifrar y autenticar juntos (AEAD, o cifrar y luego autenticar con HMAC) cierra la maleabilidad.';
+  else if(modo==='ctr')msg='Cambiar el byte '+pos+' del cifrado cambió exactamente el byte '+pos+' del texto claro, con el mismo XOR, y nadie lo notó: AES-CTR da confidencialidad pero no integridad. Con la posición 6 y el carácter «9» (XOR 0x08), «Paga $100 a Beto» llega como «Paga $900 a Beto».';
+  else msg=(pos===6&&d===57)?'En CBC el IV hace de «bloque anterior»: cambiar un byte del IV cambia el mismo byte del primer bloque descifrado (y no estropea el relleno, que está en el bloque siguiente). Beto también lee «Paga $900 a Beto».':'En CBC, tocar el byte '+pos+' del IV cambia ese mismo byte del primer bloque descifrado. Si Malorie tocara un bloque de cifrado en el medio del mensaje, ese bloque saldría revuelto y solo el siguiente quedaría con el cambio a medida.';
+  setTxt($('#cr4l3-out'),[msg]);
+  ['ctr','cbc','etm','gcm'].forEach(function(m){var b=$('#cr4l3-m-'+m);b.setAttribute('aria-pressed',m===modo?'true':'false');b.classList.toggle('primary',m===modo);});
+}
+function nonce2(){var n=new Uint8Array(NONCE);if(!same)n[11]^=1;return n;}
+function reuso(){
+  var c1=modoCTR(W,IV16,M1),c2=modoCTR(W,cat(nonce2(),new Uint8Array(4)),M2);
+  var x=xorB(c1,c2),rec=xorB(x,M1);
+  var t=$('#cr4l3-tbl2');t.textContent='';cab(t);
+  var h=function(b){return b.toString(16).padStart(2,'0');};
+  fila(t,'C1 (Alicia a Beto)',c1,h,function(){return '';});
+  fila(t,'C2 (otro mensaje)',c2,h,function(){return '';});
+  fila(t,'Eva: C1 ⊕ C2',x,h,function(){return 'cam';});
+  fila(t,'Eva: ⊕ el mensaje conocido',rec,car,function(){return same?'ok':'';});
+  var o=$('#cr4l3-out2');
+  setTxt(o,[same?'Con el mismo nonce, las dos claves de flujo son iguales y se cancelan: C1 ⊕ C2 = M1 ⊕ M2. Eva conoce el formato «Paga $100 a Beto» (M1) y lo aplica: sale «'+esc(rec)+'», el segundo mensaje entero, sin tocar la llave.':'Con nonces distintos, las claves de flujo son distintas y C1 ⊕ C2 ya no es M1 ⊕ M2: al aplicar el mensaje conocido sale ruido («'+esc(rec)+'»).']);
+  $('#cr4l3-n-igual').setAttribute('aria-pressed',same?'true':'false');$('#cr4l3-n-igual').classList.toggle('primary',same);
+  $('#cr4l3-n-dist').setAttribute('aria-pressed',same?'false':'true');$('#cr4l3-n-dist').classList.toggle('primary',!same);
+}
+['ctr','cbc','etm','gcm'].forEach(function(m){$('#cr4l3-m-'+m).addEventListener('click',function(){modo=m;escena();});});
+$('#cr4l3-pos').addEventListener('input',escena);$('#cr4l3-car').addEventListener('input',escena);
+$('#cr4l3-n-igual').addEventListener('click',function(){same=true;reuso();});
+$('#cr4l3-n-dist').addEventListener('click',function(){same=false;reuso();});
+escena();reuso();
+})();
+</script>
+</body>
+</html>

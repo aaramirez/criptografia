@@ -1,0 +1,710 @@
+<!doctype html>
+<html lang="es">
+<head>
+<!-- Google Tag Manager -->
+<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','GTM-KX76XF8R');</script>
+<!-- End Google Tag Manager -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Seguridad demostrable · Criptografía · Criptografía</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Las primitivas criptográficas, su matemática y sus protocolos: seguridad demostrable, AES y sus modos, funciones hash y MAC, Diffie-Hellman, RSA, curvas elípticas, firmas, TLS 1.3, pruebas de conocimiento cero y criptografía poscuántica.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400;1,8..60,600&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.css" integrity="sha384-nB0miv6/jRmo5UMMR1wu3Gz6NLsoTkbqJghGIsx//Rlm+ZU03BU6SQNC66uf4l5+" crossorigin="anonymous" referrerpolicy="no-referrer">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.js" integrity="sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-KX76XF8R"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->
+<div class="wrap" data-page="seguridad-demostrable">
+<header class="topbar"><a class="brand" href="index.html"><b>Criptografía</b></a><span class="eyebrow">Curso visual e interactivo · Computación</span><a class="al-sitio" href="https://aaramirez.github.io/">← Todos los cursos</a></header>
+<div class="layout">
+<nav class="toc" id="toc" aria-label="Ruta de aprendizaje"></nav>
+<main>
+<header class="page-head"><span class="num">CAPÍTULO 02 DE 12</span><h1>Seguridad demostrable: secreto perfecto, juegos y reducciones</h1><p class="lede">En el capítulo 1 todos los cifrados cayeron, y cada uno cayó por una razón distinta. Antes de construir el siguiente hace falta una vara para medirlo: qué quiere decir, con precisión matemática, que un cifrado es seguro, y cómo se demuestra. Este capítulo le pone al mensaje de Alicia esa vara. Empieza por el único cifrado que ningún atacante puede romper (y por qué no sirve para casi nada), relaja la definición hasta lo alcanzable, la convierte en un juego que cualquier adversario puede intentar ganar y aprende a demostrar, por reducción, que ganarlo equivale a resolver un problema que se cree imposible.</p></header>
+<p class="aviso-curado" role="note">El material de Computación está en proceso de curado: puede tener errores.</p>
+<section><h2>La libreta de un solo uso y el secreto perfecto de Shannon, con su demostración</h2><div class="prose"><p>Los cifrados del <a href="01-cifrados-clasicos.html">capítulo 1</a> se rompieron con ingenio: frecuencias de letras, la longitud de la clave de Vigenère, los hábitos de los operadores de Enigma. Cada rotura fue una sorpresa. La criptografía moderna quiere lo contrario: <b>saber de antemano</b>, con una demostración, qué puede y qué no puede hacer cualquier atacante, incluso uno que todavía no ha nacido. Para eso hay que decir qué significa «seguro». Eva escucha todo lo que viaja entre Alicia y Beto y Malorie puede alterarlo; la primera definición se ocupa solo de Eva y de una pregunta: ¿qué aprende ella de la cadena de bytes que ve pasar?</p><p>Un <b>cifrado</b> (<i>encryption scheme</i>) son tres algoritmos: <span class="math">\mathsf{Gen}</span> elige una clave <span class="math">k</span> de un espacio <span class="math">\mathcal{K}</span>; <span class="math">\mathsf{Enc}_k(m)</span> transforma un mensaje <span class="math">m \in \mathcal{M}</span> en un cifrado <span class="math">c \in \mathcal{C}</span>; y <span class="math">\mathsf{Dec}_k(c)</span> lo deshace. La <b>corrección</b> (<i>correctness</i>) exige <span class="math">\mathsf{Dec}_k(\mathsf{Enc}_k(m)) = m</span> para toda clave y todo mensaje.</p></div><div class="analogia"><b>Imagínalo así</b><p>Piensa en una libreta de papel con una clave distinta escrita en cada hoja, y en que Alicia y Beto tienen copias idénticas. Para mandar un mensaje, Alicia usa la primera hoja y la <b>quema</b>; Beto hace lo mismo al recibirlo. Nadie reutiliza una hoja, y las hojas se escribieron lanzando una moneda para cada letra. De ahí viene el nombre inglés, <i>one-time pad</i>, «libreta de un solo uso».</p></div><div class="prose"><p>Gilbert Vernam, de AT&amp;T, ideó en 1917 un cifrado de teletipo que sumaba el mensaje con una cinta de clave (la patente es de 1919), y Joseph Mauborgne comprendió después que la cinta debía ser aleatoria y no repetirse. Con letras, la suma es módulo 26. Con bits, es el <b>XOR</b> (<i>exclusive or</i>, o exclusivo; <span class="math">\oplus</span>, suma módulo 2: <span class="math">0\oplus 0 = 1 \oplus 1 = 0</span> y <span class="math">0 \oplus 1 = 1</span>). La <b>libreta de un solo uso</b> (<i>one-time pad</i>, OTP) para mensajes de <span class="math">n</span> bits es:</p><ul><li><span class="math">\mathsf{Gen}</span>: elige <span class="math">k</span> al azar entre las <span class="math">2^n</span> cadenas de <span class="math">n</span> bits, todas con la misma probabilidad.</li><li><span class="math">\mathsf{Enc}_k(m) = m \oplus k</span> y <span class="math">\mathsf{Dec}_k(c) = c \oplus k</span>.</li></ul><p>Es correcto porque <span class="math">(m \oplus k) \oplus k = m \oplus (k \oplus k) = m</span>. La figura lo muestra con letras y con los primeros diez caracteres del mensaje del curso.</p></div><figure class="fig fig-esquema" id="02-diagrama-1"><div class="lienzo"><svg viewBox="0 0 900 445" style="min-width:760px" role="img" aria-label="La libreta de un solo uso con letras. Alicia suma, módulo 26, cada letra de ELENCUENTR con la letra correspondiente de la clave BCCLFXZVJI y obtiene FNGYHRDICZ, lo que ve Eva. Si Eva probara la clave UNCLOAZCCV, el mismo cifrado daría LAENTREGAE. Como para cada mensaje de la misma longitud existe exactamente una clave que da ese cifrado y todas las claves son igual de probables, el cifrado no dice nada sobre el mensaje." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f21-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f21-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker><marker id="f21-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f21-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">LA LIBRETA DE UN SOLO USO, CON LETRAS (A = 0 … Z = 25, SUMA MÓDULO 26)</text>
+<text x="20" y="69" class="t t-s t-b" text-anchor="start">Alicia: mensaje</text>
+<text x="20" y="85" class="t t-xs t-m" text-anchor="start">(las 10 primeras letras)</text>
+<rect x="290" y="44" width="50" height="36" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.3;"/>
+<text x="315.0" y="68" class="t t-b t-mono" text-anchor="middle">E</text>
+<rect x="346" y="44" width="50" height="36" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.3;"/>
+<text x="371.0" y="68" class="t t-b t-mono" text-anchor="middle">L</text>
+<rect x="402" y="44" width="50" height="36" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.3;"/>
+<text x="427.0" y="68" class="t t-b t-mono" text-anchor="middle">E</text>
+<rect x="458" y="44" width="50" height="36" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.3;"/>
+<text x="483.0" y="68" class="t t-b t-mono" text-anchor="middle">N</text>
+<rect x="514" y="44" width="50" height="36" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.3;"/>
+<text x="539.0" y="68" class="t t-b t-mono" text-anchor="middle">C</text>
+<rect x="570" y="44" width="50" height="36" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.3;"/>
+<text x="595.0" y="68" class="t t-b t-mono" text-anchor="middle">U</text>
+<rect x="626" y="44" width="50" height="36" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.3;"/>
+<text x="651.0" y="68" class="t t-b t-mono" text-anchor="middle">E</text>
+<rect x="682" y="44" width="50" height="36" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.3;"/>
+<text x="707.0" y="68" class="t t-b t-mono" text-anchor="middle">N</text>
+<rect x="738" y="44" width="50" height="36" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.3;"/>
+<text x="763.0" y="68" class="t t-b t-mono" text-anchor="middle">T</text>
+<rect x="794" y="44" width="50" height="36" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.3;"/>
+<text x="819.0" y="68" class="t t-b t-mono" text-anchor="middle">R</text>
+<text x="272" y="100" class="t t-b" text-anchor="middle">+</text>
+<text x="20" y="133" class="t t-s" text-anchor="start">clave (al azar, un solo uso)</text>
+<text x="20" y="149" class="t t-xs t-m" text-anchor="start">tan larga como el mensaje</text>
+<rect x="290" y="108" width="50" height="36" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.3;"/>
+<text x="315.0" y="132" class="t t-b t-mono" text-anchor="middle">B</text>
+<rect x="346" y="108" width="50" height="36" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.3;"/>
+<text x="371.0" y="132" class="t t-b t-mono" text-anchor="middle">C</text>
+<rect x="402" y="108" width="50" height="36" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.3;"/>
+<text x="427.0" y="132" class="t t-b t-mono" text-anchor="middle">C</text>
+<rect x="458" y="108" width="50" height="36" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.3;"/>
+<text x="483.0" y="132" class="t t-b t-mono" text-anchor="middle">L</text>
+<rect x="514" y="108" width="50" height="36" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.3;"/>
+<text x="539.0" y="132" class="t t-b t-mono" text-anchor="middle">F</text>
+<rect x="570" y="108" width="50" height="36" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.3;"/>
+<text x="595.0" y="132" class="t t-b t-mono" text-anchor="middle">X</text>
+<rect x="626" y="108" width="50" height="36" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.3;"/>
+<text x="651.0" y="132" class="t t-b t-mono" text-anchor="middle">Z</text>
+<rect x="682" y="108" width="50" height="36" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.3;"/>
+<text x="707.0" y="132" class="t t-b t-mono" text-anchor="middle">V</text>
+<rect x="738" y="108" width="50" height="36" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.3;"/>
+<text x="763.0" y="132" class="t t-b t-mono" text-anchor="middle">J</text>
+<rect x="794" y="108" width="50" height="36" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.3;"/>
+<text x="819.0" y="132" class="t t-b t-mono" text-anchor="middle">I</text>
+<text x="272" y="164" class="t t-b" text-anchor="middle">=</text>
+<text x="20" y="197" class="t t-s t-b" text-anchor="start">lo que viaja y ve Eva</text>
+<rect x="290" y="172" width="50" height="36" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.3;"/>
+<text x="315.0" y="196" class="t t-b t-mono" text-anchor="middle">F</text>
+<rect x="346" y="172" width="50" height="36" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.3;"/>
+<text x="371.0" y="196" class="t t-b t-mono" text-anchor="middle">N</text>
+<rect x="402" y="172" width="50" height="36" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.3;"/>
+<text x="427.0" y="196" class="t t-b t-mono" text-anchor="middle">G</text>
+<rect x="458" y="172" width="50" height="36" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.3;"/>
+<text x="483.0" y="196" class="t t-b t-mono" text-anchor="middle">Y</text>
+<rect x="514" y="172" width="50" height="36" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.3;"/>
+<text x="539.0" y="196" class="t t-b t-mono" text-anchor="middle">H</text>
+<rect x="570" y="172" width="50" height="36" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.3;"/>
+<text x="595.0" y="196" class="t t-b t-mono" text-anchor="middle">R</text>
+<rect x="626" y="172" width="50" height="36" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.3;"/>
+<text x="651.0" y="196" class="t t-b t-mono" text-anchor="middle">D</text>
+<rect x="682" y="172" width="50" height="36" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.3;"/>
+<text x="707.0" y="196" class="t t-b t-mono" text-anchor="middle">I</text>
+<rect x="738" y="172" width="50" height="36" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.3;"/>
+<text x="763.0" y="196" class="t t-b t-mono" text-anchor="middle">C</text>
+<rect x="794" y="172" width="50" height="36" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.3;"/>
+<text x="819.0" y="196" class="t t-b t-mono" text-anchor="middle">Z</text>
+<rect x="20" y="232" width="860" height="4" rx="2" class="caja" style="fill:var(--line);"/>
+<text x="20" y="262" class="t t-s t-b" text-anchor="start">Eva no conoce la clave. Prueba dos:</text>
+<text x="20" y="303" class="t t-s" text-anchor="start">si la clave fuera…</text>
+<rect x="290" y="278" width="50" height="36" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.3;"/>
+<text x="315.0" y="302" class="t t-b t-mono" text-anchor="middle">U</text>
+<rect x="346" y="278" width="50" height="36" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.3;"/>
+<text x="371.0" y="302" class="t t-b t-mono" text-anchor="middle">N</text>
+<rect x="402" y="278" width="50" height="36" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.3;"/>
+<text x="427.0" y="302" class="t t-b t-mono" text-anchor="middle">C</text>
+<rect x="458" y="278" width="50" height="36" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.3;"/>
+<text x="483.0" y="302" class="t t-b t-mono" text-anchor="middle">L</text>
+<rect x="514" y="278" width="50" height="36" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.3;"/>
+<text x="539.0" y="302" class="t t-b t-mono" text-anchor="middle">O</text>
+<rect x="570" y="278" width="50" height="36" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.3;"/>
+<text x="595.0" y="302" class="t t-b t-mono" text-anchor="middle">A</text>
+<rect x="626" y="278" width="50" height="36" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.3;"/>
+<text x="651.0" y="302" class="t t-b t-mono" text-anchor="middle">Z</text>
+<rect x="682" y="278" width="50" height="36" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.3;"/>
+<text x="707.0" y="302" class="t t-b t-mono" text-anchor="middle">C</text>
+<rect x="738" y="278" width="50" height="36" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.3;"/>
+<text x="763.0" y="302" class="t t-b t-mono" text-anchor="middle">C</text>
+<rect x="794" y="278" width="50" height="36" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.3;"/>
+<text x="819.0" y="302" class="t t-b t-mono" text-anchor="middle">V</text>
+<text x="272" y="334" class="t t-b" text-anchor="middle">→</text>
+<text x="20" y="367" class="t t-s" text-anchor="start">el mensaje sería</text>
+<rect x="290" y="342" width="50" height="36" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.3;"/>
+<text x="315.0" y="366" class="t t-b t-mono" text-anchor="middle">L</text>
+<rect x="346" y="342" width="50" height="36" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.3;"/>
+<text x="371.0" y="366" class="t t-b t-mono" text-anchor="middle">A</text>
+<rect x="402" y="342" width="50" height="36" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.3;"/>
+<text x="427.0" y="366" class="t t-b t-mono" text-anchor="middle">E</text>
+<rect x="458" y="342" width="50" height="36" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.3;"/>
+<text x="483.0" y="366" class="t t-b t-mono" text-anchor="middle">N</text>
+<rect x="514" y="342" width="50" height="36" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.3;"/>
+<text x="539.0" y="366" class="t t-b t-mono" text-anchor="middle">T</text>
+<rect x="570" y="342" width="50" height="36" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.3;"/>
+<text x="595.0" y="366" class="t t-b t-mono" text-anchor="middle">R</text>
+<rect x="626" y="342" width="50" height="36" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.3;"/>
+<text x="651.0" y="366" class="t t-b t-mono" text-anchor="middle">E</text>
+<rect x="682" y="342" width="50" height="36" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.3;"/>
+<text x="707.0" y="366" class="t t-b t-mono" text-anchor="middle">G</text>
+<rect x="738" y="342" width="50" height="36" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.3;"/>
+<text x="763.0" y="366" class="t t-b t-mono" text-anchor="middle">A</text>
+<rect x="794" y="342" width="50" height="36" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.3;"/>
+<text x="819.0" y="366" class="t t-b t-mono" text-anchor="middle">E</text>
+<text x="20" y="408" class="t t-xs" text-anchor="start">Para cada mensaje de 10 letras existe exactamente una clave que produce este cifrado, y todas las claves son igual de probables.</text>
+<text x="20" y="426" class="t t-xs" text-anchor="start">Ver FNGYHRDICZ no cambia lo que Eva sabía antes: eso es el secreto perfecto. (Con otra clave de 39 letras sale «LAENTREGA…» en vez de «ELENCUENTRO…».)</text>
+</svg></div><figcaption><b>La libreta de un solo uso, con letras.</b> Arriba, de arriba abajo: el mensaje de Alicia (ELENCUENTR, las diez primeras letras de «El encuentro es el martes…» sin espacios), la clave al azar BCCLFXZVJI y, sumando letra por letra módulo 26 (A = 0, …, Z = 25), el cifrado FNGYHRDICZ, lo único que ve Eva. Abajo, el argumento del secreto perfecto: si Eva probara la clave UNCLOAZCCV obtendría LAENTREGAE, otro mensaje de diez letras igual de plausible. Para cada mensaje existe exactamente una clave que explica el cifrado.</figcaption></figure><div class="prose"><p>La misma idea con el mensaje completo (39 letras, sin espacios):</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">mensaje   ELENCUENTROESELMARTESALASNUEVEENMIRADOR</span>
+<span class="ln">clave     BCCLFXZVJITGTBSVFNUMZXQLROQIBALOKMNQFRF</span>
+<span class="ln">cifrado   FNGYHRDICZHKLFDHFENQRXBLJBKMWEPBWUEQIFW</span>
+<span class="ln">otra clave UNCLOAZCCVPGAWJDKAVQGXJIBXLIJDLQLUJIQMW</span>
+<span class="ln">otro mens. LAENTREGAESELJUEVESALASDIEZENBELLAVISTA</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>Eva tiene el cifrado y puede construir, para cada mensaje de 39 letras que se le ocurra, la clave que lo produce. Como todas las claves eran igual de probables, todos los mensajes siguen igual de probables. La definición de Claude Shannon, de su artículo «Communication Theory of Secrecy Systems» (1949), captura exactamente esto.</p></div><div class="enunciado enunciado-definicion" id="c2-secreto-perfecto"><p class="enunciado-t"><b>Definición 2.1</b> <span class="nombre">(secreto perfecto)</span></p><p>Un cifrado tiene <b>secreto perfecto</b> (<i>perfect secrecy</i>) si, para toda distribución de probabilidad sobre los mensajes, todo mensaje <span class="math">m</span> y todo cifrado <span class="math">c</span> con <span class="math">\Pr[C = c] &gt; 0</span>,</p><div class="math-display">\Pr[M = m \mid C = c] = \Pr[M = m].</div><p>Ver el cifrado no cambia lo que Eva creía sobre el mensaje: su probabilidad <i>a posteriori</i> es igual a su probabilidad <i>a priori</i>.</p></div><div class="enunciado enunciado-teorema" id="c2-otp"><p class="enunciado-t"><b>Teorema 2.2</b> <span class="nombre">(la libreta de un solo uso tiene secreto perfecto)</span></p><p>Si la clave <span class="math">k</span> es uniforme sobre <span class="math">\{0,1\}^n</span>, el cifrado <span class="math">c = m \oplus k</span> de un mensaje de <span class="math">n</span> bits tiene secreto perfecto.</p></div><details class="demostracion" open><summary>Demostración · <a class="ref" href="#c2-otp">Teorema 2.2</a></summary><p>Fija un mensaje <span class="math">m</span> y un cifrado <span class="math">c</span>. Como <span class="math">c = m \oplus k</span> equivale a <span class="math">k = m \oplus c</span>, hay <b>una sola</b> clave que lleva <span class="math">m</span> a <span class="math">c</span>, y la clave es uniforme:</p><div class="math-display">\Pr[\mathsf{Enc}_K(m) = c] = \Pr[K = m \oplus c] = 2^{-n}.</div><p>Esa probabilidad <b>no depende de <span class="math">m</span></b>. Sea ahora cualquier distribución sobre los mensajes. Por la ley de probabilidad total,</p><div class="math-display">\begin{aligned}\Pr[C = c] &amp;= \sum_{m'} \Pr[C = c \mid M = m']\,\Pr[M = m']\\ &amp;= 2^{-n}\sum_{m'} \Pr[M = m'] = 2^{-n}.\end{aligned}</div><p>Por el teorema de Bayes,</p><div class="math-display">\begin{aligned}\Pr[M = m \mid C = c] &amp;= \frac{\Pr[C = c \mid M = m]\,\Pr[M = m]}{\Pr[C = c]}\\ &amp;= \frac{2^{-n}\,\Pr[M = m]}{2^{-n}} = \Pr[M = m].\end{aligned}</div><p class="qed" aria-hidden="true">∎</p></details><div class="prose"><p>Observa qué no dice la demostración: no supone nada sobre lo que Eva puede calcular. Aunque tenga todas las computadoras del mundo y todo el tiempo, el cifrado no contiene la información. Es seguridad <b>incondicional</b> (<i>information-theoretic security</i>). Se pierde en cuanto falla alguna de estas tres condiciones, y las tres fallaron en la historia:</p><ol class="steps"><li><span><b>La clave es uniformemente aleatoria</b>: lanzar una moneda justa por cada bit, no «una frase que recuerdo».</span></li><li><span><b>Es tan larga como el mensaje</b>, con el argumento de la siguiente sección.</span></li><li><span><b>Se usa una sola vez.</b> Con la misma clave para dos mensajes, <span class="math">c_1 \oplus c_2 = m_1 \oplus m_2</span>: la clave desaparece de la cuenta y Eva tiene los dos mensajes mezclados.</span></li></ol><p>Dos advertencias más. La libreta no oculta la <b>longitud</b> del mensaje, y no protege su <b>integridad</b>: si Malorie cambia un bit del cifrado, Beto descifra un mensaje con ese bit cambiado y no se entera. Esa maleabilidad es la semilla del <a href="04-modos-de-operacion.html">capítulo 4</a>.</p></div><div class="lab" id="02-lab-1"><div class="lab-title"><span class="tag">Laboratorio</span><h3>Reutiliza una libreta de un solo uso dos veces y mira cómo aparecen los dos mensajes al combinarlos</h3></div><p class="hint">Deja la misma libreta para los dos mensajes. En el recuadro de c₁ ⊕ c₂, las letras en rojo son una mayúscula contra un espacio. Prueba la pista « A LAS NUEVE » en el mensaje 1 (pulsa «Ir a la mejor posición»): una sola posición da texto legible. Mira qué dice el mensaje 2 ahí y fíjala. Luego acorta la pista a « A LAS » o a « EL »: varias posiciones dan texto legible y hay que decidir con el otro mensaje. Fija nuevas pistas y pulsa «Revelar los mensajes» para comprobar. Cambia a «una libreta distinta para cada mensaje» y mira que no queda nada que explotar.</p><style>
+[id="02-lab-1"] .cr2l1-caja{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px;min-width:0}
+[id="02-lab-1"] .cr2l1-rot{font:700 .7rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin:0 0 6px}
+[id="02-lab-1"] .cr2l1-pan{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:12px;align-items:start}
+[id="02-lab-1"] .cr2l1-hex{font:500 .74rem var(--f-mono);line-height:1.5;overflow-wrap:anywhere;word-break:break-all;margin:0 0 6px}
+[id="02-lab-1"] .cr2l1-hex b{color:var(--ink);font-family:var(--f-display)}
+[id="02-lab-1"] .cr2l1-grid{display:flex;flex-wrap:wrap;gap:2px;margin:4px 0 8px}
+[id="02-lab-1"] .cr2l1-grid span{display:inline-block;width:1.45rem;text-align:center;font:600 .85rem var(--f-mono);padding:2px 0;border-radius:4px;background:var(--paper);color:var(--ink)}
+[id="02-lab-1"] .cr2l1-grid span.esp{background:var(--warm-soft);color:var(--warm)}
+[id="02-lab-1"] .cr2l1-grid span.sel{outline:2px solid var(--accent);background:var(--accent-soft)}
+[id="02-lab-1"] .cr2l1-grid span.sab{background:var(--good-soft);color:var(--good)}
+[id="02-lab-1"] .cr2l1-grid span.ind{font-size:.62rem;background:transparent;color:var(--muted)}
+[id="02-lab-1"] .cr2l1-fig{width:100%;display:block}
+[id="02-lab-1"] .cr2l1-fig svg{width:100%;height:auto;display:block}
+[id="02-lab-1"] .cr2l1-fig rect.b{fill:var(--line)}
+[id="02-lab-1"] .cr2l1-fig rect.t{fill:var(--good)}
+[id="02-lab-1"] .cr2l1-fig rect.s{fill:var(--accent)}
+[id="02-lab-1"] .cr2l1-fig text{fill:var(--muted);font:500 11px var(--f-mono)}
+[id="02-lab-1"] .cr2l1-txt input{font:500 .95rem var(--f-mono);padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);width:100%;box-sizing:border-box}
+</style>
+<div class="opciones">
+  <label>Cómo se usó la libreta
+    <select id="cr2l1-modo">
+      <option value="igual" selected>La misma libreta para los dos mensajes (el error)</option>
+      <option value="distinta">Una libreta distinta para cada mensaje (como debe ser)</option>
+    </select>
+  </label>
+  <label class="cr2l1-txt">Pista: un trozo que supones que está en el mensaje
+    <input type="text" id="cr2l1-pista" value=" A LAS NUEVE " autocomplete="off" spellcheck="false">
+  </label>
+  <label>La pista está en el
+    <select id="cr2l1-de"><option value="1" selected>mensaje 1</option><option value="2">mensaje 2</option></select>
+  </label>
+  <label>Posición de la pista: <output id="cr2l1-pos-v">25</output>
+    <input type="range" id="cr2l1-pos" min="0" max="47" step="1" value="25">
+  </label>
+</div>
+<div class="btns" role="group" aria-label="Acciones">
+  <button type="button" class="primary" id="cr2l1-fija">Fijar esta pista (anota lo que revela)</button>
+  <button type="button" id="cr2l1-mejor">Ir a la mejor posición</button>
+  <button type="button" id="cr2l1-rev">Revelar los mensajes</button>
+  <button type="button" id="cr2l1-rs">Reiniciar</button>
+</div>
+<div class="cr2l1-pan">
+  <div class="cr2l1-caja">
+    <span class="cr2l1-rot">Lo que ve Eva (48 bytes cada uno)</span>
+    <p class="cr2l1-hex" id="cr2l1-c1"></p>
+    <p class="cr2l1-hex" id="cr2l1-c2"></p>
+    <span class="cr2l1-rot">c₁ ⊕ c₂ como texto (en rojo: una letra mayúscula contra un espacio)</span>
+    <div class="cr2l1-grid" id="cr2l1-xor"></div>
+  </div>
+  <div class="cr2l1-caja">
+    <span class="cr2l1-rot">Qué tan legible queda el otro mensaje, posición por posición</span>
+    <div class="cr2l1-fig" id="cr2l1-fig"></div>
+    <span class="cr2l1-rot">Lo que sabes de cada mensaje</span>
+    <div class="cr2l1-grid" id="cr2l1-m1"></div>
+    <div class="cr2l1-grid" id="cr2l1-m2"></div>
+  </div>
+</div>
+<div class="readout texto" id="cr2l1-out" aria-live="polite"><span>Cargando…</span></div>
+<p class="hint">La clave la genera el laboratorio con una semilla fija y nunca se muestra. Los dos mensajes tienen 48 caracteres (espacios incluidos). Con la misma libreta, c₁ ⊕ c₂ = m₁ ⊕ m₂: la clave desaparece de la cuenta y quedan los dos mensajes mezclados. Una letra mayúscula contra un espacio da una minúscula (0x20 es el bit que las separa), y por eso los espacios delatan la estructura. Con libretas distintas, c₁ ⊕ c₂ = m₁ ⊕ m₂ ⊕ k₁ ⊕ k₂ es ruido sin estructura.</p></div><div class="practica"><div class="practica-title"><span class="tag">En la terminal</span><h3>Rompe una libreta reutilizada en tu computador</h3></div><p>Vas a repetir el laboratorio con código propio: cifras dos mensajes con la misma libreta y recuperas un trozo del segundo con una pista del primero. Solo necesitas Python 3 (la biblioteca estándar) y una carpeta de práctica. Es un juguete para entender: en producción se usa una biblioteca revisada (libsodium, la biblioteca <code>cryptography</code> de Python, la <b>API</b> —<i>application programming interface</i>, interfaz de programación de aplicaciones— de Web Crypto) y nunca se implementa criptografía a mano.</p><div class="cmds"><div class="cmd-tabs" role="tablist" aria-label="Sistema operativo"><button type="button" role="tab" data-so="win">Windows</button><button type="button" role="tab" data-so="mac linux">macOS y Linux</button></div><div class="cmd-panel" role="tabpanel" data-so="win"><p class="cmd-nota">Windows (PowerShell)</p><div class="cmd-l"><code>New-Item -ItemType Directory -Force $HOME\cripto | Out-Null</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>Set-Location $HOME\cripto</code><button type="button" class="copiar">Copiar</button></div></div><div class="cmd-panel" role="tabpanel" data-so="mac linux"><div class="cmd-l"><code>mkdir -p ~/cripto</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>cd ~/cripto</code><button type="button" class="copiar">Copiar</button></div></div></div><p>Guarda este programa como <code>libreta.py</code> dentro de esa carpeta (con cualquier editor de texto):</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">import secrets</span>
+<span class="ln"></span>
+<span class="ln">m1 = b"EL ENCUENTRO ES EL MARTES A LAS NUEVE EN MIRADOR"</span>
+<span class="ln">m2 = b"LA ENTREGA ES EL JUEVES A LAS DIEZ EN BELLAVISTA"</span>
+<span class="ln"></span>
+<span class="ln">k = secrets.token_bytes(len(m1))          # la libreta: tan larga como el mensaje</span>
+<span class="ln">c1 = bytes(a ^ b for a, b in zip(m1, k))</span>
+<span class="ln">c2 = bytes(a ^ b for a, b in zip(m2, k))  # el error: la misma libreta otra vez</span>
+<span class="ln">print("c1 =", c1.hex(" "))</span>
+<span class="ln">print("c2 =", c2.hex(" "))</span>
+<span class="ln"></span>
+<span class="ln">mezcla = bytes(a ^ b for a, b in zip(c1, c2))</span>
+<span class="ln">print("c1 xor c2 == m1 xor m2:", mezcla == bytes(a ^ b for a, b in zip(m1, m2)))</span>
+<span class="ln"></span>
+<span class="ln">pista = b" A LAS NUEVE "</span>
+<span class="ln">for p in range(len(mezcla) - len(pista) + 1):</span>
+<span class="ln">    f = bytes(a ^ b for a, b in zip(pista, mezcla[p:]))</span>
+<span class="ln">    if all(65 &lt;= x &lt;= 90 or x == 32 for x in f):</span>
+<span class="ln">        print("posicion", p, "-&gt; el otro mensaje dice:", f.decode())</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>Ejecútalo:</p><div class="cmds"><div class="cmd-tabs" role="tablist" aria-label="Sistema operativo"><button type="button" role="tab" data-so="win">Windows</button><button type="button" role="tab" data-so="mac linux">macOS y Linux</button></div><div class="cmd-panel" role="tabpanel" data-so="win"><div class="cmd-l"><code>python libreta.py</code><button type="button" class="copiar">Copiar</button></div></div><div class="cmd-panel" role="tabpanel" data-so="mac linux"><div class="cmd-l"><code>python3 libreta.py</code><button type="button" class="copiar">Copiar</button></div></div></div><ol class="steps"><li><span>Mira que la comprobación <code>c1 xor c2 == m1 xor m2</code> dice <code>True</code> aunque la clave cambia en cada ejecución.</span></li><li><span>Cambia <code>pista</code> por <code>b" A LAS "</code> y vuelve a ejecutar: salen dos posiciones, la 23 (<code>ES A LA</code>, un falso positivo) y la 25. Con <code>b" EL "</code> salen varias más.</span></li><li><span>Para corregir el error, genera una clave distinta para <code>m2</code> (una segunda línea <code>k2 = secrets.token_bytes(len(m2))</code> y úsala en <code>c2</code>) y vuelve a ejecutar.</span></li></ol><p><b>Qué observar:</b> que la clave nunca aparece en el cálculo del atacante y que la posición 25 devuelve <code> LAS DIEZ EN </code>, un trozo del segundo mensaje, con trece caracteres de pista, y es la única que sale. Las pistas cortas dan falsos positivos (varias posiciones legibles); alargar la pista los elimina. Con una clave distinta para cada mensaje, las posiciones que salen son coincidencia y el texto es basura.</p></div><div class="caso"><b>Un caso real</b><p>En los años cuarenta, la inteligencia soviética cifraba sus mensajes diplomáticos y de espionaje con libretas de un solo uso. En medio de la guerra, algunas hojas de clave se imprimieron por duplicado y se usaron en distintas comunicaciones. A partir de 1943, un equipo del ejército de Estados Unidos aprovechó los pares repetidos para leer una parte de esos mensajes, en el programa que llamó <b>Venona</b>, que duró hasta 1980 y se hizo público en 1995. Un cifrado con secreto perfecto cayó por una sola condición incumplida: usarlo una vez.</p></div></section>
+<section><h2>El precio del secreto perfecto: la clave tan larga como el mensaje (la entropía está en Teoría de la información)</h2><div class="prose"><p>Si la libreta es perfecta, ¿por qué no se usa en todas partes? Porque Shannon demostró también que <b>ningún</b> cifrado con secreto perfecto puede evitar su precio.</p></div><div class="enunciado enunciado-teorema" id="c2-shannon-clave"><p class="enunciado-t"><b>Teorema 2.3</b> <span class="nombre">(Shannon: la clave no puede ser más corta que el mensaje)</span></p><p>Si un cifrado tiene secreto perfecto, entonces <span class="math">|\mathcal{K}| \geq |\mathcal{M}|</span>.</p></div><details class="demostracion" open><summary>Demostración · <a class="ref" href="#c2-shannon-clave">Teorema 2.3</a></summary><p>Supón que <span class="math">|\mathcal{K}| &lt; |\mathcal{M}|</span> y toma los mensajes con distribución uniforme. Escoge un cifrado <span class="math">c</span> que ocurra con probabilidad positiva. Descifrar <span class="math">c</span> con cada clave posible da, a lo sumo, <span class="math">|\mathcal{K}|</span> mensajes distintos: el conjunto <span class="math">S = \{\mathsf{Dec}_k(c) : k \in \mathcal{K}\}</span> tiene <span class="math">|S| \leq |\mathcal{K}| &lt; |\mathcal{M}|</span> elementos. Existe entonces un mensaje <span class="math">m' \notin S</span>. Para <span class="math">m'</span>, ninguna clave lleva <span class="math">m'</span> a <span class="math">c</span>, así que</p><div class="math-display">\Pr[M = m' \mid C = c] = 0 \neq \frac{1}{|\mathcal{M}|} = \Pr[M = m'],</div><p>lo que contradice el secreto perfecto.</p><p class="qed" aria-hidden="true">∎</p></details><div class="prose"><p>La figura es esta demostración con mensajes de 2 bits: con las cuatro claves posibles, los cuatro mensajes siguen alcanzables desde el cifrado <span class="math">c = 10</span>; con solo dos claves, Eva tacha dos mensajes y aprende algo.</p></div><figure class="fig fig-comparacion" id="02-diagrama-2"><div class="lienzo"><svg viewBox="0 0 900 405" style="min-width:760px" role="img" aria-label="Por qué en el secreto perfecto la clave debe ser tan larga como el mensaje. Con mensajes y claves de 2 bits y el cifrado c igual a 10, si hay cuatro claves posibles cada uno de los cuatro mensajes lleva a c con exactamente una clave y Eva no puede descartar ninguno. Si solo hay dos claves posibles, solo dos mensajes llegan a c y Eva descarta los otros dos. El conteo muestra que hacen falta al menos tantas claves como mensajes." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f22-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f22-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker><marker id="f22-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f22-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">FIJA EL CIFRADO c = 10 Y MIRA QUÉ MENSAJES ESTÁN AL ALCANCE DE EVA (MENSAJES Y CLAVES DE 2 BITS, c = m ⊕ k)</text>
+<rect x="20" y="40" width="425" height="330" rx="6" class="caja" style="fill:var(--card);stroke:var(--good);stroke-width:1.5;"/>
+<text x="34" y="64" class="t t-s t-b" text-anchor="start" style="fill:var(--good)">4 claves posibles (clave tan larga como el mensaje)</text>
+<rect x="40" y="94" width="70" height="38" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.3;"/>
+<text x="75" y="119" class="t t-s t-mono" text-anchor="middle">m = 00</text>
+<line x1="112" y1="113" x2="320" y2="113" style="stroke:var(--accent);stroke-width:1.8;" marker-end="url(#f22-a)"/>
+<text x="216" y="106" class="t t-xs t-mono" text-anchor="middle" style="fill:var(--accent)">k = 10</text>
+<rect x="40" y="156" width="70" height="38" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.3;"/>
+<text x="75" y="181" class="t t-s t-mono" text-anchor="middle">m = 01</text>
+<line x1="112" y1="175" x2="320" y2="175" style="stroke:var(--accent);stroke-width:1.8;" marker-end="url(#f22-a)"/>
+<text x="216" y="168" class="t t-xs t-mono" text-anchor="middle" style="fill:var(--accent)">k = 11</text>
+<rect x="40" y="218" width="70" height="38" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.3;"/>
+<text x="75" y="243" class="t t-s t-mono" text-anchor="middle">m = 10</text>
+<line x1="112" y1="237" x2="320" y2="237" style="stroke:var(--accent);stroke-width:1.8;" marker-end="url(#f22-a)"/>
+<text x="216" y="230" class="t t-xs t-mono" text-anchor="middle" style="fill:var(--accent)">k = 00</text>
+<rect x="40" y="280" width="70" height="38" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.3;"/>
+<text x="75" y="305" class="t t-s t-mono" text-anchor="middle">m = 11</text>
+<line x1="112" y1="299" x2="320" y2="299" style="stroke:var(--accent);stroke-width:1.8;" marker-end="url(#f22-a)"/>
+<text x="216" y="292" class="t t-xs t-mono" text-anchor="middle" style="fill:var(--accent)">k = 01</text>
+<rect x="325" y="150" width="100" height="80" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5;"/>
+<text x="375" y="184" class="t t-b t-mono" text-anchor="middle">c = 10</text>
+<text x="375" y="204" class="t t-xs" text-anchor="middle">lo que ve Eva</text>
+<text x="34" y="352" class="t t-xs" text-anchor="start">Los cuatro mensajes siguen posibles, cada uno con una clave: Eva no avanza.</text>
+<rect x="455" y="40" width="425" height="330" rx="6" class="caja" style="fill:var(--card);stroke:var(--warm);stroke-width:1.5;"/>
+<text x="469" y="64" class="t t-s t-b" text-anchor="start" style="fill:var(--warm)">solo 2 claves posibles (00 y 01)</text>
+<rect x="475" y="94" width="70" height="38" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.3;stroke-dasharray:5 4;"/>
+<text x="510" y="119" class="t t-s t-mono" text-anchor="middle" style="opacity:.55">m = 00</text>
+<text x="565" y="118" class="t t-xs" text-anchor="start" style="fill:var(--warm)">sin clave hacia c: lo descarta</text>
+<rect x="475" y="156" width="70" height="38" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.3;stroke-dasharray:5 4;"/>
+<text x="510" y="181" class="t t-s t-mono" text-anchor="middle" style="opacity:.55">m = 01</text>
+<text x="565" y="180" class="t t-xs" text-anchor="start" style="fill:var(--warm)">sin clave hacia c: lo descarta</text>
+<rect x="475" y="218" width="70" height="38" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.3;"/>
+<text x="510" y="243" class="t t-s t-mono" text-anchor="middle">m = 10</text>
+<line x1="547" y1="237" x2="755" y2="237" style="stroke:var(--accent);stroke-width:1.8;" marker-end="url(#f22-a)"/>
+<text x="651" y="230" class="t t-xs t-mono" text-anchor="middle" style="fill:var(--accent)">k = 00</text>
+<rect x="475" y="280" width="70" height="38" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.3;"/>
+<text x="510" y="305" class="t t-s t-mono" text-anchor="middle">m = 11</text>
+<line x1="547" y1="299" x2="755" y2="299" style="stroke:var(--accent);stroke-width:1.8;" marker-end="url(#f22-a)"/>
+<text x="651" y="292" class="t t-xs t-mono" text-anchor="middle" style="fill:var(--accent)">k = 01</text>
+<rect x="760" y="150" width="100" height="80" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5;"/>
+<text x="810" y="184" class="t t-b t-mono" text-anchor="middle">c = 10</text>
+<text x="810" y="204" class="t t-xs" text-anchor="middle">lo que ve Eva</text>
+<text x="469" y="352" class="t t-xs" text-anchor="start">Dos mensajes quedan descartados: el cifrado filtra información.</text>
+<text x="20" y="392" class="t t-xs" text-anchor="start">El argumento de conteo: si hay menos claves que mensajes, algún mensaje no tiene clave hacia c, y Eva lo puede tachar. Por eso el secreto perfecto exige |K| ≥ |M|.</text>
+</svg></div><figcaption><b>Por qué la clave tiene que ser tan larga como el mensaje.</b> Mensajes y claves de 2 bits, con <span class="math">c = m \oplus k</span> y el cifrado observado <span class="math">c = 10</span>. A la izquierda, con las cuatro claves posibles, cada uno de los cuatro mensajes llega a <span class="math">c</span> por exactamente una clave (flechas azules): Eva no descarta ninguno. A la derecha, con solo dos claves posibles (00 y 01), solo dos mensajes llegan a <span class="math">c</span> y los otros dos, con borde punteado, quedan descartados: el cifrado filtra información. Es el argumento de conteo de la demostración.</figcaption></figure><div class="prose"><p>En términos de la <a href="https://aaramirez.github.io/teoria-de-la-informacion/temario.html" target="_blank" rel="noopener">teoría de la información</a>: la incertidumbre de la clave debe ser al menos la del mensaje, <span class="math">H(K) \geq H(M)</span>. Para mandar un archivo de 1 GB hacen falta 1 GB de clave aleatoria, compartida <b>antes</b> y en secreto, usada una sola vez y destruida. Pero si Alicia y Beto tuvieran un canal seguro para pasar esa clave, podrían pasar el mensaje por él. La libreta no resuelve el problema de la clave: lo traslada. Por eso se usa donde ese costo es aceptable (comunicaciones diplomáticas de poco volumen, enlaces entre dos puntos fijos) y no en una página con candado.</p><p>Todo lo demás del curso paga ese precio con otra moneda: acepta una definición <b>más débil</b> que el secreto perfecto, que baste contra atacantes realistas y que permita claves de 128 o 256 bits para mensajes de cualquier tamaño.</p></div></section>
+<section><h2>Seguridad computacional: adversarios eficientes y ventaja despreciable</h2><div class="prose"><p>La definición de Shannon es demasiado exigente en dos puntos, y las dos concesiones son los dos ingredientes de la seguridad moderna:</p><ol class="steps"><li><span><b>El adversario</b> (<i>adversary</i>) <b>es eficiente.</b> No se pide que nadie pueda romper el cifrado, sino que nadie pueda romperlo <b>con una cantidad de trabajo realista</b>. Un adversario con tiempo infinito siempre puede probar todas las claves.</span></li><li><span><b>Puede ganar con una probabilidad minúscula.</b> Eva siempre puede adivinar la clave de 128 bits; lo que se pide es que la probabilidad sea tan pequeña como para ignorarla.</span></li></ol><p>Hay dos maneras de formalizarlo, y las dos aparecen en los textos.</p><p><b>Seguridad concreta</b> (<i>concrete security</i>). Un cifrado es <span class="math">(t, \varepsilon)</span>-seguro si todo adversario que corre en tiempo a lo sumo <span class="math">t</span> tiene una ventaja de a lo sumo <span class="math">\varepsilon</span>. Es lo que se usa para elegir parámetros: contra la búsqueda exhaustiva de una clave de <span class="math">n</span> bits, un buen cifrado puede aspirar a <span class="math">\varepsilon \approx t/2^n</span>. La figura pone esas cantidades en tiempo.</p></div><figure class="fig fig-comparacion" id="02-diagrama-3"><div class="lienzo"><svg viewBox="0 0 900 405" style="min-width:760px" role="img" aria-label="Cuánto tarda recorrer todas las claves de 40, 64, 80 y 128 bits a 10 a la 18 intentos por segundo. 2 a la 40 tarda 1,1 microsegundos, 2 a la 64 tarda 18 segundos, 2 a la 80 tarda 14 días y 2 a la 128 tarda unos 10,8 billones de años, unas 780 veces la edad del universo. Las barras están en escala logarítmica." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f23-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f23-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker><marker id="f23-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f23-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">CUÁNTO TARDA RECORRER 2ⁿ CLAVES A 10¹⁸ INTENTOS POR SEGUNDO (UNA COTA MUY GENEROSA PARA EL ATACANTE)</text>
+<text x="20" y="52" class="t t-xs t-b" text-anchor="start">ESPACIO DE CLAVES</text>
+<text x="150" y="52" class="t t-xs t-b" text-anchor="start">TIEMPO</text>
+<text x="330" y="52" class="t t-xs t-b" text-anchor="start">ESCALA LOGARÍTMICA DEL TIEMPO</text>
+<rect x="20" y="64" width="860" height="62" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.3;"/>
+<text x="34" y="102" class="t t-b t-mono" text-anchor="start">2⁴⁰</text>
+<text x="150" y="102" class="t t-s t-b" text-anchor="start">1,1 microsegundos</text>
+<rect x="330" y="76" width="21.6" height="18" rx="3" class="caja" style="fill:var(--warm);"/>
+<text x="330" y="116" class="t t-xs" text-anchor="start">un portátil lo hace al instante</text>
+<rect x="20" y="138" width="860" height="62" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.3;"/>
+<text x="34" y="176" class="t t-b t-mono" text-anchor="start">2⁶⁴</text>
+<text x="150" y="176" class="t t-s t-b" text-anchor="start">18 segundos</text>
+<rect x="330" y="150" width="75.6" height="18" rx="3" class="caja" style="fill:var(--warm);"/>
+<text x="330" y="190" class="t t-xs" text-anchor="start">alcanzable para un atacante con recursos</text>
+<rect x="20" y="212" width="860" height="62" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.3;"/>
+<text x="34" y="250" class="t t-b t-mono" text-anchor="start">2⁸⁰</text>
+<text x="150" y="250" class="t t-s t-b" text-anchor="start">14 días</text>
+<rect x="330" y="224" width="280.8" height="18" rx="3" class="caja" style="fill:var(--accent);"/>
+<text x="330" y="264" class="t t-xs" text-anchor="start">el piso de ayer; hoy ya se evita</text>
+<rect x="20" y="286" width="860" height="62" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.3;"/>
+<text x="34" y="324" class="t t-b t-mono" text-anchor="start">2¹²⁸</text>
+<text x="150" y="324" class="t t-s t-b" text-anchor="start">10,8 billones de años</text>
+<rect x="330" y="298" width="540.0" height="18" rx="3" class="caja" style="fill:var(--good);"/>
+<text x="330" y="338" class="t t-xs" text-anchor="start">unas 780 veces la edad del universo (13.800 millones de años)</text>
+<text x="20" y="372" class="t t-xs" text-anchor="start">Seguridad computacional = el mejor ataque que cabe en un presupuesto realista (por ejemplo, 2⁸⁰ operaciones) gana con probabilidad despreciable.</text>
+<text x="20" y="390" class="t t-xs" text-anchor="start">Cada bit de clave que se agrega duplica el trabajo del atacante y casi no cambia el del que cifra: la ventaja crece exponencialmente a favor del defensor.</text>
+</svg></div><figcaption><b>Cuánto cuesta recorrer <span class="math">2^n</span> claves.</b> Cuatro filas con la escala de tiempo (logarítmica) a <span class="math">10^{18}</span> intentos por segundo, una cota muy generosa para el atacante: <span class="math">2^{40}</span> cabe en 1,1 microsegundos; <span class="math">2^{64}</span>, en 18 segundos; <span class="math">2^{80}</span>, en 14 días, y <span class="math">2^{128}</span>, en unos 10,8 billones de años (unas 780 veces la edad del universo). Cada bit agregado duplica el trabajo del atacante.</figcaption></figure><div class="prose"><p><b>Seguridad asintótica</b> (<i>asymptotic security</i>). Para poder demostrar, se introduce un <b>parámetro de seguridad</b> <span class="math">n</span> (la longitud de la clave) y se mide cómo crecen las cosas con él. «Eficiente» es <b>tiempo polinomial probabilístico</b> en <span class="math">n</span> (la complejidad está en <a href="https://aaramirez.github.io/teoria-de-la-computacion/11-p-y-np.html" target="_blank" rel="noopener">Teoría de la computación</a>) y «probabilidad minúscula» es una función <b>despreciable</b> (<i>negligible</i>).</p></div><div class="enunciado enunciado-definicion" id="c2-despreciable"><p class="enunciado-t"><b>Definición 2.4</b> <span class="nombre">(función despreciable)</span></p><p>Una función <span class="math">\varepsilon(n)</span> es <b>despreciable</b> si, para todo polinomio <span class="math">p</span>, existe un <span class="math">N</span> tal que <span class="math">\varepsilon(n) &lt; 1/p(n)</span> para todo <span class="math">n &gt; N</span>. Es decir, decrece más rápido que el inverso de cualquier polinomio.</p></div><div class="prose"><p>Son despreciables <span class="math">2^{-n}</span> y <span class="math">2^{-\sqrt{n}}</span>. No lo es <span class="math">1/n^{10}</span>, por grande que parezca el exponente. Las despreciables se cierran bajo la suma y bajo el producto por un polinomio: repetir un intento un número polinomial de veces no vuelve apreciable una probabilidad despreciable.</p><p>Las dos visiones se complementan: la asintótica permite <b>demostrar</b> y la concreta permite <b>elegir</b> el tamaño de la clave. Y en ambas la seguridad es una afirmación <b>condicional</b>: no se demuestra que nadie pueda romper el cifrado, se demuestra que romperlo exigiría resolver un problema que se supone difícil. De ese «se supone» trata la última sección. Recuerda también el <a href="01-cifrados-clasicos.html">principio de Kerckhoffs</a>: el adversario conoce el algoritmo completo, y solo la clave es secreta.</p></div></section>
+<section><h2>Generadores y funciones pseudoaleatorias</h2><div class="prose"><p>La libreta es perfecta pero exige una clave enorme. La idea que desatora todo: <b>estirar</b> una clave corta, de 128 bits, a una cadena larga que <i>parezca</i> aleatoria para cualquier adversario eficiente, y usar esa cadena como libreta.</p><p>Un <b>generador pseudoaleatorio</b> (<i>pseudorandom generator</i>, PRG) es una función determinista y eficiente <span class="math">G : \{0,1\}^n \to \{0,1\}^{\ell(n)}</span>, con <span class="math">\ell(n) &gt; n</span>, tal que ningún <b>distinguidor</b> (<i>distinguisher</i>) eficiente <span class="math">D</span> nota la diferencia entre la salida de <span class="math">G</span> sobre una semilla al azar y una cadena de <span class="math">\ell(n)</span> bits verdaderamente al azar:</p><div class="math-display">\bigl|\Pr[D(G(s)) = 1] - \Pr[D(r) = 1]\bigr| \;\leq\; \mathrm{negl}(n),</div><p>con <span class="math">s</span> uniforme en <span class="math">\{0,1\}^n</span> y <span class="math">r</span> uniforme en <span class="math">\{0,1\}^{\ell(n)}</span>. La salida de <span class="math">G</span> <b>no</b> puede ser perfectamente aleatoria: solo hay <span class="math">2^n</span> salidas posibles entre <span class="math">2^{\ell(n)}</span> cadenas, y un distinguidor sin límite de tiempo probaría las <span class="math">2^n</span> semillas. La seguridad es solo computacional, y esa es la concesión.</p><p>Con un PRG se estira la libreta: <span class="math">\mathsf{Enc}_k(m) = G(k) \oplus m</span>. Es un <b>cifrado de flujo</b> (<i>stream cipher</i>) y, con un PRG bueno, no se distingue de la libreta ante un adversario eficiente (se demuestra abajo). El <a href="03-cifrados-de-bloque.html">capítulo 3</a> construye uno real, ChaCha20.</p></div><div class="practica"><div class="practica-title"><span class="tag">En la terminal</span><h3>Un generador pseudoaleatorio es determinista: la misma semilla da siempre la misma salida</h3></div><p>Vas a ver con Python (no hace falta instalar nada) que un PRG repite su salida si repites la semilla, y que por eso la semilla de una clave debe venir del sistema operativo y no de una cifra que alguien pueda adivinar. En macOS y Linux escribe <code>python3</code> donde dice <code>python</code>.</p><div class="cmds"><div class="cmd-panel" data-so="win mac linux"><p class="cmd-nota">Windows, macOS y Linux</p><div class="cmd-l"><code>python -c "import random; random.seed(7); print(random.getrandbits(64))"</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>python -c "import random; random.seed(7); print(random.getrandbits(64))"</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>python -c "import secrets; print(secrets.token_hex(8))"</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>python -c "import secrets; print(secrets.token_hex(8))"</code><button type="button" class="copiar">Copiar</button></div></div></div><ol class="steps"><li><span>Ejecuta las dos primeras líneas: anota los números. Con Python 3.12 salen <code>17485029721327973432</code> las dos veces.</span></li><li><span>Ejecuta las dos últimas: son 16 dígitos hexadecimales (64 bits) y cambian cada vez.</span></li></ol><p><b>Qué observar:</b> que <code>random</code> es un PRG de propósito general (Mersenne Twister): con la misma semilla repite la secuencia, y a partir de unas 600 salidas se puede predecir la siguiente, así que <b>no sirve para claves</b>. <code>secrets</code> pide bytes al generador del sistema operativo, que es un PRG con semilla de entropía real. La seguridad de todo PRG está en la semilla: si Eva la adivina, la salida entera es suya.</p></div><div class="prose"><p>¿Existen los PRG? No se sabe de forma incondicional, pero Johan Håstad, Russell Impagliazzo, Leonid Levin y Michael Luby demostraron (en un artículo de 1999 en <i>SIAM Journal on Computing</i>) que <b>existen si y solo si existen las funciones de un solo sentido</b> (<i>one-way functions</i>), funciones fáciles de calcular y difíciles de invertir. Es la base mínima de casi toda la criptografía simétrica.</p><p>Un PRG da una cadena. Los cifrados reales necesitan algo más: una cadena enorme a la que se pueda <b>acceder en cualquier posición</b> con una clave corta. Eso es una función pseudoaleatoria.</p><p>Una <b>función pseudoaleatoria</b> (<i>pseudorandom function</i>, PRF) es una familia <span class="math">F_k : \{0,1\}^n \to \{0,1\}^n</span> indexada por una clave <span class="math">k</span>. El distinguidor recibe acceso a una <b>caja negra</b> (un <b>oráculo</b>, <i>oracle</i>) que, ante una entrada <span class="math">x</span>, responde o bien <span class="math">F_k(x)</span>, o bien <span class="math">f(x)</span> con <span class="math">f</span> una <b>función verdaderamente aleatoria</b>. <span class="math">F</span> es una PRF si ningún distinguidor eficiente nota cuál de las dos cajas tiene.</p></div><div class="analogia"><b>Imagínalo así</b><p>Una función verdaderamente aleatoria es un libro gigantesco con una respuesta al azar para cada pregunta posible. Nadie puede guardarlo: para entradas de 128 bits tendría <span class="math">2^{128}</span> páginas. Una PRF es un libro <b>diminuto</b> (la clave de 128 bits) con una receta para calcular cualquier página al vuelo, de tal manera que, preguntándole cuanto quiera, nadie logra distinguirlo del libro gigante.</p></div><div class="prose"><p>Para ver el tamaño del salto: las funciones de 8 bits a 8 bits son <span class="math">256^{256} = 2^{2048}</span>, y una clave de 128 bits elige entre solo <span class="math">2^{128}</span> de ellas. En un laboratorio se simula una función aleatoria «perezosa»: un diccionario que inventa la respuesta la primera vez que le preguntan y la recuerda.</p><p>Tres hechos para el resto del curso:</p><ul><li><b>PRG y PRF son equivalentes</b> en poder: de un PRG se construye una PRF (Goldreich, Goldwasser y Micali, 1986, con un árbol de duplicaciones del PRG, por eso se le llama la construcción GGM).</li><li>Un <b>cifrado de bloque</b> (<i>block cipher</i>) como <b>AES</b> (<i>Advanced Encryption Standard</i>, estándar de cifrado avanzado) se modela como una <b>permutación pseudoaleatoria</b> (<i>pseudorandom permutation</i>, PRP). La diferencia con una PRF es pequeña: el <b>lema de cambio</b> (<i>PRP/PRF switching lemma</i>) dice que ninguna secuencia de <span class="math">q</span> consultas distingue una permutación aleatoria de una función aleatoria con ventaja mayor que <span class="math">q^2/2^{n+1}</span>. Con bloques de <span class="math">n = 128</span> bits y <span class="math">q = 2^{40}</span> consultas (16 TB), esa cota es <span class="math">2^{80}/2^{129} = 2^{-49}</span>.</li><li><b>Ningún PRG ni PRF concreto se ha demostrado seguro.</b> AES y ChaCha20 son <i>supuestos</i>: se confía en ellos porque años de ataques de gente muy motivada no los han roto (<a href="03-cifrados-de-bloque.html">capítulo 3</a>).</li></ul></div></section>
+<section><h2>Definiciones por juegos: indistinguibilidad ante texto elegido (IND-CPA y IND-CCA)</h2><div class="prose"><p>Ya se puede decir con precisión qué es un cifrado seguro cuando se usa muchas veces con la misma clave. La intuición, de Shafi Goldwasser y Silvio Micali («Probabilistic Encryption», 1984), es la <b>seguridad semántica</b> (<i>semantic security</i>): lo que Eva puede calcular del mensaje sabiendo el cifrado, puede calcularlo igual sin saberlo. Se demuestra equivalente a algo más fácil de manejar: <b>indistinguibilidad</b>. Se formula como un <b>juego</b> entre un retador y un adversario (la figura).</p></div><figure class="fig fig-flujo" id="02-diagrama-4"><div class="lienzo"><svg viewBox="0 0 900 500" style="min-width:760px" role="img" aria-label="Diagrama de secuencia del juego de indistinguibilidad ante texto elegido. El retador elige una clave k y un bit b al azar. El adversario puede pedir cifrados de mensajes a su elección y recibir cada cifrado. Luego envía dos mensajes m0 y m1 de la misma longitud y el retador le devuelve el desafío, el cifrado del mensaje m con subíndice b. El adversario puede seguir preguntando, y en la versión IND-CCA también pedir descifrados de cualquier cifrado distinto del desafío. Finalmente apuesta un bit b prima y gana si acierta. La ventaja es el valor absoluto de la probabilidad de acertar menos un medio, por dos. Un cifrado determinista pierde siempre porque el adversario pide el cifrado de m0 y lo compara con el desafío." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f24-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f24-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker><marker id="f24-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f24-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">EL JUEGO IND-CPA (Y, PUNTEADO, EL AGREGADO DE IND-CCA)</text>
+<rect x="110" y="38" width="180" height="46" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5;"/>
+<text x="200" y="58" class="t t-s t-b" text-anchor="middle">Retador</text>
+<text x="200" y="74" class="t t-xs" text-anchor="middle">el que cifra</text>
+<line x1="200" y1="84" x2="200" y2="500" class="vida" style="stroke:var(--line);stroke-width:1.5;stroke-dasharray:4 4"/>
+<rect x="530" y="38" width="180" height="46" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5;"/>
+<text x="620" y="58" class="t t-s t-b" text-anchor="middle">Adversario</text>
+<text x="620" y="74" class="t t-xs" text-anchor="middle">Eva (o Malorie en CCA)</text>
+<line x1="620" y1="84" x2="620" y2="500" class="vida" style="stroke:var(--line);stroke-width:1.5;stroke-dasharray:4 4"/>
+<rect x="30" y="96" width="160" height="40" rx="6" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1;"/>
+<text x="110" y="113" class="t t-xs t-mono" text-anchor="middle">k al azar, b ∈ {0, 1}</text>
+<text x="110" y="127" class="t t-xs" text-anchor="middle">al azar (en secreto)</text>
+<line x1="614" y1="168" x2="206" y2="168" style="stroke:var(--accent);stroke-width:1.8;" marker-end="url(#f24-a)"/>
+<text x="410" y="160" class="t t-xs t-b" text-anchor="middle" style="fill:var(--accent)">① pregunta: «cifra m»</text>
+<text x="410" y="182" class="t t-xs t-mono" text-anchor="middle" style="opacity:.85">Enc(k, m) = c</text>
+<line x1="206" y1="214" x2="614" y2="214" style="stroke:var(--accent);stroke-width:1.8;" marker-end="url(#f24-a)"/>
+<text x="410" y="206" class="t t-xs t-b" text-anchor="middle" style="fill:var(--accent)">② responde c (todas las veces que quiera)</text>
+<line x1="614" y1="262" x2="206" y2="262" style="stroke:var(--warm);stroke-width:1.8;" marker-end="url(#f24-w)"/>
+<text x="410" y="254" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">③ m₀, m₁ de la misma longitud</text>
+<line x1="206" y1="308" x2="614" y2="308" style="stroke:var(--accent);stroke-width:1.8;" marker-end="url(#f24-a)"/>
+<text x="410" y="300" class="t t-xs t-b" text-anchor="middle" style="fill:var(--accent)">④ c* = Enc(k, m_b): el desafío</text>
+<line x1="614" y1="356" x2="206" y2="356" style="stroke:var(--warm);stroke-width:1.8;stroke-dasharray:5 4;" marker-end="url(#f24-w)"/>
+<text x="410" y="348" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">⑤ más preguntas Enc (y en CCA: Dec(c), con c ≠ c*)</text>
+<line x1="614" y1="402" x2="206" y2="402" style="stroke:var(--warm);stroke-width:1.8;" marker-end="url(#f24-w)"/>
+<text x="410" y="394" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">⑥ b′: su apuesta</text>
+<rect x="30" y="430" width="160" height="52" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.3;"/>
+<text x="110" y="450" class="t t-xs t-b" text-anchor="middle">gana si b′ = b</text>
+<text x="110" y="468" class="t t-xs" text-anchor="middle">adivinar: ½</text>
+<rect x="660" y="96" width="230" height="150" rx="6" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.3;"/>
+<text x="672" y="120" class="t t-xs t-b" text-anchor="start">Ventaja del adversario:</text>
+<text x="672" y="138" class="t t-xs t-mono" text-anchor="start">Adv = |Pr[b′ = b] − ½| · 2</text>
+<text x="672" y="156" class="t t-xs" text-anchor="start"></text>
+<text x="672" y="174" class="t t-xs t-b" text-anchor="start">Seguro IND-CPA si para</text>
+<text x="672" y="192" class="t t-xs" text-anchor="start">todo adversario eficiente</text>
+<text x="672" y="210" class="t t-xs" text-anchor="start">la ventaja es despreciable.</text>
+<rect x="660" y="262" width="230" height="150" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.3;"/>
+<text x="672" y="286" class="t t-xs t-b" text-anchor="start">Un cifrado determinista</text>
+<text x="672" y="304" class="t t-xs" text-anchor="start">pierde siempre:</text>
+<text x="672" y="322" class="t t-xs" text-anchor="start">pregunta Enc(m₀); si</text>
+<text x="672" y="340" class="t t-xs" text-anchor="start">da c*, apuesta b′ = 0;</text>
+<text x="672" y="358" class="t t-xs" text-anchor="start">si no, b′ = 1.</text>
+<text x="672" y="376" class="t t-xs t-b" text-anchor="start">Ventaja = 1.</text>
+</svg></div><figcaption><b>El juego IND-CPA</b> (<i>indistinguishability under chosen-plaintext attack</i>, indistinguibilidad ante ataque de texto claro elegido), <b>mensaje por mensaje.</b> A la izquierda el retador, que cifra; a la derecha el adversario (Eva). ① y ②: el adversario pide cifrados de mensajes a su elección y recibe cada cifrado. ③: manda dos mensajes <span class="math">m_0</span> y <span class="math">m_1</span> de la misma longitud. ④: el retador, que eligió un bit <span class="math">b</span> al azar, devuelve el desafío <span class="math">c^* = \mathsf{Enc}_k(m_b)</span>. ⑤: el adversario puede seguir preguntando (la flecha punteada agrega, en IND-CCA (<i>indistinguishability under chosen-ciphertext attack</i>, indistinguibilidad ante ataque de texto cifrado elegido), preguntas de descifrado, con cualquier cifrado menos <span class="math">c^*</span>). ⑥: apuesta <span class="math">b'</span> y gana si <span class="math">b' = b</span>. A la derecha, la ventaja y por qué un cifrado determinista pierde siempre.</figcaption></figure><div class="prose"><p>El <b>juego IND-CPA</b> funciona así:</p><ol class="steps"><li><span>El retador elige una clave <span class="math">k</span> y un bit <span class="math">b \in \{0,1\}</span> al azar, y los guarda en secreto.</span></li><li><span>El adversario puede pedir el cifrado <span class="math">\mathsf{Enc}_k(m)</span> de los mensajes que quiera, las veces que quiera: el <b>oráculo de cifrado</b>.</span></li><li><span>Entrega dos mensajes <span class="math">m_0, m_1</span> <b>de la misma longitud</b>. El retador responde con el <b>desafío</b> <span class="math">c^* = \mathsf{Enc}_k(m_b)</span>.</span></li><li><span>El adversario puede seguir consultando el oráculo y, por último, apuesta un bit <span class="math">b'</span>.</span></li></ol><p>El adversario <b>gana</b> si <span class="math">b' = b</span>. Adivinando acierta la mitad de las veces; lo que importa es cuánto más. Su <b>ventaja</b> (<i>advantage</i>) es</p><div class="math-display">\mathrm{Adv}_{\mathcal{A}} = \bigl|\,2\Pr[b' = b] - 1\,\bigr|.</div><p>Un cifrado es <b>IND-CPA seguro</b> si todo adversario eficiente tiene una ventaja despreciable.</p><p>Cuatro observaciones sobre la definición:</p><ul><li><b>¿Por qué dos mensajes y un bit?</b> Porque «Eva no aprende nada» es difícil de decir, y «Eva no logra decidir cuál de estos dos mensajes, que yo le elijo, está dentro del sobre» es un juego con un resultado claro. Si Eva aprendiera cualquier cosa del mensaje, la usaría para elegir <span class="math">m_0</span> y <span class="math">m_1</span> que se distingan por eso.</li><li><b>Los mensajes son de la misma longitud</b> porque ningún cifrado práctico oculta la longitud. La definición reconoce esa fuga y no la castiga.</li><li><b>Un cifrado determinista nunca es IND-CPA seguro.</b> El adversario pide <span class="math">\mathsf{Enc}(m_0)</span> al oráculo y lo compara con el desafío: si son iguales, <span class="math">b' = 0</span>; si no, <span class="math">b' = 1</span>. Gana siempre (ventaja 1). Esta es la razón de fondo para que todo cifrado con una clave reutilizada sea aleatorizado o lleve un <b>nonce</b> (<i>number used once</i>, número usado una sola vez), y la razón por la que <b>ECB</b> (<i>electronic codebook</i>, libro de códigos electrónico), que cifra bloques iguales con cifrados iguales, falla en el <a href="04-modos-de-operacion.html">capítulo 4</a>.</li><li><b>El oráculo es la realidad, no una concesión.</b> En <b>TLS</b> (<i>Transport Layer Security</i>, seguridad de la capa de transporte), Eva puede lograr que Alicia cifre texto elegido por ella; el ataque <b>BEAST</b> (<i>Browser Exploit Against SSL/TLS</i>) de 2011 lo hizo.</li></ul><p>La versión más fuerte, <b>IND-CCA</b>, le da al adversario además un <b>oráculo de descifrado</b>: puede pedir el descifrado de cualquier cifrado, con una sola excepción, el desafío <span class="math">c^*</span>. Moni Naor y Moti Yung la propusieron en 1990 (la versión en que el oráculo desaparece al recibir el desafío) y Charles Rackoff y Daniel Simon, en 1991, la versión en que se queda (IND-CCA2, la que se llama «IND-CCA» sin más). Modela a Malorie, que puede inyectar cifrados falsos y mirar cómo reacciona Beto: un error de relleno, un mensaje rechazado. La libreta, con ser perfecta, <b>no</b> es IND-CCA seguro, porque es maleable: Malorie cambia un bit del desafío, pide el descifrado del cifrado modificado (que no es <span class="math">c^*</span>, así que se lo dan) y lee el mensaje con ese bit cambiado.</p><p>La jerarquía queda así: IND-CCA implica IND-CPA, que implica la seguridad contra un adversario que mira un solo cifrado. Lo que se exige hoy de cualquier cifrado nuevo es IND-CCA, que se consigue con <b>cifrado autenticado</b> (<i>authenticated encryption</i>, <a href="04-modos-de-operacion.html">capítulo 4</a>).</p></div><div class="lab" id="02-lab-2"><div class="lab-title"><span class="tag">Laboratorio</span><h3>El juego IND-CPA: juega de adversario contra tres esquemas y mira tu ventaja después de cien rondas</h3></div><p class="hint">Con el esquema A, pulsa «Nueva ronda», pide «Oráculo: cifra m₀» y compara con c*; luego mira por qué no ocurre lo mismo con B. Con C, cambia m₁ para que tenga la misma paridad que m₀ (por ejemplo «Paga 400») y mira cómo desaparece la ventaja. Cambia a IND-CCA, pulsa «Oráculo: descifra c* con un bit cambiado» y mira que el oráculo, que no descifra c*, descifra casi c*: ahí cae B. Corre las 100 rondas y compara la ventaja con la línea de ruido 1/√n.</p><style>
+[id="02-lab-2"] .cr2l2-caja{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px;min-width:0}
+[id="02-lab-2"] .cr2l2-rot{font:700 .7rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin:0 0 6px}
+[id="02-lab-2"] .cr2l2-pan{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:12px;align-items:start}
+[id="02-lab-2"] .cr2l2-reg{font:500 .76rem var(--f-mono);display:grid;gap:4px;max-height:260px;overflow:auto}
+[id="02-lab-2"] .cr2l2-reg p{margin:0;padding:3px 6px;border-radius:5px;background:var(--paper);overflow-wrap:anywhere;word-break:break-all}
+[id="02-lab-2"] .cr2l2-reg p.u{border-left:3px solid var(--warm)}
+[id="02-lab-2"] .cr2l2-reg p.r{border-left:3px solid var(--accent)}
+[id="02-lab-2"] .cr2l2-reg p.d{border-left:3px solid var(--good);background:var(--good-soft)}
+[id="02-lab-2"] .cr2l2-reg b{color:var(--ink)}
+[id="02-lab-2"] .cr2l2-fig{width:100%;display:block;overflow-x:auto}
+[id="02-lab-2"] .cr2l2-fig svg{width:100%;height:auto;min-width:0;display:block}
+[id="02-lab-2"] .cr2l2-fig .ejes{stroke:var(--line);stroke-width:1.2;fill:none}
+[id="02-lab-2"] .cr2l2-fig .adv{stroke:var(--warm);stroke-width:2.2;fill:none}
+[id="02-lab-2"] .cr2l2-fig .ruido{stroke:var(--muted);stroke-width:1.4;fill:none;stroke-dasharray:5 4}
+[id="02-lab-2"] .cr2l2-fig text{fill:var(--muted);font:500 11px var(--f-mono)}
+[id="02-lab-2"] .cr2l2-fig text.w{fill:var(--warm)}
+[id="02-lab-2"] .cr2l2-msg input{font:500 .95rem var(--f-mono);padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);width:100%;box-sizing:border-box}
+</style>
+<div class="opciones">
+  <label>Esquema que defiende el retador
+    <select id="cr2l2-esq">
+      <option value="A" selected>A · Determinista: c = m ⊕ F(k)</option>
+      <option value="B">B · Con nonce aleatorio: c = (r, m ⊕ F(k, r))</option>
+      <option value="C">C · Como B, pero anexa la paridad de m</option>
+    </select>
+  </label>
+  <label>Versión del juego
+    <select id="cr2l2-modo">
+      <option value="cpa" selected>IND-CPA (el adversario pide cifrados)</option>
+      <option value="cca">IND-CCA (además pide descifrados)</option>
+    </select>
+  </label>
+  <label class="cr2l2-msg">Mensaje m₀ (8 caracteres)
+    <input type="text" id="cr2l2-m0" value="Paga 100" maxlength="8" autocomplete="off" spellcheck="false">
+  </label>
+  <label class="cr2l2-msg">Mensaje m₁ (8 caracteres)
+    <input type="text" id="cr2l2-m1" value="Paga 900" maxlength="8" autocomplete="off" spellcheck="false">
+  </label>
+</div>
+<div class="btns" role="group" aria-label="Juega de adversario">
+  <button type="button" class="primary" id="cr2l2-nueva">Nueva ronda (recibe el desafío c*)</button>
+  <button type="button" id="cr2l2-e0">Oráculo: cifra m₀</button>
+  <button type="button" id="cr2l2-e1">Oráculo: cifra m₁</button>
+  <button type="button" id="cr2l2-dec">Oráculo: descifra c* con un bit cambiado</button>
+  <button type="button" id="cr2l2-b0">Apuesto b′ = 0</button>
+  <button type="button" id="cr2l2-b1">Apuesto b′ = 1</button>
+</div>
+<div class="btns" role="group" aria-label="Ataque automático">
+  <button type="button" class="primary" id="cr2l2-auto">100 rondas con el mejor ataque que conozco</button>
+  <button type="button" id="cr2l2-rs">Reiniciar</button>
+</div>
+<div class="cr2l2-pan">
+  <div class="cr2l2-caja"><span class="cr2l2-rot">Lo que ve el adversario</span><div class="cr2l2-reg" id="cr2l2-reg"></div></div>
+  <div class="cr2l2-caja"><span class="cr2l2-rot">Ventaja acumulada en el ataque automático</span><div class="cr2l2-fig" id="cr2l2-fig"></div></div>
+</div>
+<div class="readout texto" id="cr2l2-out" aria-live="polite"><span>Cargando…</span></div>
+<p class="hint">F es una función pseudoaleatoria de juguete (un mezclador de 32 bits con la clave k fija dentro del laboratorio), suficiente para ver los ataques y no para proteger nada. La ventaja es Adv = |2·Pr[b′ = b] − 1|. Con 100 rondas, un adversario que adivina al azar tiene una ventaja de unos 0,1 solo por suerte (la línea punteada es 1/√n): para decir que un esquema es inseguro hace falta una ventaja claramente por encima. La semilla es fija: los mismos pasos dan siempre lo mismo.</p></div><div class="ml"><b>En la práctica</b><p>En una biblioteca real, el juego IND-CCA se ve como una regla de uso: la función de cifrado recibe un <i>nonce</i> que <b>tú</b> garantizas único (o que ella elige al azar) y la de descifrado <b>devuelve un error, y ningún texto</b>, si el cifrado fue alterado. Una API que descifra datos modificados y los entrega es la que Malorie usa como oráculo.</p></div></section>
+<section><h2>Demostraciones por reducción: si rompes esto, resuelves aquello</h2><div class="prose"><p>Una definición dice qué es seguro; una <b>demostración por reducción</b> (<i>security reduction</i>) dice por qué. El modelo, que se repite en todo el curso, es una demostración por contradicción en cuatro pasos:</p><ol class="steps"><li><span>Se <b>supone</b> que un problema <span class="math">P</span> es difícil (por ejemplo, que <span class="math">G</span> es un PRG).</span></li><li><span>Se supone, para llegar a una contradicción, que un adversario eficiente <span class="math">\mathcal{A}</span> rompe el cifrado <span class="math">\Pi</span> construido con <span class="math">P</span>, con ventaja <span class="math">\delta</span>.</span></li><li><span>Se construye un algoritmo eficiente <span class="math">\mathcal{B}</span> que <b>usa a <span class="math">\mathcal{A}</span> como subrutina</b>, le hace creer que juega contra <span class="math">\Pi</span> y, con la ayuda de <span class="math">\mathcal{A}</span>, resuelve <span class="math">P</span> con una ventaja relacionada con <span class="math">\delta</span>.</span></li><li><span>Como <span class="math">P</span> es difícil, <span class="math">\delta</span> debe ser despreciable.</span></li></ol><p>No hay que confundirla con las reducciones de la <a href="https://aaramirez.github.io/teoria-de-la-computacion/10-reducciones.html" target="_blank" rel="noopener">Teoría de la computación</a>, que transforman una <i>instancia</i> de un problema en una de otro en el peor caso. Aquí el algoritmo <span class="math">\mathcal{B}</span> es probabilístico, <b>simula</b> para <span class="math">\mathcal{A}</span> un entorno en el que se comporte como en el juego real, y lo que se conserva es la <b>ventaja</b>, no la respuesta exacta. Comparten la idea («si resuelves este, resuelves aquel») y poco más.</p></div><div class="enunciado enunciado-teorema" id="c2-flujo"><p class="enunciado-t"><b>Teorema 2.5</b> <span class="nombre">(un PRG da un cifrado seguro ante un espía)</span></p><p>Si <span class="math">G</span> es un PRG, el cifrado de flujo <span class="math">\mathsf{Enc}_k(m) = G(k) \oplus m</span> es seguro ante un adversario que ve un solo cifrado: ninguno eficiente gana el juego con ventaja no despreciable. Más exactamente, para todo adversario <span class="math">\mathcal{A}</span> existe un distinguidor <span class="math">\mathcal{D}</span> de casi el mismo costo con <span class="math">\mathrm{Adv}_{\mathcal{A}} = 2\,\mathrm{Adv}^{\mathrm{PRG}}_{\mathcal{D}}</span>.</p></div><details class="demostracion" open><summary>Demostración · <a class="ref" href="#c2-flujo">Teorema 2.5</a></summary><p>Sea <span class="math">\mathcal{A}</span> un adversario que gana el juego con probabilidad <span class="math">\tfrac12 + \delta</span>. Se arma <span class="math">\mathcal{D}</span> (la figura siguiente). Recibe una cadena <span class="math">y</span> de <span class="math">|m|</span> bits que, sin que <span class="math">\mathcal{D}</span> lo sepa, es <span class="math">G(s)</span> o es uniforme. <span class="math">\mathcal{D}</span> corre <span class="math">\mathcal{A}</span> hasta que este entrega <span class="math">m_0, m_1</span>, elige <span class="math">b</span> al azar, entrega a <span class="math">\mathcal{A}</span> el desafío <span class="math">c^* = y \oplus m_b</span> y espera la apuesta <span class="math">b'</span>. Responde «es <span class="math">G</span>» si <span class="math">b' = b</span> y «es aleatoria» en caso contrario.</p><ul><li>Si <span class="math">y = G(s)</span>, <span class="math">\mathcal{A}</span> ve exactamente el juego real, así que <span class="math">\Pr[b' = b] = \tfrac12 + \delta</span>.</li><li>Si <span class="math">y</span> es uniforme, <span class="math">c^* = y \oplus m_b</span> es una <b>libreta de un solo uso</b>, que por el teorema de la primera sección no contiene información sobre <span class="math">b</span>: <span class="math">\Pr[b' = b] = \tfrac12</span>.</li></ul><p>La ventaja de <span class="math">\mathcal{D}</span> contra <span class="math">G</span> es <span class="math">\bigl|(\tfrac12 + \delta) - \tfrac12\bigr| = \delta</span>. Como <span class="math">G</span> es un PRG, <span class="math">\delta</span> es despreciable.</p><p class="qed" aria-hidden="true">∎</p></details><figure class="fig fig-flujo" id="02-diagrama-5"><div class="lienzo"><svg viewBox="0 0 900 520" style="min-width:760px" role="img" aria-label="Esquema de una demostración por reducción. Un adversario A que rompe el cifrado de flujo que suma G de s con el mensaje se convierte en un distinguidor D contra el generador G. El retador entrega a D una cadena y que es G de s o es aleatoria. D espera los mensajes m cero y m uno de A, elige un bit b, arma el desafío c asterisco igual a y xor m con subíndice b y se lo da a A. Si A acierta b, D responde que es G; si no, que es aleatoria. Si y es G de s, A ve el cifrado real y gana con probabilidad un medio más delta. Si y es aleatoria, el desafío es una libreta de un solo uso y A gana con probabilidad un medio. Por tanto la ventaja de D es delta." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f25-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f25-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker><marker id="f25-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f25-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">UNA REDUCCIÓN: SI A ROMPE EL CIFRADO, D DISTINGUE AL GENERADOR G DE UNA SECUENCIA AL AZAR</text>
+<rect x="30" y="38" width="230" height="330" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5;"/>
+<text x="145.0" y="60" class="t t-s t-b" text-anchor="middle" style="fill:var(--good)">Retador del generador</text>
+<rect x="330" y="38" width="240" height="330" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5;"/>
+<text x="450.0" y="60" class="t t-s t-b" text-anchor="middle" style="fill:var(--accent)">D: el distinguidor (lo armamos nosotros)</text>
+<rect x="670" y="38" width="210" height="330" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5;"/>
+<text x="775.0" y="60" class="t t-s t-b" text-anchor="middle" style="fill:var(--warm)">A: el adversario del cifrado</text>
+<text x="44" y="100" class="t t-xs t-mono" text-anchor="start">elige s al azar y un bit r:</text>
+<text x="44" y="120" class="t t-xs t-mono" text-anchor="start">r = 0 → y = G(s)</text>
+<text x="44" y="140" class="t t-xs t-mono" text-anchor="start">r = 1 → y al azar</text>
+<text x="44" y="160" class="t t-xs t-mono" text-anchor="start">(y tiene |m| bits)</text>
+<text x="44" y="330" class="t t-xs" text-anchor="start" style="opacity:.85">no le dice r a D</text>
+<line x1="262" y1="160" x2="330" y2="160" style="stroke:var(--muted);stroke-width:1.8;" marker-end="url(#f25-m)"/>
+<text x="296" y="148" class="t t-s t-b t-mono" text-anchor="middle">y</text>
+<text x="344" y="96" class="t t-xs t-mono" text-anchor="start">1. espera a A</text>
+<text x="344" y="120" class="t t-xs t-mono" text-anchor="start">2. recibe m₀, m₁</text>
+<text x="344" y="144" class="t t-xs t-mono" text-anchor="start">3. elige b al azar y arma</text>
+<text x="344" y="168" class="t t-xs t-mono" text-anchor="start">    c* = y ⊕ m_b</text>
+<text x="344" y="192" class="t t-xs t-mono" text-anchor="start">4. se lo da a A como desafío</text>
+<text x="344" y="216" class="t t-xs t-mono" text-anchor="start">5. recibe la apuesta b′</text>
+<text x="344" y="240" class="t t-xs t-mono" text-anchor="start">6. responde «es G» si b′ = b,</text>
+<text x="344" y="264" class="t t-xs t-mono" text-anchor="start">    «es al azar» si no</text>
+<line x1="570" y1="126" x2="670" y2="126" style="stroke:var(--warm);stroke-width:1.8;" marker-end="url(#f25-w)"/>
+<text x="620" y="114" class="t t-s t-b t-mono" text-anchor="middle">c*</text>
+<line x1="670" y1="180" x2="570" y2="180" style="stroke:var(--warm);stroke-width:1.8;" marker-end="url(#f25-w)"/>
+<text x="620" y="170" class="t t-xs t-mono" text-anchor="middle">m₀, m₁</text>
+<line x1="670" y1="258" x2="570" y2="258" style="stroke:var(--warm);stroke-width:1.8;" marker-end="url(#f25-w)"/>
+<text x="620" y="248" class="t t-s t-b t-mono" text-anchor="middle">b′</text>
+<text x="684" y="300" class="t t-xs" text-anchor="start">A cree jugar contra el cifrado</text>
+<text x="684" y="318" class="t t-xs" text-anchor="start">Enc(k, m) = G(k) ⊕ m,</text>
+<text x="684" y="336" class="t t-xs" text-anchor="start">y trata de adivinar b.</text>
+<line x1="330" y1="340" x2="262" y2="340" style="stroke:var(--accent);stroke-width:1.8;" marker-end="url(#f25-a)"/>
+<text x="296" y="332" class="t t-xs" text-anchor="middle" style="fill:var(--accent)">veredicto</text>
+<rect x="20" y="384" width="420" height="102" rx="6" class="caja" style="fill:var(--card);stroke:var(--good);stroke-width:1.3;"/>
+<text x="32" y="408" class="t t-xs" text-anchor="start">Si y = G(s): A ve el cifrado de verdad</text>
+<text x="32" y="428" class="t t-xs" text-anchor="start">y gana con prob. ½ + δ (δ = su ventaja).</text>
+<text x="32" y="448" class="t t-xs" text-anchor="start">D acierta ese caso con prob. ½ + δ.</text>
+<rect x="460" y="384" width="420" height="102" rx="6" class="caja" style="fill:var(--card);stroke:var(--warm);stroke-width:1.3;"/>
+<text x="472" y="408" class="t t-xs" text-anchor="start">Si y es al azar: c* es una libreta de un solo uso;</text>
+<text x="472" y="428" class="t t-xs" text-anchor="start">A no puede ganar con más de ½.</text>
+<text x="472" y="448" class="t t-xs" text-anchor="start">D dice «es G» con prob. ½.</text>
+<text x="20" y="506" class="t t-xs t-b" text-anchor="start">Resultado: la ventaja de D contra G es exactamente δ. Si G es un PRG, δ es despreciable; luego A no existe con ventaja grande.</text>
+</svg></div><figcaption><b>La reducción del teorema, pieza por pieza.</b> Tres columnas. A la izquierda, el retador del PRG, que entrega a <span class="math">\mathcal{D}</span> una cadena <span class="math">y</span> que vale <span class="math">G(s)</span> o es uniforme. En el centro, el distinguidor <span class="math">\mathcal{D}</span>, que <b>nosotros</b> construimos: espera los mensajes de <span class="math">\mathcal{A}</span>, arma el desafío <span class="math">c^* = y \oplus m_b</span>, se lo pasa y traduce su apuesta en un veredicto. A la derecha, el adversario <span class="math">\mathcal{A}</span>, que cree jugar contra el cifrado de flujo. Abajo, el análisis de los dos casos: con <span class="math">y = G(s)</span> gana con <span class="math">\tfrac12 + \delta</span> y con <span class="math">y</span> uniforme (una libreta de un solo uso) con exactamente <span class="math">\tfrac12</span>.</figcaption></figure><div class="prose"><p>La misma técnica con el esquema B del laboratorio (el cifrado con <i>nonce</i> aleatorio) da el teorema que justifica el modo <b>CTR</b> (<i>counter</i>, contador) del capítulo 4:</p></div><div class="enunciado enunciado-teorema" id="c2-nonce"><p class="enunciado-t"><b>Teorema 2.6</b> <span class="nombre">(PRF con nonce aleatorio es IND-CPA)</span></p><p>Si <span class="math">F</span> es una PRF sobre bloques de <span class="math">n</span> bits, el cifrado <span class="math">\mathsf{Enc}_k(m) = (r,\; F_k(r) \oplus m)</span>, con <span class="math">r</span> uniforme en <span class="math">\{0,1\}^n</span>, tiene, para todo adversario <span class="math">\mathcal{A}</span> que hace <span class="math">q</span> consultas al oráculo, <span class="math">\mathrm{Adv}_{\mathcal{A}} \leq 2\,\varepsilon_F + 2q/2^n</span>, donde <span class="math">\varepsilon_F</span> es la ventaja de un distinguidor <span class="math">\mathcal{D}</span> de PRF de costo parecido al de <span class="math">\mathcal{A}</span>.</p></div><details class="demostracion"><summary>Demostración · <a class="ref" href="#c2-nonce">Teorema 2.6</a></summary><p>Se construye <span class="math">\mathcal{D}</span>, con una caja negra <span class="math">O</span> que es <span class="math">F_k</span> o una función aleatoria <span class="math">f</span>. <span class="math">\mathcal{D}</span> corre <span class="math">\mathcal{A}</span> y responde cada consulta <span class="math">m</span> con <span class="math">(r, O(r) \oplus m)</span> para un <span class="math">r</span> nuevo al azar. Para el desafío, elige <span class="math">b</span>, un <span class="math">r^*</span> al azar, y entrega <span class="math">(r^*, O(r^*) \oplus m_b)</span>. Responde 1 si <span class="math">b' = b</span>.</p><p>Si <span class="math">O = F_k</span>, <span class="math">\mathcal{A}</span> juega el juego real: <span class="math">\Pr[\mathcal{D} = 1] = \tfrac12 + \delta</span>. Si <span class="math">O = f</span> y <span class="math">r^*</span> no apareció en ninguna consulta anterior, <span class="math">f(r^*)</span> es uniforme e independiente de lo anterior y el desafío es una libreta de un solo uso: <span class="math">\mathcal{A}</span> acierta con probabilidad exactamente <span class="math">\tfrac12</span>. El <i>nonce</i> del desafío coincide con alguno de los <span class="math">q</span> anteriores con probabilidad a lo sumo <span class="math">q/2^n</span>, así que <span class="math">\Pr[\mathcal{D} = 1 \mid O = f] \leq \tfrac12 + q/2^n</span>. Restando, <span class="math">\delta \leq \varepsilon_F + q/2^n</span>, y la ventaja del juego es <span class="math">2\delta</span>.</p><p class="qed" aria-hidden="true">∎</p></details><div class="prose"><p>Fíjate en el término <span class="math">q/2^n</span>: es el costo del <i>nonce</i> aleatorio. Con <span class="math">n = 64</span> y <span class="math">q = 2^{32}</span> consultas, vale <span class="math">2^{-32}</span>; con <span class="math">n = 128</span> desaparece. La demostración enseña qué pasa si el <i>nonce</i> se repite: en el caso aleatorio, el desafío ya no es una libreta nueva y la cota se rompe. Es el error que el capítulo 4 mostrará sobre CTR.</p><p>Dos lecciones. <b>Se demuestra «si… entonces»</b>: la conclusión es tan sólida como el supuesto. Y <b>la cota importa</b>: una reducción que pierde un factor enorme (por ejemplo <span class="math">q^2</span>) obliga a usar claves más largas para el mismo nivel de seguridad.</p></div></section>
+<section><h2>Supuestos de dureza y el vínculo con P frente a NP (la complejidad está en Teoría de la computación)</h2><div class="prose"><p>Toda la seguridad demostrable es condicional a <b>supuestos de dureza</b> (<i>hardness assumptions</i>): problemas que se creen difíciles porque nadie ha logrado resolverlos con eficiencia. Los del curso:</p><div class="tbl"><table><thead><tr><th>Supuesto</th><th>Dónde se usa</th></tr></thead><tbody><tr><td>Existen funciones de un solo sentido</td><td>la base de todo (PRG, PRF, firmas)</td></tr><tr><td>AES es una permutación pseudoaleatoria; ChaCha20, una PRF</td><td><a href="03-cifrados-de-bloque.html">capítulo 3</a> y los modos del <a href="04-modos-de-operacion.html">capítulo 4</a></td></tr><tr><td>SHA-256 resiste colisiones</td><td><a href="05-hash-y-mac.html">capítulo 5</a></td></tr><tr><td>El logaritmo discreto y Diffie-Hellman son difíciles</td><td><a href="06-diffie-hellman.html">capítulos 6</a> y <a href="08-curvas-elipticas.html">8</a></td></tr><tr><td>La factorización es difícil</td><td><a href="07-rsa.html">capítulo 7</a></td></tr><tr><td>El problema de aprendizaje con errores (<b>LWE</b>, <i>learning with errors</i>) es difícil</td><td><a href="12-poscuantica.html">capítulo 12</a></td></tr></tbody></table></div><p>Cada supuesto es una apuesta, y de dos tipos: unos tienen respaldo teórico y otros solo la prueba del tiempo. Los que se rompen dejan un rastro: el cifrado de mochila de Merkle y Hellman cayó en 1982 ante un ataque de Adi Shamir, y <b>SIDH</b> (<i>supersingular isogeny Diffie-Hellman</i>, Diffie-Hellman con isogenias supersingulares), un candidato poscuántico que había llegado a la cuarta ronda del concurso del <b>NIST</b> (<i>National Institute of Standards and Technology</i>, instituto de estándares de Estados Unidos), ante un ataque de Wouter Castryck y Thomas Decru en 2022. Por eso se confía más en lo que ha sido atacado por más tiempo y por más gente, y por eso el principio de Kerckhoffs se aplica también a los problemas: los buenos supuestos son públicos.</p><p>¿Qué tiene que ver esto con <b>P frente a NP</b>? Mucho, y hay que decirlo con cuidado. Si <span class="math">\mathrm{P} = \mathrm{NP}</span>, no existen las funciones de un solo sentido: invertir <span class="math">f</span> es encontrar un <span class="math">x</span> con <span class="math">f(x) = y</span>, un problema en NP, y se resolvería en tiempo polinomial. Sin ellas, ni PRG, ni PRF, ni firmas, ni ningún cifrado con clave más corta que el mensaje: solo quedaría la libreta. Es decir, la criptografía moderna <b>exige</b> <span class="math">\mathrm{P} \neq \mathrm{NP}</span>.</p><p>La inversa no se sabe, y es el punto sutil. <span class="math">\mathrm{P} \neq \mathrm{NP}</span> dice que <b>algún</b> problema de NP es difícil en el <b>peor caso</b>: hay instancias muy malas. La criptografía necesita problemas difíciles en el <b>caso promedio</b>: que una instancia generada al azar y con una trampilla conocida solo por el defensor sea difícil. Los problemas NP-completos clásicos (coloreo de grafos, <b>SAT</b>: <i>Boolean satisfiability</i>, satisfacibilidad booleana) suelen ser fáciles en la mayoría de sus instancias, y los problemas con que se hace criptografía (factorizar, el logaritmo discreto) ni siquiera se sabe si son NP-completos; se cree que no. En 1995, Russell Impagliazzo describió cinco mundos posibles, de uno donde P = NP y la criptografía es imposible, a otro donde existe la criptografía de clave pública; no sabemos en cuál vivimos. Más en <a href="https://aaramirez.github.io/teoria-de-la-computacion/11-p-y-np.html" target="_blank" rel="noopener">P y NP</a> y <a href="https://aaramirez.github.io/teoria-de-la-computacion/12-np-completitud.html" target="_blank" rel="noopener">NP-completitud</a>.</p><p>El patrón de todo el curso: <b>se define la seguridad con un juego, se identifica el problema difícil que la sostiene y se demuestra con una reducción que, si se gana el juego, se resuelve el problema.</b></p></div></section>
+<section><h2>La idea clave</h2><div class="prose"><p><b>Seguridad es una definición precisa más una demostración.</b> El <b>secreto perfecto</b> de Shannon dice que el cifrado no cambia lo que Eva sabe, se logra con la libreta de un solo uso (clave uniforme, tan larga como el mensaje y usada una vez) y no se puede mejorar: exige <span class="math">|\mathcal{K}| \geq |\mathcal{M}|</span>. Para claves cortas se relaja a la <b>seguridad computacional</b>: adversarios eficientes y ventaja despreciable. Se construye con <b>PRG</b> y <b>PRF</b>, se define con un <b>juego</b> (<b>IND-CPA</b>, y <b>IND-CCA</b> si Malorie puede inyectar cifrados) y se demuestra con una <b>reducción</b> que convierte un adversario en un distinguidor, de modo que romper el cifrado sería tan difícil como el problema supuesto. Ningún supuesto se ha demostrado, y la criptografía exige <span class="math">\mathrm{P} \neq \mathrm{NP}</span> como mínimo. Y la libreta, la mejor del mundo, cae en cuanto se reutiliza.</p></div></section>
+<section><h2>Pruébate</h2><div class="quiz"><h3>Pruébate</h3><details><summary>Un cifrado de 3 bits usa una clave de 2 bits. ¿Puede tener secreto perfecto?</summary><p>No. Hay <span class="math">|\mathcal{K}| = 4</span> claves y <span class="math">|\mathcal{M}| = 8</span> mensajes, y el teorema de Shannon exige <span class="math">|\mathcal{K}| \geq |\mathcal{M}|</span>. Dado un cifrado <span class="math">c</span>, solo 4 mensajes son alcanzables y Eva descarta los otros 4.</p></details><details><summary>Alicia cifra <span class="math">m_1</span> y <span class="math">m_2</span> con la misma libreta y Eva ve <span class="math">c_1</span> y <span class="math">c_2</span>. ¿Qué calcula Eva y qué le dice?</summary><p><span class="math">c_1 \oplus c_2 = m_1 \oplus m_2</span>: la clave se cancela. Con una pista de lo que dice uno de los mensajes (« A LAS NUEVE ») lee el trozo correspondiente del otro. Los espacios y las palabras comunes dan las pistas.</p></details><details><summary>¿Es despreciable la función <span class="math">1/n^{100}</span>? ¿Y <span class="math">2^{-(\log_2 n)^2}</span>?</summary><p><span class="math">1/n^{100}</span> no: con el polinomio <span class="math">p(n) = n^{101}</span> nunca es menor que <span class="math">1/p(n)</span>. <span class="math">2^{-(\log_2 n)^2} = n^{-\log_2 n}</span> <b>sí</b>: para cualquier <span class="math">c</span> fijo, en cuanto <span class="math">\log_2 n &gt; c</span> queda por debajo de <span class="math">1/n^c</span>. Despreciable significa que le gana a <i>todo</i> inverso de polinomio para <span class="math">n</span> grande, no que sea pequeña para el <span class="math">n</span> de hoy.</p></details><details><summary>¿Por qué ningún cifrado determinista es IND-CPA seguro?</summary><p>Porque el adversario pide <span class="math">\mathsf{Enc}(m_0)</span> al oráculo y lo compara con el desafío <span class="math">c^*</span>. Si son iguales, apuesta 0; si no, 1. Acierta siempre, con ventaja 1.</p></details><details><summary>¿Qué diferencia hay entre IND-CPA e IND-CCA y qué esquema de este capítulo cae en la segunda?</summary><p>En IND-CCA el adversario también pide descifrados (menos el del desafío). La libreta, y cualquier esquema maleable como el B del laboratorio, cae: cambia un bit de <span class="math">c^*</span>, pide el descifrado y lo deshace. Por eso hace falta autenticar (capítulo 4).</p></details><details><summary>En la demostración del teorema del PRG, ¿qué pasa si el distinguidor <span class="math">\mathcal{D}</span> recibe una cadena aleatoria <span class="math">y</span>?</summary><p>El desafío <span class="math">y \oplus m_b</span> es una libreta de un solo uso y <span class="math">\mathcal{A}</span> acierta con probabilidad exactamente <span class="math">\tfrac12</span>. La ventaja de <span class="math">\mathcal{D}</span> sale entonces de lo que <span class="math">\mathcal{A}</span> gana de más cuando <span class="math">y = G(s)</span>.</p></details></div></section>
+<section><h2>Para investigar</h2><div class="investiga"><h3>Para investigar</h3><p class="hint">Estas preguntas no se responden en el capítulo: búscalas por tu cuenta.</p><ol><li>La seguridad semántica se definió con un predictor y la indistinguibilidad con un adversario que adivina un bit: ¿cómo se convierte uno en otro en la demostración de equivalencia?<small>Pista: busca «semantic security equivalent indistinguishability proof».</small></li><li>¿Qué son los «cinco mundos» de Impagliazzo (Algorithmica, Heuristica, Pessiland, Minicrypt y Cryptomania)?<small>Pista: busca «Impagliazzo a personal view of average-case complexity».</small></li><li>¿Qué dice el <b>modelo del oráculo aleatorio</b> y por qué algunas demostraciones lo usan y otras lo evitan?<small>Pista: busca «random oracle model Bellare Rogaway 1993».</small></li><li>En la construcción GGM, ¿por qué la demostración usa un argumento <b>híbrido</b> y cuánta ventaja se pierde con cada nivel del árbol?<small>Pista: busca «GGM construction hybrid argument security loss».</small></li><li>¿Qué es el <b>bit duro de Goldreich y Levin</b> y cómo convierte una función de un solo sentido en un bit que ningún adversario predice?<small>Pista: busca «Goldreich-Levin hard-core bit theorem».</small></li></ol></div></section>
+<section><h2>Para saber más</h2><div class="vids"><span>Para saber más</span><a class="vid" href="https://archive.org/details/bstj28-4-656" target="_blank" rel="noopener">Shannon: «Communication Theory of Secrecy Systems» (1949) <small>el artículo donde se define el secreto perfecto, en inglés</small></a><a class="vid" href="https://www.cs.umd.edu/~jkatz/imc.html" target="_blank" rel="noopener">Katz y Lindell: <i>Introduction to Modern Cryptography</i> <small>el libro de texto de referencia del enfoque por definiciones y reducciones, en inglés</small></a><a class="vid" href="https://toc.cryptobook.us/" target="_blank" rel="noopener">Boneh y Shoup: <i>A Graduate Course in Applied Cryptography</i> <small>gratuito en línea; los capítulos 2 a 5 cubren este tema, en inglés</small></a><a class="vid" href="https://doi.org/10.1016/0022-0000%2884%2990070-9" target="_blank" rel="noopener">Goldwasser y Micali: «Probabilistic Encryption» (1984) <small>el origen de la seguridad semántica y la indistinguibilidad, en inglés</small></a><a class="vid" href="https://cseweb.ucsd.edu/~russell/average.ps" target="_blank" rel="noopener">Impagliazzo: «A Personal View of Average-Case Complexity» <small>los cinco mundos, en inglés</small></a><a class="vid" href="https://en.wikipedia.org/wiki/Venona_project" target="_blank" rel="noopener">Venona, en Wikipedia <small>el caso de las libretas reutilizadas, en inglés</small></a><a class="vid" href="https://www.coursera.org/learn/crypto" target="_blank" rel="noopener">Boneh: curso «Cryptography I» <small>videos de las primeras semanas sobre libreta, PRG y seguridad semántica; el curso es gratuito pero pide cuenta, en inglés</small></a></div></section>
+<label class="got"><input type="checkbox" id="got"> Lo tengo claro</label>
+<nav class="pager" id="pager" aria-label="Capítulo anterior y siguiente"></nav>
+</main>
+</div>
+<footer><span>Generado, editado y curado por <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">Alexander A. Ramírez M.</a></span><span>El contenido se comparte bajo la licencia <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es" target="_blank" rel="noopener">CC BY-SA 4.0, Atribución/Reconocimiento-CompartirIgual 4.0 Internacional</a>.</span><span>© 2002–<span data-anio>2026</span> Alexander A. Ramírez M. · <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://github.com/aaramirez" target="_blank" rel="noopener">GitHub</a></span><script>document.querySelectorAll('[data-anio]').forEach(function (e) { e.textContent = new Date().getFullYear(); });</script></footer>
+</div>
+<script src="assets/lab.js"></script>
+<script>
+(function(){
+const raiz=document.querySelector('[id="02-lab-1"]');
+const $=s=>raiz.querySelector(s);
+function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+const M1='EL ENCUENTRO ES EL MARTES A LAS NUEVE EN MIRADOR';
+const M2='LA ENTREGA ES EL JUEVES A LAS DIEZ EN BELLAVISTA';
+const N=M1.length;
+const g=mulberry(1977);
+const K1=[],K2=[];for(let i=0;i<N;i++)K1.push(Math.floor(g()*256));for(let i=0;i<N;i++)K2.push(Math.floor(g()*256));
+const b1=Array.from(M1,ch=>ch.charCodeAt(0)),b2=Array.from(M2,ch=>ch.charCodeAt(0));
+const hex=a=>a.map(x=>x.toString(16).padStart(2,'0')).join(' ');
+let conoce1,conoce2,revelado,fijadas;
+function reinicia(){conoce1=new Array(N).fill(null);conoce2=new Array(N).fill(null);revelado=false;fijadas=0;}
+function cifrados(){
+  const igual=$('#cr2l1-modo').value==='igual';
+  const k2=igual?K1:K2;
+  return [b1.map((x,i)=>x^K1[i]),b2.map((x,i)=>x^k2[i])];
+}
+function pistaBytes(){return Array.from($('#cr2l1-pista').value,ch=>ch.charCodeAt(0)&255);}
+function fragmento(p,pista,de){
+  const [c1,c2]=cifrados();const x=c1.map((v,i)=>v^c2[i]);
+  return pista.map((v,i)=>v^x[p+i]);
+}
+function legible(f){return f.length?f.filter(v=>(v>=65&&v<=90)||v===32).length/f.length:0;}
+function pinta(){
+  const [c1,c2]=cifrados();const x=c1.map((v,i)=>v^c2[i]);
+  const pista=pistaBytes();
+  const max=Math.max(0,N-pista.length);
+  const pos=$('#cr2l1-pos');pos.max=max;if(+pos.value>max)pos.value=max;
+  const p=+pos.value;$('#cr2l1-pos-v').textContent=p;
+  $('#cr2l1-c1').innerHTML='';$('#cr2l1-c2').innerHTML='';
+  [['#cr2l1-c1','c₁ = ',c1],['#cr2l1-c2','c₂ = ',c2]].forEach(a=>{const e=$(a[0]);const b=document.createElement('b');b.textContent=a[1];e.appendChild(b);e.appendChild(document.createTextNode(hex(a[2])));});
+  const gr=$('#cr2l1-xor');gr.textContent='';
+  x.forEach((v,i)=>{
+    const s=document.createElement('span');
+    s.textContent=v>=32&&v<127?String.fromCharCode(v):'·';
+    if(v>=97&&v<=122)s.className='esp';
+    if(i>=p&&i<p+pista.length)s.className=(s.className?s.className+' ':'')+'sel';
+    gr.appendChild(s);
+  });
+  const sc=[];for(let q=0;q<=max;q++)sc.push(legible(fragmento(q,pista)));
+  const W=560,H=120,L=30,B=18,T=8;
+  const ns='http://www.w3.org/2000/svg';
+  const sv=document.createElementNS(ns,'svg');sv.setAttribute('viewBox','0 0 '+W+' '+H);sv.setAttribute('role','img');
+  sv.setAttribute('aria-label','Legibilidad del fragmento revelado en cada posición posible de la pista; la barra seleccionada va en azul');
+  const bw=(W-L-6)/N;
+  function el(t,a,tx){const e=document.createElementNS(ns,t);for(const k in a)e.setAttribute(k,a[k]);if(tx!==undefined)e.textContent=tx;sv.appendChild(e);return e;}
+  sc.forEach((v,q)=>{
+    const h=(H-B-T)*v;
+    el('rect',{x:L+q*bw,y:H-B-h,width:Math.max(1,bw-1.5),height:Math.max(1,h),class:q===p?'s':(v===1?'t':'b')});
+  });
+  el('text',{x:2,y:T+8},'100%');el('text',{x:10,y:H-B},'0');
+  el('text',{x:L,y:H-4},'posición 0');el('text',{x:W-4,y:H-4,'text-anchor':'end'},'posición '+(N-1));
+  const f=$('#cr2l1-fig');f.textContent='';f.appendChild(sv);
+  [[$('#cr2l1-m1'),conoce1,'1'],[$('#cr2l1-m2'),conoce2,'2']].forEach(a=>{
+    const d=a[0];d.textContent='';
+    const e=document.createElement('span');e.className='ind';e.textContent='m'+a[2];d.appendChild(e);
+    a[1].forEach((v,i)=>{
+      const s=document.createElement('span');
+      const real=revelado?String.fromCharCode((a[2]==='1'?b1:b2)[i]):null;
+      if(real!==null){s.textContent=real;s.className='sab';}
+      else if(v!==null){s.textContent=v===32?'␣':String.fromCharCode(v);s.className='sab';}
+      else s.textContent='_';
+      d.appendChild(s);
+    });
+  });
+  const fr=fragmento(p,pista),leg=legible(fr);
+  const txt=fr.map(v=>v>=32&&v<127?String.fromCharCode(v):'·').join('');
+  const de=$('#cr2l1-de').value,otro=de==='1'?'2':'1';
+  const igual=$('#cr2l1-modo').value==='igual';
+  const o=$('#cr2l1-out');o.textContent='';const sp=document.createElement('span');
+  let m='Si la pista «'+$('#cr2l1-pista').value+'» está en el mensaje '+de+', posición '+p+', el mensaje '+otro+' diría «'+txt+'» ahí ('+Math.round(leg*100)+' % legible). ';
+  const conocidos=conoce1.filter(v=>v!==null).length+conoce2.filter(v=>v!==null).length;
+  if(!igual)m+='Con una libreta distinta para cada mensaje, c₁ ⊕ c₂ no es m₁ ⊕ m₂: queda mezclada con k₁ ⊕ k₂, que Eva no conoce. Casi ninguna posición da algo legible y lo que sale es coincidencia. ';
+  else if(leg===1)m+='Es legible, pero varias posiciones lo son con una pista corta: confirma en el otro mensaje o alarga la pista, y fíjala. ';
+  else m+='Ilegible: esa pista no está ahí. Mira qué posiciones llegan al 100 % en la gráfica. ';
+  if(fijadas)m+='Llevas '+fijadas+' pistas fijadas y '+conocidos+' de '+(2*N)+' caracteres conocidos.';
+  sp.textContent=m;o.appendChild(sp);
+}
+$('#cr2l1-fija').addEventListener('click',()=>{
+  const pista=pistaBytes(),p=+$('#cr2l1-pos').value,de=$('#cr2l1-de').value;
+  const fr=fragmento(p,pista);
+  const a=de==='1'?conoce1:conoce2,o=de==='1'?conoce2:conoce1;
+  pista.forEach((v,i)=>{a[p+i]=v;o[p+i]=fr[i];});
+  fijadas++;pinta();
+});
+$('#cr2l1-mejor').addEventListener('click',()=>{
+  const pista=pistaBytes();let mejor=0,bp=0;
+  for(let q=0;q<=N-pista.length;q++){const l=legible(fragmento(q,pista));if(l>mejor){mejor=l;bp=q;}}
+  $('#cr2l1-pos').value=bp;pinta();
+});
+$('#cr2l1-rev').addEventListener('click',()=>{revelado=!revelado;pinta();});
+$('#cr2l1-rs').addEventListener('click',()=>{reinicia();$('#cr2l1-modo').value='igual';$('#cr2l1-pista').value=' A LAS NUEVE ';$('#cr2l1-de').value='1';$('#cr2l1-pos').value=25;pinta();});
+['cr2l1-modo','cr2l1-pista','cr2l1-de','cr2l1-pos'].forEach(i=>{const e=$('#'+i);e.addEventListener('input',pinta);e.addEventListener('change',()=>{if(i==='cr2l1-modo')reinicia();pinta();});});
+reinicia();pinta();
+})();
+</script>
+<script>
+(function(){
+const raiz=document.querySelector('[id="02-lab-2"]');
+const $=s=>raiz.querySelector(s);
+function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+const SEMILLA=20260101,K1=0x1f2e3d4c,K2=0x5a69788b;
+let rng=mulberry(SEMILLA);
+function prf(r0,r1){
+  let s=(Math.imul(K1^r0,0x9E3779B1)^Math.imul(K2^r1,0x85EBCA6B))>>>0;
+  s=Math.imul(s^(s>>>15),0x2C1B3C6D)>>>0;
+  const g=mulberry(s^K1),o=[];
+  for(let i=0;i<8;i++)o.push(Math.floor(g()*256));
+  return o;
+}
+const hex=a=>a.map(x=>x.toString(16).padStart(2,'0')).join(' ');
+const xor=(a,b)=>a.map((x,i)=>x^b[i]);
+function u32b(v){return [v>>>24&255,v>>>16&255,v>>>8&255,v&255];}
+function b32(a,o){return ((a[o]<<24)|(a[o+1]<<16)|(a[o+2]<<8)|a[o+3])>>>0;}
+function paridad(m){let n=0;m.forEach(x=>{for(let i=0;i<8;i++)n+=(x>>i)&1;});return n&1;}
+function bytes(s){const o=[];for(let i=0;i<8;i++)o.push(i<s.length?s.charCodeAt(i)&255:32);return o;}
+function texto(a){return a.map(x=>x>=32&&x<127?String.fromCharCode(x):'·').join('');}
+function esq(){return $('#cr2l2-esq').value;}
+function enc(m){
+  const e=esq();
+  if(e==='A')return xor(m,prf(0,0));
+  const r0=Math.floor(rng()*4294967296),r1=Math.floor(rng()*4294967296);
+  const c=u32b(r0).concat(u32b(r1),xor(m,prf(r0,r1)));
+  if(e==='C')c.push(paridad(m));
+  return c;
+}
+function dec(c){
+  if(esq()==='A')return xor(c.slice(0,8),prf(0,0));
+  return xor(c.slice(8,16),prf(b32(c,0),b32(c,4)));
+}
+const eq=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
+let ronda=null,manual={n:0,w:0},hist=[],auto=null;
+function ms(){return [bytes($('#cr2l2-m0').value),bytes($('#cr2l2-m1').value)];}
+function nuevoDesafio(){
+  const m=ms(),b=rng()<0.5?0:1;
+  return {b:b,c:enc(m[b])};
+}
+function linea(cl,html){
+  const p=document.createElement('p');p.className=cl;
+  html.forEach(x=>{if(typeof x==='string')p.appendChild(document.createTextNode(x));else{const b=document.createElement('b');b.textContent=x.t;p.appendChild(b);}});
+  $('#cr2l2-reg').appendChild(p);$('#cr2l2-reg').scrollTop=1e6;
+}
+function aviso(t){const o=$('#cr2l2-out');o.textContent='';const s=document.createElement('span');s.textContent=t;o.appendChild(s);}
+function ataque(r){
+  /* el mejor ataque que conoce el adversario, sin mirar el esquema: solo mira el formato del cifrado */
+  const m=ms(),c=r.c;
+  if($('#cr2l2-modo').value==='cca'){
+    const c2=c.slice();const ult=c.length>=16&&esq()!=='A'?15:7;c2[ult]^=1;
+    const p=dec(c2);p[7]^=1;
+    if(eq(p,m[0])&&!eq(m[0],m[1]))return 0;
+    if(eq(p,m[1])&&!eq(m[0],m[1]))return 1;
+  }
+  const e0=enc(m[0]),e1=enc(m[1]);
+  if(eq(e0,c)&&!eq(e1,c))return 0;
+  if(eq(e1,c)&&!eq(e0,c))return 1;
+  if(c.length===17&&paridad(m[0])!==paridad(m[1])){return c[16]===paridad(m[0])?0:1;}
+  return rng()<0.5?0:1;
+}
+function adv(w,n){return n?Math.abs(2*w/n-1):0;}
+function dibuja(){
+  const W=560,H=210,L=44,B=28,T=12,R=10,n=Math.max(hist.length,1);
+  const X=i=>L+(W-L-R)*i/100,Y=v=>H-B-(H-B-T)*v;
+  const ns='http://www.w3.org/2000/svg';
+  const s=document.createElementNS(ns,'svg');s.setAttribute('viewBox','0 0 '+W+' '+H);s.setAttribute('role','img');
+  s.setAttribute('aria-label','Ventaja acumulada del adversario en cada una de las 100 rondas, con la curva de ruido uno sobre raíz de n');
+  function el(t,a,tx){const e=document.createElementNS(ns,t);for(const k in a)e.setAttribute(k,a[k]);if(tx!==undefined)e.textContent=tx;s.appendChild(e);return e;}
+  el('path',{d:'M'+L+' '+T+'V'+(H-B)+'H'+(W-R),class:'ejes'});
+  [0,0.5,1].forEach(v=>el('text',{x:4,y:Y(v)+4},v.toFixed(1)));
+  [0,50,100].forEach(v=>el('text',{x:X(v)-(v===100?18:v?8:0),y:H-8},String(v)));
+  el('text',{x:L+16,y:T+10},'ventaja');el('text',{x:W-R-60,y:H-8},'rondas');
+  let d='';for(let i=1;i<=100;i+=1){d+=(i===1?'M':'L')+X(i).toFixed(1)+' '+Y(Math.min(1,1/Math.sqrt(i))).toFixed(1);}
+  el('path',{d:d,class:'ruido'});
+  if(hist.length){let q='';hist.forEach((v,i)=>{q+=(i?'L':'M')+X(i+1).toFixed(1)+' '+Y(v).toFixed(1);});el('path',{d:q,class:'adv'});}
+  el('text',{x:X(100)-150,y:Y(0.30)-6},'--- ruido 1/√n');
+  if(hist.length)el('text',{x:X(Math.min(hist.length,70)),y:Math.max(T+10,Y(hist[hist.length-1])-8),class:'w'},'ventaja '+hist[hist.length-1].toFixed(2));
+  const f=$('#cr2l2-fig');f.textContent='';f.appendChild(s);
+}
+function corre100(){
+  let w=0;hist=[];
+  for(let i=1;i<=100;i++){
+    const r=nuevoDesafio();const g=ataque(r);if(g===r.b)w++;hist.push(adv(w,i));
+  }
+  auto={w:w,n:100};
+  dibuja();
+  const a=adv(w,100);
+  const e=esq(),cca=$('#cr2l2-modo').value==='cca';
+  let msg='El adversario acierta '+w+' de 100 (ventaja '+a.toFixed(2)+'; el azar puro da unos 0,1). ';
+  if(a>0.5){
+    if(cca)msg+='Gana casi siempre porque en IND-CCA puede cambiar un bit del desafío, pedir el descifrado y restar el cambio: los tres esquemas son maleables, y eso es lo que IND-CCA castiga. ';
+    else if(e==='A')msg+='Cifrado determinista: el mismo mensaje da siempre el mismo cifrado, así que le basta pedir Enc(m₀) y comparar con c*. Ningún esquema determinista es IND-CPA seguro. ';
+    else if(e==='C')msg+='El esquema C filtra la paridad de m en claro: m₀ y m₁ tienen paridad distinta y el adversario lee b del último byte. Cambia m₁ por un mensaje de la misma paridad y la ventaja desaparece, pero la fuga sigue siendo una falla de definición. ';
+  }else{
+    if(e==='C'&&!cca)msg+='Con estos mensajes la paridad coincide, así que la fuga no ayuda: un esquema puede perder con unos mensajes y no con otros, por eso la definición exige que gane contra todos los adversarios. ';
+    else msg+='Con el nonce al azar cada cifrado de m₀ es distinto y no hay nada que comparar: no hay un ataque eficiente. Eso es lo que demuestra la reducción a la seguridad de la PRF. ';
+  }
+  aviso(msg);
+}
+function reinicia(){
+  rng=mulberry(SEMILLA);ronda=null;manual={n:0,w:0};hist=[];auto=null;
+  $('#cr2l2-reg').textContent='';dibuja();
+  aviso('Pulsa «Nueva ronda» para recibir un desafío y apuesta tú, o corre 100 rondas con el ataque automático. En A, pide el cifrado de m₀ y compáralo con c*.');
+}
+$('#cr2l2-nueva').addEventListener('click',()=>{
+  ronda=nuevoDesafio();
+  linea('r',[{t:'c* = '},hex(ronda.c),' (¿cifra m₀ o m₁?)']);
+  aviso('Tienes el desafío c*. Pregunta al oráculo y apuesta.');
+});
+function pregunta(i){
+  const m=ms()[i],c=enc(m);
+  linea('u',[{t:'Enc(m'+(i?'₁':'₀')+') = '},hex(c)]);
+  if(ronda&&eq(c,ronda.c))linea('d',['Coincide con c*: el desafío es el cifrado de m'+(i?'₁':'₀')+'.']);
+  aviso(ronda&&eq(c,ronda.c)?'El cifrado de m'+(i?'₁':'₀')+' es idéntico a c*: apuesta b′ = '+i+'.':'El oráculo devolvió '+(esq()==='A'?'siempre el mismo cifrado para el mismo mensaje.':'otro cifrado: con nonce aleatorio, repetir la pregunta no repite la respuesta.'));
+}
+$('#cr2l2-e0').addEventListener('click',()=>pregunta(0));
+$('#cr2l2-e1').addEventListener('click',()=>pregunta(1));
+$('#cr2l2-dec').addEventListener('click',()=>{
+  if(!ronda){aviso('Primero pulsa «Nueva ronda».');return;}
+  if($('#cr2l2-modo').value!=='cca'){aviso('En el juego IND-CPA no hay oráculo de descifrado. Cambia la versión a IND-CCA.');return;}
+  const c2=ronda.c.slice();const ult=esq()==='A'?7:15;c2[ult]^=1;
+  const p=dec(c2);
+  linea('u',[{t:'Dec(c* con el último bit cambiado) = '},texto(p),' ('+hex(p)+')']);
+  p[7]^=1;
+  linea('d',['Devolviendo el bit: «'+texto(p)+'» → es m'+(eq(p,ms()[0])?'₀':eq(p,ms()[1])?'₁':'?')+'.']);
+  aviso('El oráculo no descifra c* mismo, pero sí un cifrado casi idéntico. Quitando tu cambio al resultado, lees el mensaje del desafío: el esquema es maleable y no es IND-CCA seguro.');
+});
+function apuesta(g){
+  if(!ronda){aviso('Primero pulsa «Nueva ronda».');return;}
+  manual.n++;const ok=g===ronda.b;if(ok)manual.w++;
+  linea('d',['Apostaste '+g+'; era b = '+ronda.b+(ok?' → acierto.':' → fallo.')]);
+  aviso('Llevas '+manual.w+' aciertos de '+manual.n+' rondas. Un adversario que adivina acierta la mitad; para ganar de forma sostenida necesitas un ataque.');
+  ronda=null;
+}
+$('#cr2l2-b0').addEventListener('click',()=>apuesta(0));
+$('#cr2l2-b1').addEventListener('click',()=>apuesta(1));
+$('#cr2l2-auto').addEventListener('click',()=>{rng=mulberry(SEMILLA);corre100();});
+$('#cr2l2-rs').addEventListener('click',reinicia);
+['cr2l2-esq','cr2l2-modo'].forEach(i=>$('#'+i).addEventListener('change',reinicia));
+['cr2l2-m0','cr2l2-m1'].forEach(i=>$('#'+i).addEventListener('input',reinicia));
+reinicia();
+})();
+</script>
+</body>
+</html>

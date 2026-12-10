@@ -1,0 +1,1264 @@
+<!doctype html>
+<html lang="es">
+<head>
+<!-- Google Tag Manager -->
+<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','GTM-KX76XF8R');</script>
+<!-- End Google Tag Manager -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cifrados de bloque y de flujo · Criptografía · Criptografía</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Las primitivas criptográficas, su matemática y sus protocolos: seguridad demostrable, AES y sus modos, funciones hash y MAC, Diffie-Hellman, RSA, curvas elípticas, firmas, TLS 1.3, pruebas de conocimiento cero y criptografía poscuántica.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400;1,8..60,600&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.css" integrity="sha384-nB0miv6/jRmo5UMMR1wu3Gz6NLsoTkbqJghGIsx//Rlm+ZU03BU6SQNC66uf4l5+" crossorigin="anonymous" referrerpolicy="no-referrer">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.js" integrity="sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-KX76XF8R"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->
+<div class="wrap" data-page="cifrados-de-bloque">
+<header class="topbar"><a class="brand" href="index.html"><b>Criptografía</b></a><span class="eyebrow">Curso visual e interactivo · Computación</span><a class="al-sitio" href="https://aaramirez.github.io/">← Todos los cursos</a></header>
+<div class="layout">
+<nav class="toc" id="toc" aria-label="Ruta de aprendizaje"></nav>
+<main>
+<header class="page-head"><span class="num">CAPÍTULO 03 DE 12</span><h1>Cifrados de flujo y de bloque: ChaCha20 y AES por dentro</h1><p class="lede">Alicia ya sabe qué significa que un cifrado sea seguro; ahora necesita uno que se pueda correr en un teléfono y que no pida una clave tan larga como el mensaje. Este capítulo abre las dos máquinas con las que casi todo Internet cifra: ChaCha20, que convierte una clave corta en un flujo de bytes y lo suma con XOR, y AES, una permutación de bloques de 16 bytes armada con rondas de sustitución y mezcla. Se ve cómo se construyen, por qué DES cayó, qué matemática sostiene a AES y por qué, aun siendo sólidos, pueden filtrar la clave por cómo se ejecutan.</p></header>
+<p class="aviso-curado" role="note">El material de Computación está en proceso de curado: puede tener errores.</p>
+<section><div class="prose"><p>El <a href="02-seguridad-demostrable.html">capítulo 2</a> dejó una promesa: un generador pseudoaleatorio convierte una clave corta en una libreta de un solo uso «suficientemente buena». Aquí se cumple. A la garantía de <b>secreto</b> del mensaje <code>Paga $100 a Beto</code>, que mide exactamente 16 bytes (un bloque de <b>AES</b>, <i>Advanced Encryption Standard</i>, estándar de cifrado avanzado), le damos por fin una máquina concreta que Alicia y Beto pueden ejecutar, mientras Eva escucha y Malorie, por ahora, solo mira. Todo lo de este capítulo vive entre dos personas que <b>ya comparten una clave</b>; cómo la acuerdan es asunto del <a href="06-diffie-hellman.html">capítulo 6</a>, y cómo se cifran mensajes largos sin filtrar patrones, del <a href="04-modos-de-operacion.html">capítulo 4</a>. La versión sin matemática de cifrar está en <a href="https://aaramirez.github.io/proteccion-de-datos/03-que-es-cifrar.html" target="_blank" rel="noopener">Protección de datos</a>.</p><p>Una advertencia que vale para todo el capítulo: los laboratorios implementan estas piezas para entenderlas. <b>En producción se usa una biblioteca revisada</b> (libsodium, la biblioteca <code>cryptography</code> de Python, la <b>API</b> —<i>application programming interface</i>, interfaz de programación de aplicaciones— de Web Crypto, BoringSSL), nunca código propio.</p></div></section>
+<section><h2>Cifrados de flujo: un generador pseudoaleatorio y un XOR</h2><div class="analogia"><b>Imagínalo así</b><p>La libreta de un solo uso es un cuaderno de hojas con números al azar que Alicia y Beto copiaron antes de separarse: cada mensaje gasta una hoja, y la hoja se arranca. Un cifrado de flujo cambia el cuaderno por una <b>receta</b>: en vez de llevar mil hojas, comparten una clave corta, y cada uno, por su lado, puede escribir las hojas que hagan falta aplicando la receta. Quien no tiene la clave ve las hojas como puro azar. Quien la tiene escribe la misma hoja en el mismo momento.</p></div><div class="prose"><p>Un <b>cifrado de flujo</b> (<i>stream cipher</i>) hace exactamente eso. Un <b>generador pseudoaleatorio</b> (<i>pseudorandom generator</i>, PRG; el <a href="02-seguridad-demostrable.html">capítulo 2</a> lo define) toma una clave <span class="math">K</span> y un número de uso único, el <b>nonce</b> (<i>number used once</i>), y produce una cadena de bytes de la longitud que se pida, el <b>flujo de clave</b> (<i>keystream</i>). El cifrado es el <b>XOR</b> (<i>exclusive or</i>, o exclusivo: suma bit a bit sin acarreo, <code>⊕</code>) del mensaje con ese flujo:</p><div class="math-display">c = m \oplus G(K, \text{nonce}) \qquad\qquad m = c \oplus G(K, \text{nonce})</div><p>Descifrar es la misma operación, porque <span class="math">a \oplus b \oplus b = a</span>. La figura lo muestra con el mensaje del curso y los primeros 16 bytes del flujo de ChaCha20 con la clave y el <i>nonce</i> de la práctica de este capítulo.</p></div><figure class="fig fig-flujo" id="03-diagrama-1"><div class="lienzo"><svg viewBox="0 0 900 470" style="min-width:760px" role="img" aria-label="Cifrado de flujo con el mensaje del curso. Alicia y Beto comparten una clave K de 32 bytes y un nonce. Un generador pseudoaleatorio (ChaCha20) produce de ahí un flujo de bytes, 01 23 b9 e1 1a fa 89 a6 a9 49 2b 62 f1 51 fa eb en los primeros 16. Alicia hace XOR del mensaje Paga $100 a Beto (50 61 67 61 20 24 31 30 30 20 61 20 42 65 74 6f) con ese flujo y obtiene el cifrado 51 42 de 80 3a de b8 96 99 69 4a 42 b3 34 8e 84, que es lo único que ve Eva. Beto genera el mismo flujo con la misma clave y el mismo nonce, hace XOR del cifrado con él y recupera el mensaje." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f31-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f31-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f31-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f31-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker></defs>
+<text x="20" y="24" class="t t-xs t-b" text-anchor="start" style="fill:var(--accent)">ALICIA</text>
+<text x="20" y="244" class="t t-xs t-b" text-anchor="start" style="fill:var(--warm)">EVA ESCUCHA EL CANAL</text>
+<text x="20" y="300" class="t t-xs t-b" text-anchor="start" style="fill:var(--good)">BETO</text>
+<rect x="20" y="40" width="150" height="56" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="95" y="62" class="t t-s t-b" text-anchor="middle" style="fill:var(--accent)">clave K (32 bytes)</text>
+<text x="95" y="80" class="t t-s" text-anchor="middle" style="fill:var(--accent)">+ nonce (12 bytes)</text>
+<line x1="170" y1="68" x2="205" y2="68" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#f31-a)"/>
+<rect x="205" y="40" width="160" height="56" rx="6" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.5"/>
+<text x="285" y="62" class="t t-s t-b" text-anchor="middle">generador</text>
+<text x="285" y="80" class="t t-s" text-anchor="middle">pseudoaleatorio</text>
+<line x1="365" y1="68" x2="392" y2="68" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#f31-a)"/>
+<text x="400" y="36" class="t t-xs t-b" text-anchor="start" style="fill:var(--accent)">flujo de clave (keystream)</text>
+<rect x="400" y="40" width="28" height="38" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="414.0" y="63.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">01</text>
+<rect x="430" y="40" width="28" height="38" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="444.0" y="63.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">23</text>
+<rect x="460" y="40" width="28" height="38" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="474.0" y="63.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">b9</text>
+<rect x="490" y="40" width="28" height="38" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="504.0" y="63.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">e1</text>
+<rect x="520" y="40" width="28" height="38" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="534.0" y="63.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">1a</text>
+<rect x="550" y="40" width="28" height="38" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="564.0" y="63.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">fa</text>
+<rect x="580" y="40" width="28" height="38" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="594.0" y="63.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">89</text>
+<rect x="610" y="40" width="28" height="38" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="624.0" y="63.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">a6</text>
+<rect x="640" y="40" width="28" height="38" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="654.0" y="63.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">a9</text>
+<rect x="670" y="40" width="28" height="38" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="684.0" y="63.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">49</text>
+<rect x="700" y="40" width="28" height="38" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="714.0" y="63.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">2b</text>
+<rect x="730" y="40" width="28" height="38" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="744.0" y="63.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">62</text>
+<rect x="760" y="40" width="28" height="38" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="774.0" y="63.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">f1</text>
+<rect x="790" y="40" width="28" height="38" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="804.0" y="63.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">51</text>
+<rect x="820" y="40" width="28" height="38" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="834.0" y="63.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">fa</text>
+<rect x="850" y="40" width="28" height="38" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="864.0" y="63.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">eb</text>
+<text x="392" y="112" class="t t-s" text-anchor="end">mensaje</text>
+<text x="392" y="126" class="t t-s" text-anchor="end" style="fill:var(--muted)">(16 bytes)</text>
+<rect x="400" y="94" width="28" height="38" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="414.0" y="111.0" class="t t-s t-mono" text-anchor="middle">50</text>
+<text x="414.0" y="124.0" class="t t-xs t-m" text-anchor="middle">P</text>
+<rect x="430" y="94" width="28" height="38" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="444.0" y="111.0" class="t t-s t-mono" text-anchor="middle">61</text>
+<text x="444.0" y="124.0" class="t t-xs t-m" text-anchor="middle">a</text>
+<rect x="460" y="94" width="28" height="38" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="474.0" y="111.0" class="t t-s t-mono" text-anchor="middle">67</text>
+<text x="474.0" y="124.0" class="t t-xs t-m" text-anchor="middle">g</text>
+<rect x="490" y="94" width="28" height="38" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="504.0" y="111.0" class="t t-s t-mono" text-anchor="middle">61</text>
+<text x="504.0" y="124.0" class="t t-xs t-m" text-anchor="middle">a</text>
+<rect x="520" y="94" width="28" height="38" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="534.0" y="111.0" class="t t-s t-mono" text-anchor="middle">20</text>
+<text x="534.0" y="124.0" class="t t-xs t-m" text-anchor="middle">␣</text>
+<rect x="550" y="94" width="28" height="38" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="564.0" y="111.0" class="t t-s t-mono" text-anchor="middle">24</text>
+<text x="564.0" y="124.0" class="t t-xs t-m" text-anchor="middle">$</text>
+<rect x="580" y="94" width="28" height="38" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="594.0" y="111.0" class="t t-s t-mono" text-anchor="middle">31</text>
+<text x="594.0" y="124.0" class="t t-xs t-m" text-anchor="middle">1</text>
+<rect x="610" y="94" width="28" height="38" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="624.0" y="111.0" class="t t-s t-mono" text-anchor="middle">30</text>
+<text x="624.0" y="124.0" class="t t-xs t-m" text-anchor="middle">0</text>
+<rect x="640" y="94" width="28" height="38" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="654.0" y="111.0" class="t t-s t-mono" text-anchor="middle">30</text>
+<text x="654.0" y="124.0" class="t t-xs t-m" text-anchor="middle">0</text>
+<rect x="670" y="94" width="28" height="38" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="684.0" y="111.0" class="t t-s t-mono" text-anchor="middle">20</text>
+<text x="684.0" y="124.0" class="t t-xs t-m" text-anchor="middle">␣</text>
+<rect x="700" y="94" width="28" height="38" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="714.0" y="111.0" class="t t-s t-mono" text-anchor="middle">61</text>
+<text x="714.0" y="124.0" class="t t-xs t-m" text-anchor="middle">a</text>
+<rect x="730" y="94" width="28" height="38" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="744.0" y="111.0" class="t t-s t-mono" text-anchor="middle">20</text>
+<text x="744.0" y="124.0" class="t t-xs t-m" text-anchor="middle">␣</text>
+<rect x="760" y="94" width="28" height="38" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="774.0" y="111.0" class="t t-s t-mono" text-anchor="middle">42</text>
+<text x="774.0" y="124.0" class="t t-xs t-m" text-anchor="middle">B</text>
+<rect x="790" y="94" width="28" height="38" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="804.0" y="111.0" class="t t-s t-mono" text-anchor="middle">65</text>
+<text x="804.0" y="124.0" class="t t-xs t-m" text-anchor="middle">e</text>
+<rect x="820" y="94" width="28" height="38" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="834.0" y="111.0" class="t t-s t-mono" text-anchor="middle">74</text>
+<text x="834.0" y="124.0" class="t t-xs t-m" text-anchor="middle">t</text>
+<rect x="850" y="94" width="28" height="38" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="864.0" y="111.0" class="t t-s t-mono" text-anchor="middle">6f</text>
+<text x="864.0" y="124.0" class="t t-xs t-m" text-anchor="middle">o</text>
+<circle cx="376" cy="85" r="11" style="fill:var(--card);stroke:var(--line);stroke-width:1.5"/>
+<text x="376" y="90" class="t t-s t-b" text-anchor="middle" style="fill:var(--ink)">⊕</text>
+<line x1="400" y1="136" x2="878" y2="136" style="stroke:var(--line);stroke-width:1.2"/>
+<text x="392" y="168" class="t t-s t-b" text-anchor="end">cifrado</text>
+<rect x="400" y="142" width="28" height="38" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="414.0" y="165.0" class="t t-s t-mono" text-anchor="middle">51</text>
+<rect x="430" y="142" width="28" height="38" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="444.0" y="165.0" class="t t-s t-mono" text-anchor="middle">42</text>
+<rect x="460" y="142" width="28" height="38" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="474.0" y="165.0" class="t t-s t-mono" text-anchor="middle">de</text>
+<rect x="490" y="142" width="28" height="38" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="504.0" y="165.0" class="t t-s t-mono" text-anchor="middle">80</text>
+<rect x="520" y="142" width="28" height="38" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="534.0" y="165.0" class="t t-s t-mono" text-anchor="middle">3a</text>
+<rect x="550" y="142" width="28" height="38" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="564.0" y="165.0" class="t t-s t-mono" text-anchor="middle">de</text>
+<rect x="580" y="142" width="28" height="38" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="594.0" y="165.0" class="t t-s t-mono" text-anchor="middle">b8</text>
+<rect x="610" y="142" width="28" height="38" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="624.0" y="165.0" class="t t-s t-mono" text-anchor="middle">96</text>
+<rect x="640" y="142" width="28" height="38" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="654.0" y="165.0" class="t t-s t-mono" text-anchor="middle">99</text>
+<rect x="670" y="142" width="28" height="38" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="684.0" y="165.0" class="t t-s t-mono" text-anchor="middle">69</text>
+<rect x="700" y="142" width="28" height="38" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="714.0" y="165.0" class="t t-s t-mono" text-anchor="middle">4a</text>
+<rect x="730" y="142" width="28" height="38" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="744.0" y="165.0" class="t t-s t-mono" text-anchor="middle">42</text>
+<rect x="760" y="142" width="28" height="38" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="774.0" y="165.0" class="t t-s t-mono" text-anchor="middle">b3</text>
+<rect x="790" y="142" width="28" height="38" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="804.0" y="165.0" class="t t-s t-mono" text-anchor="middle">34</text>
+<rect x="820" y="142" width="28" height="38" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="834.0" y="165.0" class="t t-s t-mono" text-anchor="middle">8e</text>
+<rect x="850" y="142" width="28" height="38" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="864.0" y="165.0" class="t t-s t-mono" text-anchor="middle">84</text>
+<rect x="394" y="196" width="490" height="64" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5;stroke-dasharray:5 4"/>
+<text x="638" y="222" class="t t-s t-b" text-anchor="middle" style="fill:var(--warm)">Eva ve solo esto: bytes que parecen azar</text>
+<text x="638" y="242" class="t t-s" text-anchor="middle" style="fill:var(--warm)">sin la clave no puede reconstruir el flujo</text>
+<line x1="640" y1="182" x2="640" y2="194" style="stroke:var(--warm);stroke-width:1.8" marker-end="url(#f31-w)"/>
+<line x1="640" y1="262" x2="640" y2="296" style="stroke:var(--good);stroke-width:1.8" marker-end="url(#f31-g)"/>
+<rect x="20" y="316" width="150" height="56" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="95" y="338" class="t t-s t-b" text-anchor="middle" style="fill:var(--good)">la misma clave K</text>
+<text x="95" y="356" class="t t-s" text-anchor="middle" style="fill:var(--good)">y el mismo nonce</text>
+<line x1="170" y1="344" x2="205" y2="344" style="stroke:var(--good);stroke-width:1.8" marker-end="url(#f31-g)"/>
+<rect x="205" y="316" width="160" height="56" rx="6" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.5"/>
+<text x="285" y="338" class="t t-s t-b" text-anchor="middle">el mismo generador</text>
+<text x="285" y="356" class="t t-s" text-anchor="middle">da el mismo flujo</text>
+<line x1="365" y1="344" x2="392" y2="344" style="stroke:var(--good);stroke-width:1.8" marker-end="url(#f31-g)"/>
+<rect x="400" y="306" width="28" height="34" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="414.0" y="327.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">01</text>
+<rect x="430" y="306" width="28" height="34" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="444.0" y="327.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">23</text>
+<rect x="460" y="306" width="28" height="34" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="474.0" y="327.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">b9</text>
+<rect x="490" y="306" width="28" height="34" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="504.0" y="327.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">e1</text>
+<rect x="520" y="306" width="28" height="34" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="534.0" y="327.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">1a</text>
+<rect x="550" y="306" width="28" height="34" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="564.0" y="327.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">fa</text>
+<rect x="580" y="306" width="28" height="34" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="594.0" y="327.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">89</text>
+<rect x="610" y="306" width="28" height="34" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="624.0" y="327.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">a6</text>
+<rect x="640" y="306" width="28" height="34" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="654.0" y="327.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">a9</text>
+<rect x="670" y="306" width="28" height="34" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="684.0" y="327.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">49</text>
+<rect x="700" y="306" width="28" height="34" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="714.0" y="327.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">2b</text>
+<rect x="730" y="306" width="28" height="34" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="744.0" y="327.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">62</text>
+<rect x="760" y="306" width="28" height="34" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="774.0" y="327.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">f1</text>
+<rect x="790" y="306" width="28" height="34" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="804.0" y="327.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">51</text>
+<rect x="820" y="306" width="28" height="34" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="834.0" y="327.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">fa</text>
+<rect x="850" y="306" width="28" height="34" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="864.0" y="327.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">eb</text>
+<circle cx="376" cy="350" r="11" style="fill:var(--card);stroke:var(--line);stroke-width:1.5"/>
+<text x="376" y="355" class="t t-s t-b" text-anchor="middle" style="fill:var(--ink)">⊕</text>
+<rect x="400" y="346" width="28" height="34" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="414.0" y="367.0" class="t t-s t-mono" text-anchor="middle">51</text>
+<rect x="430" y="346" width="28" height="34" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="444.0" y="367.0" class="t t-s t-mono" text-anchor="middle">42</text>
+<rect x="460" y="346" width="28" height="34" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="474.0" y="367.0" class="t t-s t-mono" text-anchor="middle">de</text>
+<rect x="490" y="346" width="28" height="34" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="504.0" y="367.0" class="t t-s t-mono" text-anchor="middle">80</text>
+<rect x="520" y="346" width="28" height="34" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="534.0" y="367.0" class="t t-s t-mono" text-anchor="middle">3a</text>
+<rect x="550" y="346" width="28" height="34" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="564.0" y="367.0" class="t t-s t-mono" text-anchor="middle">de</text>
+<rect x="580" y="346" width="28" height="34" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="594.0" y="367.0" class="t t-s t-mono" text-anchor="middle">b8</text>
+<rect x="610" y="346" width="28" height="34" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="624.0" y="367.0" class="t t-s t-mono" text-anchor="middle">96</text>
+<rect x="640" y="346" width="28" height="34" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="654.0" y="367.0" class="t t-s t-mono" text-anchor="middle">99</text>
+<rect x="670" y="346" width="28" height="34" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="684.0" y="367.0" class="t t-s t-mono" text-anchor="middle">69</text>
+<rect x="700" y="346" width="28" height="34" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="714.0" y="367.0" class="t t-s t-mono" text-anchor="middle">4a</text>
+<rect x="730" y="346" width="28" height="34" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="744.0" y="367.0" class="t t-s t-mono" text-anchor="middle">42</text>
+<rect x="760" y="346" width="28" height="34" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="774.0" y="367.0" class="t t-s t-mono" text-anchor="middle">b3</text>
+<rect x="790" y="346" width="28" height="34" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="804.0" y="367.0" class="t t-s t-mono" text-anchor="middle">34</text>
+<rect x="820" y="346" width="28" height="34" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="834.0" y="367.0" class="t t-s t-mono" text-anchor="middle">8e</text>
+<rect x="850" y="346" width="28" height="34" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="864.0" y="367.0" class="t t-s t-mono" text-anchor="middle">84</text>
+<line x1="400" y1="384" x2="878" y2="384" style="stroke:var(--line);stroke-width:1.2"/>
+<text x="392" y="418" class="t t-s t-b" text-anchor="end">mensaje</text>
+<rect x="400" y="390" width="28" height="38" rx="4" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="414.0" y="407.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--good)">50</text>
+<text x="414.0" y="420.0" class="t t-xs t-m" text-anchor="middle">P</text>
+<rect x="430" y="390" width="28" height="38" rx="4" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="444.0" y="407.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--good)">61</text>
+<text x="444.0" y="420.0" class="t t-xs t-m" text-anchor="middle">a</text>
+<rect x="460" y="390" width="28" height="38" rx="4" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="474.0" y="407.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--good)">67</text>
+<text x="474.0" y="420.0" class="t t-xs t-m" text-anchor="middle">g</text>
+<rect x="490" y="390" width="28" height="38" rx="4" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="504.0" y="407.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--good)">61</text>
+<text x="504.0" y="420.0" class="t t-xs t-m" text-anchor="middle">a</text>
+<rect x="520" y="390" width="28" height="38" rx="4" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="534.0" y="407.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--good)">20</text>
+<text x="534.0" y="420.0" class="t t-xs t-m" text-anchor="middle">␣</text>
+<rect x="550" y="390" width="28" height="38" rx="4" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="564.0" y="407.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--good)">24</text>
+<text x="564.0" y="420.0" class="t t-xs t-m" text-anchor="middle">$</text>
+<rect x="580" y="390" width="28" height="38" rx="4" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="594.0" y="407.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--good)">31</text>
+<text x="594.0" y="420.0" class="t t-xs t-m" text-anchor="middle">1</text>
+<rect x="610" y="390" width="28" height="38" rx="4" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="624.0" y="407.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--good)">30</text>
+<text x="624.0" y="420.0" class="t t-xs t-m" text-anchor="middle">0</text>
+<rect x="640" y="390" width="28" height="38" rx="4" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="654.0" y="407.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--good)">30</text>
+<text x="654.0" y="420.0" class="t t-xs t-m" text-anchor="middle">0</text>
+<rect x="670" y="390" width="28" height="38" rx="4" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="684.0" y="407.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--good)">20</text>
+<text x="684.0" y="420.0" class="t t-xs t-m" text-anchor="middle">␣</text>
+<rect x="700" y="390" width="28" height="38" rx="4" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="714.0" y="407.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--good)">61</text>
+<text x="714.0" y="420.0" class="t t-xs t-m" text-anchor="middle">a</text>
+<rect x="730" y="390" width="28" height="38" rx="4" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="744.0" y="407.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--good)">20</text>
+<text x="744.0" y="420.0" class="t t-xs t-m" text-anchor="middle">␣</text>
+<rect x="760" y="390" width="28" height="38" rx="4" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="774.0" y="407.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--good)">42</text>
+<text x="774.0" y="420.0" class="t t-xs t-m" text-anchor="middle">B</text>
+<rect x="790" y="390" width="28" height="38" rx="4" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="804.0" y="407.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--good)">65</text>
+<text x="804.0" y="420.0" class="t t-xs t-m" text-anchor="middle">e</text>
+<rect x="820" y="390" width="28" height="38" rx="4" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="834.0" y="407.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--good)">74</text>
+<text x="834.0" y="420.0" class="t t-xs t-m" text-anchor="middle">t</text>
+<rect x="850" y="390" width="28" height="38" rx="4" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="864.0" y="407.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--good)">6f</text>
+<text x="864.0" y="420.0" class="t t-xs t-m" text-anchor="middle">o</text>
+<text x="20" y="458" class="t t-xs" text-anchor="start" style="fill:var(--muted)">El mismo XOR cifra y descifra, porque a XOR b XOR b = a. El generador no reutiliza nunca la misma pareja (clave, nonce).</text>
+</svg></div><figcaption><b>Un cifrado de flujo, de punta a punta.</b> Arriba, Alicia: una clave de 32 bytes y un <i>nonce</i> entran al generador y sale el flujo de clave (primera fila, en azul). Su mensaje <code>Paga $100 a Beto</code> en hexadecimal (segunda fila, con cada carácter debajo) se combina con XOR byte a byte con el flujo y produce el cifrado (tercera fila). En el centro, Eva ve solo esa tercera fila. Abajo, Beto, con la misma clave y el mismo <i>nonce</i>, genera el mismo flujo, hace XOR con el cifrado y recupera el mensaje. Cada byte se lee de arriba abajo: <code>50 ⊕ 01 = 51</code>, <code>61 ⊕ 23 = 42</code>, y así.</figcaption></figure><div class="prose"><p>Tres propiedades salen de esa construcción, y las tres reaparecen en los capítulos siguientes:</p><ul><li><b>El cifrado mide lo mismo que el mensaje.</b> No hay relleno: 16 bytes entran, 16 salen.</li><li><b>Cada bit del mensaje se cifra por separado.</b> Si Malorie cambia un bit del cifrado, cambia <i>ese mismo</i> bit del mensaje descifrado. Un cifrado de flujo <b>no autentica</b>: es <b>maleable</b> (<i>malleable</i>). El <a href="04-modos-de-operacion.html">capítulo 4</a> convierte <code>$100</code> en <code>$900</code> sin conocer la clave, y el <a href="05-hash-y-mac.html">capítulo 5</a> lo arregla con un <b>MAC</b> (<i>message authentication code</i>, código de autenticación de mensaje).</li><li><b>La pareja (clave, <i>nonce</i>) no se puede repetir.</b> Si dos mensajes se cifran con el mismo flujo, <span class="math">c_1 \oplus c_2 = m_1 \oplus m_2</span> y la clave desaparece de la cuenta. Es el error de «usar dos veces la libreta» del laboratorio del capítulo 2.</li></ul><p>La seguridad de este diseño es, formalmente, la del <a href="02-seguridad-demostrable.html">capítulo 2</a>: si <span class="math">G</span> es un PRG, lo que sale es indistinguible del azar para un adversario eficiente que no conoce <span class="math">K</span>. En la práctica nadie demuestra que ChaCha20 sea un PRG; se cree, porque nadie ha encontrado cómo distinguirlo del azar en años de intentarlo (un <b>supuesto de dureza</b> del tipo que el capítulo 2 describe).</p><p>El oficio ha pasado por malos generadores. RC4, de Ron Rivest (1987), fue durante décadas el cifrado de flujo más usado, en el protocolo <b>WEP</b> (<i>Wired Equivalent Privacy</i>, privacidad equivalente a la cableada) del Wi-Fi y en TLS (<i>Transport Layer Security</i>, el protocolo del candado). Sus sesgos estadísticos permitieron romper WEP en minutos (Fluhrer, Mantin y Shamir, 2001) y el <b>RFC</b> 7465 (<i>Request for Comments</i>, la serie de estándares de Internet; 2015) lo prohibió en TLS. La lección: el flujo debe ser tan limpio que ninguna estadística lo delate.</p></div></section>
+<section><h2>ChaCha20: suma, rotación y XOR</h2><div class="prose"><p>ChaCha20 es un cifrado de flujo diseñado por Daniel J. Bernstein en 2008 como refinamiento de Salsa20 (2005). Está especificado en el <a href="https://www.rfc-editor.org/rfc/rfc8439" target="_blank" rel="noopener">RFC 8439</a> (2018, que reemplaza al <a href="https://www.rfc-editor.org/rfc/rfc7539" target="_blank" rel="noopener">RFC 7539</a> de 2015), y es uno de los cifrados de TLS 1.3, de <b>SSH</b> (<i>Secure Shell</i>, acceso remoto seguro), de WireGuard y del generador de números aleatorios de Linux. Su fuerza está en lo poco que usa: tres operaciones sobre palabras de 32 bits, ni una tabla.</p><ul><li><b>Suma módulo <span class="math">2^{32}</span></b> (<code>+</code>): mezcla con acarreo, y el acarreo es lo que no es lineal.</li><li><b>XOR</b> (<code>⊕</code>): combina sin acarreo.</li><li><b>Rotación</b> (<code>≪ n</code>, <i>rotate left</i>): mueve los bits de una palabra en círculo para que lleguen a otras posiciones.</li></ul><p>A esa familia (suma, rotación, XOR) se le llama <b>ARX</b> (<i>add-rotate-xor</i>). El estado de ChaCha20 son 16 palabras de 32 bits, 64 bytes, ordenadas en una matriz de 4×4: cuatro constantes fijas (las letras de «expand 32-byte k»), los 256 bits de la clave, un contador de bloque de 32 bits y un <i>nonce</i> de 96 bits.</p></div><figure class="fig fig-esquema" id="03-diagrama-2"><div class="lienzo"><svg viewBox="0 0 900 500" style="min-width:760px" role="img" aria-label="ChaCha20. A la izquierda, el estado de 16 palabras de 32 bits en una matriz de 4 por 4: cuatro constantes (las letras de expand 32-byte k), ocho palabras de la clave, un contador y tres palabras del nonce. Una ronda aplica el cuarto de ronda a las cuatro columnas y la siguiente a las cuatro diagonales, y se repite diez veces, veinte rondas en total. A la derecha, el cuarto de ronda sobre las palabras a, b, c, d: seis pasos de suma, XOR y rotación, doce operaciones en total. Con a igual a 11111111, b igual a 01020304, c igual a 9b8d6f43 y d igual a 01234567, el cuarto de ronda da ea2a92f4, cb1cf8ce, 4581472e y 5881c4bb, el ejemplo del RFC 8439. Al final se suma el estado inicial y salen 64 bytes de flujo de clave." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f32-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f32-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f32-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f32-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker></defs>
+<text x="20" y="24" class="t t-xs t-b" text-anchor="start">EL ESTADO: 16 PALABRAS DE 32 BITS</text>
+<rect x="20" y="38" width="92" height="40" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="66.0" y="56.0" class="t t-s t-mono" text-anchor="middle">61707865</text>
+<text x="66.0" y="69.0" class="t t-xs t-m" text-anchor="middle">0</text>
+<rect x="116" y="38" width="92" height="40" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="162.0" y="56.0" class="t t-s t-mono" text-anchor="middle">3320646e</text>
+<text x="162.0" y="69.0" class="t t-xs t-m" text-anchor="middle">1</text>
+<rect x="212" y="38" width="92" height="40" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="258.0" y="56.0" class="t t-s t-mono" text-anchor="middle">79622d32</text>
+<text x="258.0" y="69.0" class="t t-xs t-m" text-anchor="middle">2</text>
+<rect x="308" y="38" width="92" height="40" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="354.0" y="56.0" class="t t-s t-mono" text-anchor="middle">6b206574</text>
+<text x="354.0" y="69.0" class="t t-xs t-m" text-anchor="middle">3</text>
+<rect x="20" y="84" width="92" height="40" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="66.0" y="102.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">clave 0</text>
+<text x="66.0" y="115.0" class="t t-xs t-m" text-anchor="middle">4</text>
+<rect x="116" y="84" width="92" height="40" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="162.0" y="102.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">clave 1</text>
+<text x="162.0" y="115.0" class="t t-xs t-m" text-anchor="middle">5</text>
+<rect x="212" y="84" width="92" height="40" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="258.0" y="102.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">clave 2</text>
+<text x="258.0" y="115.0" class="t t-xs t-m" text-anchor="middle">6</text>
+<rect x="308" y="84" width="92" height="40" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="354.0" y="102.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">clave 3</text>
+<text x="354.0" y="115.0" class="t t-xs t-m" text-anchor="middle">7</text>
+<rect x="20" y="130" width="92" height="40" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="66.0" y="148.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">clave 4</text>
+<text x="66.0" y="161.0" class="t t-xs t-m" text-anchor="middle">8</text>
+<rect x="116" y="130" width="92" height="40" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="162.0" y="148.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">clave 5</text>
+<text x="162.0" y="161.0" class="t t-xs t-m" text-anchor="middle">9</text>
+<rect x="212" y="130" width="92" height="40" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="258.0" y="148.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">clave 6</text>
+<text x="258.0" y="161.0" class="t t-xs t-m" text-anchor="middle">10</text>
+<rect x="308" y="130" width="92" height="40" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="354.0" y="148.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">clave 7</text>
+<text x="354.0" y="161.0" class="t t-xs t-m" text-anchor="middle">11</text>
+<rect x="20" y="176" width="92" height="40" rx="4" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="66.0" y="194.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--good)">contador</text>
+<text x="66.0" y="207.0" class="t t-xs t-m" text-anchor="middle">12</text>
+<rect x="116" y="176" width="92" height="40" rx="4" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="162.0" y="194.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--good)">nonce 0</text>
+<text x="162.0" y="207.0" class="t t-xs t-m" text-anchor="middle">13</text>
+<rect x="212" y="176" width="92" height="40" rx="4" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="258.0" y="194.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--good)">nonce 1</text>
+<text x="258.0" y="207.0" class="t t-xs t-m" text-anchor="middle">14</text>
+<rect x="308" y="176" width="92" height="40" rx="4" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="354.0" y="194.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--good)">nonce 2</text>
+<text x="354.0" y="207.0" class="t t-xs t-m" text-anchor="middle">15</text>
+<text x="20" y="236" class="t t-xs" text-anchor="start" style="fill:var(--muted)">constantes: «expand 32-byte k» en ASCII</text>
+<text x="20" y="252" class="t t-xs" text-anchor="start" style="fill:var(--muted)">azul: clave de 256 bits · verde: contador de 32 bits y nonce de 96 bits</text>
+<rect x="20" y="270" width="392" height="104" rx="6" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.5"/>
+<text x="34" y="292" class="t t-s t-b" text-anchor="start">Una vuelta del bucle = dos rondas</text>
+<text x="34" y="312" class="t t-xs" text-anchor="start" style="fill:var(--accent)">ronda de columnas:  (0,4,8,12) (1,5,9,13) (2,6,10,14) (3,7,11,15)</text>
+<text x="34" y="330" class="t t-xs" text-anchor="start" style="fill:var(--good)">ronda de diagonales: (0,5,10,15) (1,6,11,12) (2,7,8,13) (3,4,9,14)</text>
+<text x="34" y="350" class="t t-xs" text-anchor="start">10 vueltas = 20 rondas = 80 cuartos de ronda</text>
+<text x="34" y="366" class="t t-xs" text-anchor="start">al final: salida = estado final + estado inicial (mod 2³²)</text>
+<rect x="20" y="388" width="392" height="98" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="34" y="410" class="t t-s t-b" text-anchor="start" style="fill:var(--accent)">Ejemplo del cuarto de ronda (RFC 8439, §2.1.1)</text>
+<text x="34" y="430" class="t t-xs t-mono" text-anchor="start">entra   a=11111111 b=01020304 c=9b8d6f43 d=01234567</text>
+<text x="34" y="450" class="t t-xs t-mono" text-anchor="start">sale     a=ea2a92f4 b=cb1cf8ce c=4581472e d=5881c4bb</text>
+<text x="34" y="472" class="t t-xs" text-anchor="start" style="fill:var(--muted)">Sin tablas: solo suma, XOR y rotación (ARX).</text>
+<text x="440" y="24" class="t t-xs t-b" text-anchor="start">EL CUARTO DE RONDA SOBRE (a, b, c, d)</text>
+<text x="520" y="46" class="t t t-b" text-anchor="middle" style="fill:var(--accent)">a</text>
+<line x1="520" y1="54" x2="520" y2="478" style="stroke:var(--line);stroke-width:1.5"/>
+<text x="600" y="46" class="t t t-b" text-anchor="middle" style="fill:var(--accent)">b</text>
+<line x1="600" y1="54" x2="600" y2="478" style="stroke:var(--line);stroke-width:1.5"/>
+<text x="680" y="46" class="t t t-b" text-anchor="middle" style="fill:var(--accent)">c</text>
+<line x1="680" y1="54" x2="680" y2="478" style="stroke:var(--line);stroke-width:1.5"/>
+<text x="760" y="46" class="t t t-b" text-anchor="middle" style="fill:var(--accent)">d</text>
+<line x1="760" y1="54" x2="760" y2="478" style="stroke:var(--line);stroke-width:1.5"/>
+<line x1="600" y1="78" x2="508" y2="78" style="stroke:var(--muted);stroke-width:1.4" marker-end="url(#f32-m)"/>
+<circle cx="520" cy="78" r="13" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="520" y="83" class="t t-s t-b" text-anchor="middle" style="fill:var(--good)">+</text>
+<text x="810" y="82" class="t t-xs t-mono" text-anchor="start">a ← a + b</text>
+<line x1="520" y1="112" x2="772" y2="112" style="stroke:var(--muted);stroke-width:1.4" marker-end="url(#f32-m)"/>
+<circle cx="760" cy="112" r="13" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="760" y="117" class="t t-s t-b" text-anchor="middle" style="fill:var(--warm)">⊕</text>
+<text x="810" y="116" class="t t-xs t-mono" text-anchor="start">d ← d ⊕ a</text>
+<circle cx="760" cy="146" r="18" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="760" y="151" class="t t-s t-b" text-anchor="middle" style="fill:var(--accent)">≪16</text>
+<text x="810" y="150" class="t t-xs t-mono" text-anchor="start">d ← d ≪ 16</text>
+<line x1="760" y1="180" x2="668" y2="180" style="stroke:var(--muted);stroke-width:1.4" marker-end="url(#f32-m)"/>
+<circle cx="680" cy="180" r="13" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="680" y="185" class="t t-s t-b" text-anchor="middle" style="fill:var(--good)">+</text>
+<text x="810" y="184" class="t t-xs t-mono" text-anchor="start">c ← c + d</text>
+<line x1="680" y1="214" x2="588" y2="214" style="stroke:var(--muted);stroke-width:1.4" marker-end="url(#f32-m)"/>
+<circle cx="600" cy="214" r="13" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="600" y="219" class="t t-s t-b" text-anchor="middle" style="fill:var(--warm)">⊕</text>
+<text x="810" y="218" class="t t-xs t-mono" text-anchor="start">b ← b ⊕ c</text>
+<circle cx="600" cy="248" r="18" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="600" y="253" class="t t-s t-b" text-anchor="middle" style="fill:var(--accent)">≪12</text>
+<text x="810" y="252" class="t t-xs t-mono" text-anchor="start">b ← b ≪ 12</text>
+<line x1="600" y1="282" x2="508" y2="282" style="stroke:var(--muted);stroke-width:1.4" marker-end="url(#f32-m)"/>
+<circle cx="520" cy="282" r="13" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="520" y="287" class="t t-s t-b" text-anchor="middle" style="fill:var(--good)">+</text>
+<text x="810" y="286" class="t t-xs t-mono" text-anchor="start">a ← a + b</text>
+<line x1="520" y1="316" x2="772" y2="316" style="stroke:var(--muted);stroke-width:1.4" marker-end="url(#f32-m)"/>
+<circle cx="760" cy="316" r="13" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="760" y="321" class="t t-s t-b" text-anchor="middle" style="fill:var(--warm)">⊕</text>
+<text x="810" y="320" class="t t-xs t-mono" text-anchor="start">d ← d ⊕ a</text>
+<circle cx="760" cy="350" r="18" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="760" y="355" class="t t-s t-b" text-anchor="middle" style="fill:var(--accent)">≪8</text>
+<text x="810" y="354" class="t t-xs t-mono" text-anchor="start">d ← d ≪ 8</text>
+<line x1="760" y1="384" x2="668" y2="384" style="stroke:var(--muted);stroke-width:1.4" marker-end="url(#f32-m)"/>
+<circle cx="680" cy="384" r="13" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="680" y="389" class="t t-s t-b" text-anchor="middle" style="fill:var(--good)">+</text>
+<text x="810" y="388" class="t t-xs t-mono" text-anchor="start">c ← c + d</text>
+<line x1="680" y1="418" x2="588" y2="418" style="stroke:var(--muted);stroke-width:1.4" marker-end="url(#f32-m)"/>
+<circle cx="600" cy="418" r="13" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="600" y="423" class="t t-s t-b" text-anchor="middle" style="fill:var(--warm)">⊕</text>
+<text x="810" y="422" class="t t-xs t-mono" text-anchor="start">b ← b ⊕ c</text>
+<circle cx="600" cy="452" r="18" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="600" y="457" class="t t-s t-b" text-anchor="middle" style="fill:var(--accent)">≪7</text>
+<text x="810" y="456" class="t t-xs t-mono" text-anchor="start">b ← b ≪ 7</text>
+</svg></div><figcaption><b>El estado y el cuarto de ronda de ChaCha20.</b> A la izquierda, la matriz de 4×4 palabras: la primera fila son constantes, las dos siguientes la clave, y la última el contador (en verde, índice 12) y el <i>nonce</i>. Debajo, las dos clases de ronda: sobre las cuatro columnas y sobre las cuatro diagonales, y el ejemplo del <a href="https://www.rfc-editor.org/rfc/rfc8439" target="_blank" rel="noopener">RFC 8439</a>. A la derecha, el cuarto de ronda (<i>quarter round</i>) sobre cuatro palabras <span class="math">a, b, c, d</span>: cada círculo es una operación (verde, suma; rojo, XOR; azul, rotación) y la flecha dice de qué palabra toma su otro operando.</figcaption></figure><div class="prose"><p>El <b>cuarto de ronda</b> (<i>quarter round</i>) transforma cuatro palabras <span class="math">(a, b, c, d)</span> con doce operaciones:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">a += b;  d ^= a;  d &lt;&lt;&lt;= 16;</span>
+<span class="ln">c += d;  b ^= c;  b &lt;&lt;&lt;= 12;</span>
+<span class="ln">a += b;  d ^= a;  d &lt;&lt;&lt;= 8;</span>
+<span class="ln">c += d;  b ^= c;  b &lt;&lt;&lt;= 7;</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>El <a href="https://www.rfc-editor.org/rfc/rfc8439" target="_blank" rel="noopener">RFC 8439</a> da un ejemplo que se puede comprobar a mano: con <code>a = 11111111</code>, <code>b = 01020304</code>, <code>c = 9b8d6f43</code> y <code>d = 01234567</code>, el cuarto de ronda deja <code>a = ea2a92f4</code>, <code>b = cb1cf8ce</code>, <code>c = 4581472e</code> y <code>d = 5881c4bb</code>.</p><p>Una <b>ronda</b> aplica el cuarto de ronda a las cuatro columnas de la matriz; la siguiente, a las cuatro diagonales. Así, en dos rondas todas las palabras han hablado con todas. ChaCha20 hace 10 vueltas de ese par: <b>20 rondas</b>, de ahí el nombre. Al final suma el estado inicial al estado mezclado (sin esa suma sería una permutación y se podría invertir hacia atrás), y los 64 bytes resultantes son un bloque del flujo de clave. Para el bloque siguiente se incrementa el contador y se repite; con un contador de 32 bits caben <span class="math">2^{32}</span> bloques, unos 256 GiB, por <i>nonce</i>.</p><p>El generador es una función <span class="math">f(K, \text{nonce}, i)</span> que da el bloque <span class="math">i</span> del flujo: se puede calcular cualquier bloque sin los anteriores, y varios en paralelo.</p><p><b>ChaCha20 frente a AES.</b> Con instrucciones de AES en el procesador (<b>AES-NI</b>, <i>AES New Instructions</i>, en x86; extensiones equivalentes en <b>ARM</b>, <i>Advanced RISC Machine</i>, la arquitectura de la mayoría de los teléfonos), AES es más rápido. En teléfonos baratos, relojes y microcontroladores sin esas instrucciones, ChaCha20 gana varias veces, y no tiene el problema de los canales laterales por tablas que se ve al final del capítulo.</p></div><div class="ml"><b>En la práctica</b><p>En 2014, Chrome y los servidores de Google empezaron a ofrecer ChaCha20-Poly1305 (con <b>Poly1305</b>, un código de autenticación de mensajes; <a href="05-hash-y-mac.html">capítulo 5</a>) para los teléfonos Android sin aceleración de AES: el sitio elige el cifrado según lo que el cliente anuncie, y el teléfono sin hardware de AES recibe ChaCha. Hoy TLS 1.3 incluye ambos entre sus cifrados. Por eso un diseñador no «elige un cifrado» para siempre: ofrece dos, y el protocolo negocia (el <a href="10-tls-13.html">capítulo 10</a> lo ve).</p></div><div class="practica"><div class="practica-title"><span class="tag">En la terminal</span><h3>Cifra y descifra <code>Paga $100 a Beto</code> con AES-256-CTR y con ChaCha20 en la terminal</h3></div><p>Vas a crear la carpeta <code>cripto</code> (la usarán los capítulos siguientes), guardar ahí el mensaje del curso, cifrarlo con dos cifrados de flujo, y comprobar que el cifrado mide lo mismo que el texto y que un bit cambiado en el cifrado cambia un bit en el descifrado. Necesitas OpenSSL 3. En Windows viene con Git for Windows (Git Bash lo tiene en el <code>PATH</code>; en PowerShell se añade la línea de abajo) o se instala con <code>winget install ShiningLight.OpenSSL.Light</code>. En macOS, el <code>openssl</code> del sistema es LibreSSL y le faltan opciones: instala <code>brew install openssl@3</code> y usa ese. En Linux sirve el de la distribución. Los comandos de OpenSSL de los capítulos siguientes dan por hecho que esto ya funciona.</p><div class="cmds"><div class="cmd-tabs" role="tablist" aria-label="Sistema operativo"><button type="button" role="tab" data-so="win">Windows</button><button type="button" role="tab" data-so="mac linux">macOS y Linux</button></div><div class="cmd-panel" role="tabpanel" data-so="win"><p class="cmd-nota">Windows (PowerShell)</p><div class="cmd-l"><code>New-Item -ItemType Directory -Force $HOME\cripto | Out-Null</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>Set-Location $HOME\cripto</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>$env:Path += ";C:\Program Files\Git\mingw64\bin"</code><button type="button" class="copiar">Copiar</button></div></div><div class="cmd-panel" role="tabpanel" data-so="mac linux"><div class="cmd-l"><code>mkdir -p ~/cripto</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>cd ~/cripto</code><button type="button" class="copiar">Copiar</button></div></div></div><p>Primero, el mensaje: tiene que ser <b>exactamente</b> <code>Paga $100 a Beto</code>, sin salto de línea al final (los editores y <code>echo</code> lo agregan, y el archivo mediría 17 bytes). Comprueba el tamaño.</p><div class="cmds"><div class="cmd-tabs" role="tablist" aria-label="Sistema operativo"><button type="button" role="tab" data-so="win">Windows</button><button type="button" role="tab" data-so="mac linux">macOS y Linux</button></div><div class="cmd-panel" role="tabpanel" data-so="win"><p class="cmd-nota">Windows (PowerShell)</p><div class="cmd-l"><code>[IO.File]::WriteAllText((Join-Path $PWD 'mensaje.txt'), 'Paga $100 a Beto')</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>(Get-Item mensaje.txt).Length</code><button type="button" class="copiar">Copiar</button></div></div><div class="cmd-panel" role="tabpanel" data-so="mac linux"><div class="cmd-l"><code>printf 'Paga $100 a Beto' &gt; mensaje.txt</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>wc -c mensaje.txt</code><button type="button" class="copiar">Copiar</button></div></div></div><p>Cifra con AES-256 en modo CTR (<i>counter</i>, contador; el <a href="04-modos-de-operacion.html">capítulo 4</a> lo explica y aquí se comporta como un cifrado de flujo) y con ChaCha20. Para que los resultados sean los mismos que los del libro se fijan a mano la clave (32 bytes: <code>00</code> a <code>1f</code>) y el <b>IV</b> (<i>initialization vector</i>, vector de inicialización; 16 bytes). En ChaCha20, OpenSSL toma esos 16 bytes como un contador de 4 bytes seguido del <i>nonce</i> de 12. Una clave así es solo para practicar: la de verdad sale de <code>openssl rand -hex 32</code>, y la pareja (clave, IV) no se repite jamás.</p><div class="cmds"><div class="cmd-panel" data-so="win mac linux"><div class="cmd-l"><code>openssl enc -aes-256-ctr -K 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f -iv 00000000000000000000000000000001 -in mensaje.txt -out mensaje.ctr</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>openssl enc -chacha20 -K 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f -iv 00000000000000000000000000000001 -in mensaje.txt -out mensaje.chacha</code><button type="button" class="copiar">Copiar</button></div></div></div><p>Mira los tamaños y los bytes:</p><div class="cmds"><div class="cmd-tabs" role="tablist" aria-label="Sistema operativo"><button type="button" role="tab" data-so="win">Windows</button><button type="button" role="tab" data-so="mac linux">macOS y Linux</button></div><div class="cmd-panel" role="tabpanel" data-so="win"><p class="cmd-nota">Windows (PowerShell)</p><div class="cmd-l"><code>(Get-Item mensaje.ctr).Length</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>Format-Hex mensaje.chacha</code><button type="button" class="copiar">Copiar</button></div></div><div class="cmd-panel" role="tabpanel" data-so="mac linux"><div class="cmd-l"><code>wc -c mensaje.ctr</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>xxd mensaje.chacha</code><button type="button" class="copiar">Copiar</button></div></div></div><ol class="steps"><li><span>Los dos archivos miden 16 bytes. El de ChaCha20 empieza por <code>5142de803adeb896…</code> (el de la figura 1) y el de AES-CTR por <code>a03c11cf6a9daed5…</code>.</span></li><li><span>Descifra: es el mismo comando con <code>-d</code>. Debe mostrarte <code>Paga $100 a Beto</code>.</span></li><li><span>Cambia un solo bit del cifrado (el menos significativo del primer byte) con Python, sin tocar nada más, y vuelve a descifrar.</span></li></ol><div class="cmds"><div class="cmd-panel" data-so="win mac linux"><div class="cmd-l"><code>openssl enc -d -aes-256-ctr -K 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f -iv 00000000000000000000000000000001 -in mensaje.ctr</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>python -c "d=bytearray(open('mensaje.ctr','rb').read());d[0]^=1;open('roto.ctr','wb').write(d)"</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>openssl enc -d -aes-256-ctr -K 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f -iv 00000000000000000000000000000001 -in roto.ctr</code><button type="button" class="copiar">Copiar</button></div></div></div><p>(En macOS y Linux, si <code>python</code> no existe, usa <code>python3</code>.)</p><p><b>Qué observar:</b> que el cifrado mide lo mismo que el texto (16 bytes, sin relleno ni cabecera) y que con un bit cambiado en el cifrado el descifrado sale <code>Qaga $100 a Beto</code>: solo cambió un bit (<code>P</code> es <code>0x50</code> y <code>Q</code> es <code>0x51</code>) y nada avisó del cambio. Un cifrado de flujo da secreto, no integridad: <code>openssl enc</code> no detecta el cambio. El <a href="04-modos-de-operacion.html">capítulo 4</a> lo aprovecha y el <a href="05-hash-y-mac.html">capítulo 5</a> lo cierra.</p></div></section>
+<section><h2>Redes de Feistel y DES: el estándar que cayó por su clave corta</h2><div class="prose"><p>Un cifrado de flujo tiene un detalle incómodo: cada bit del mensaje solo afecta al mismo bit del cifrado. Un <b>cifrado de bloque</b> (<i>block cipher</i>) hace lo contrario: toma un bloque de <span class="math">n</span> bits y una clave, y produce otro bloque de <span class="math">n</span> bits tal que <b>cada bit de la salida depende de todos los bits de la entrada y de la clave</b>. Para cada clave es una <b>permutación</b> (<i>permutation</i>) de los <span class="math">2^n</span> bloques posibles, y su seguridad se expresa como una <b>permutación pseudoaleatoria</b> (<i>pseudorandom permutation</i>, PRP): sin la clave, es indistinguible de una permutación elegida al azar (el <a href="02-seguridad-demostrable.html">capítulo 2</a> lo plantea como juego).</p><p>El problema es construirla: una tabla que dé la permutación de un bloque de 64 bits tendría <span class="math">2^{64}</span> entradas. La respuesta de Horst Feistel, en IBM a principios de los setenta, fue construir una permutación complicada repitiendo una operación sencilla. Una <b>red de Feistel</b> (<i>Feistel network</i>) parte el bloque en dos mitades, <span class="math">L</span> y <span class="math">R</span>, y en cada <b>ronda</b> (<i>round</i>) hace:</p><div class="math-display">L_i = R_{i-1} \qquad\qquad R_i = L_{i-1} \oplus F(R_{i-1}, k_i)</div><p>donde <span class="math">k_i</span> es la <b>subclave</b> (<i>round key</i>) de la ronda, derivada de la clave, y <span class="math">F</span> es la <b>función de ronda</b>, que puede ser cualquier cosa. La red <b>siempre es invertible, aunque <span class="math">F</span> no lo sea</b>. Despejando de las dos ecuaciones: <span class="math">R_{i-1} = L_i</span> y <span class="math">L_{i-1} = R_i \oplus F(L_i, k_i)</span>. Para descifrar se corre la misma red con las subclaves en orden inverso.</p></div><figure class="fig fig-esquema" id="03-diagrama-3"><div class="lienzo"><svg viewBox="0 0 900 480" style="min-width:760px" role="img" aria-label="Red de Feistel y DES. Una ronda recibe la mitad izquierda L y la derecha R: la nueva izquierda es R, y la nueva derecha es L XOR F(R, k), con k la subclave de la ronda. Para descifrar se usa la misma ronda con las subclaves en orden inverso, y F no necesita ser invertible. DES usa bloques de 64 bits, 16 rondas y una clave de 56 bits efectivos; su función F expande 32 bits a 48, suma la subclave, pasa por 8 cajas S de 6 a 4 bits y permuta. En 1998 la EFF construyó Deep Crack, que encontró una clave DES en 56 horas." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f33-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f33-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f33-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f33-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker></defs>
+<text x="20" y="24" class="t t-xs t-b" text-anchor="start">UNA RONDA DE FEISTEL</text>
+<rect x="30" y="40" width="150" height="34" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="105.0" y="61.0" class="t t-s t-mono" text-anchor="middle">L₍ᵢ₋₁₎</text>
+<rect x="215" y="40" width="170" height="34" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="300.0" y="61.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">R₍ᵢ₋₁₎</text>
+<line x1="300" y1="74" x2="300" y2="104" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#f33-a)"/>
+<rect x="245" y="104" width="110" height="40" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="300" y="129" class="t t-s t-b" text-anchor="middle" style="fill:var(--good)">F( · , kᵢ)</text>
+<text x="376" y="108" class="t t-xs" text-anchor="start" style="fill:var(--muted)">subclave kᵢ</text>
+<line x1="436" y1="124" x2="357" y2="124" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#f33-m)"/>
+<line x1="300" y1="144" x2="300" y2="176" style="stroke:var(--good);stroke-width:1.8" marker-end="url(#f33-g)"/>
+<circle cx="300" cy="190" r="12" style="fill:var(--card);stroke:var(--line);stroke-width:1.5"/>
+<text x="300" y="195" class="t t-s t-b" text-anchor="middle" style="fill:var(--ink)">⊕</text>
+<line x1="105" y1="74" x2="105" y2="190" style="stroke:var(--muted);stroke-width:1.8"/>
+<line x1="105" y1="190" x2="286" y2="190" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#f33-m)"/>
+<line x1="300" y1="202" x2="300" y2="262" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#f33-m)"/>
+<line x1="385" y1="57" x2="446" y2="57" style="stroke:var(--accent);stroke-width:1.8"/>
+<line x1="446" y1="57" x2="446" y2="232" style="stroke:var(--accent);stroke-width:1.8"/>
+<line x1="446" y1="232" x2="105" y2="232" style="stroke:var(--accent);stroke-width:1.8"/>
+<line x1="105" y1="232" x2="105" y2="262" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#f33-a)"/>
+<rect x="30" y="266" width="150" height="34" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="105.0" y="287.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">L₍ᵢ₎ = R₍ᵢ₋₁₎</text>
+<rect x="215" y="266" width="170" height="34" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="300.0" y="287.0" class="t t-s t-mono" text-anchor="middle">R₍ᵢ₎ = L ⊕ F(R, k)</text>
+<text x="20" y="330" class="t t-s t-b" text-anchor="start">Para volver atrás:</text>
+<text x="20" y="348" class="t t-s t-mono" text-anchor="start">L₍ᵢ₋₁₎ = R₍ᵢ₎ ⊕ F(L₍ᵢ₎, kᵢ)</text>
+<text x="20" y="366" class="t t-s" text-anchor="start" style="fill:var(--muted)">F se calcula hacia adelante, nunca se invierte.</text>
+<text x="20" y="392" class="t t-s t-b" text-anchor="start" style="fill:var(--good)">Descifrar = cifrar con k₁₆, k₁₅ … k₁</text>
+<text x="20" y="410" class="t t-s" text-anchor="start" style="fill:var(--muted)">(y con las dos mitades intercambiadas al final).</text>
+<rect x="470" y="30" width="410" height="232" rx="6" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.5"/>
+<text x="486" y="54" class="t t-s t-b" text-anchor="start" style="fill:var(--accent)">DES (FIPS 46, 1977)</text>
+<text x="486" y="76" class="t t-xs" text-anchor="start" style="fill:var(--muted)">bloque</text>
+<text x="600" y="76" class="t t-s" text-anchor="start">64 bits</text>
+<text x="486" y="97" class="t t-xs" text-anchor="start" style="fill:var(--muted)">clave</text>
+<text x="600" y="97" class="t t-s" text-anchor="start">64 bits, 8 de paridad: 56 efectivos</text>
+<text x="486" y="118" class="t t-xs" text-anchor="start" style="fill:var(--muted)">rondas</text>
+<text x="600" y="118" class="t t-s" text-anchor="start">16, de Feistel</text>
+<text x="486" y="139" class="t t-xs" text-anchor="start" style="fill:var(--muted)">función F</text>
+<text x="600" y="139" class="t t-s" text-anchor="start">expande 32 → 48 bits (E)</text>
+<text x="486" y="160" class="t t-xs" text-anchor="start" style="fill:var(--muted)"></text>
+<text x="600" y="160" class="t t-s" text-anchor="start">suma la subclave de 48 bits</text>
+<text x="486" y="181" class="t t-xs" text-anchor="start" style="fill:var(--muted)"></text>
+<text x="600" y="181" class="t t-s" text-anchor="start">8 cajas S, de 6 a 4 bits</text>
+<text x="486" y="202" class="t t-xs" text-anchor="start" style="fill:var(--muted)"></text>
+<text x="600" y="202" class="t t-s" text-anchor="start">permutación P de 32 bits</text>
+<text x="486" y="223" class="t t-xs" text-anchor="start" style="fill:var(--muted)">espacio de claves</text>
+<text x="600" y="223" class="t t-s" text-anchor="start">2⁵⁶ ≈ 7,2 × 10¹⁶</text>
+<text x="486" y="250" class="t t-xs" text-anchor="start" style="fill:var(--muted)">Origen: Lucifer, de IBM, a partir de las ideas de Horst Feistel.</text>
+<rect x="470" y="278" width="410" height="190" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="486" y="302" class="t t-s t-b" text-anchor="start" style="fill:var(--warm)">Por qué cayó: la clave, no el diseño</text>
+<text x="486" y="326" class="t t-s" text-anchor="start">1998 · EFF «Deep Crack»: menos de 250.000 USD,</text>
+<text x="486" y="344" class="t t-s" text-anchor="start">unos 90.000 millones de claves por segundo,</text>
+<text x="486" y="362" class="t t-s" text-anchor="start">una clave del reto de RSA en 56 horas.</text>
+<text x="486" y="386" class="t t-s" text-anchor="start">1999 · con distributed.net: 22 h 15 min.</text>
+<text x="486" y="412" class="t t-s" text-anchor="start" style="fill:var(--muted)">Respuesta: 3DES (tres pasadas, 112 bits de</text>
+<text x="486" y="430" class="t t-s" text-anchor="start" style="fill:var(--muted)">seguridad) y después AES, con un bloque de 128.</text>
+<text x="486" y="452" class="t t-s" text-anchor="start" style="fill:var(--muted)">Los 64 bits de bloque también le pesan (Sweet32).</text>
+</svg></div><figcaption><b>Una ronda de Feistel y lo que fue DES.</b> A la izquierda, una ronda: <span class="math">R_{i-1}</span> baja a la función <span class="math">F</span> junto con la subclave <span class="math">k_i</span>; el resultado se combina con XOR con <span class="math">L_{i-1}</span> y da la nueva mitad derecha; <span class="math">R_{i-1}</span> pasa, cruzada, a ser la nueva mitad izquierda. Abajo, la fórmula que invierte la ronda sin invertir <span class="math">F</span>. A la derecha, la ficha de DES (bloque de 64 bits, 56 bits efectivos de clave, 16 rondas) y la historia de su ruptura: una máquina de la EFF en 1998 y la ayuda de una red voluntaria en 1999.</figcaption></figure><div class="prose"><p><b>DES</b> (<i>Data Encryption Standard</i>, estándar de cifrado de datos) es una red de Feistel de 16 rondas, publicada como estándar federal de Estados Unidos en 1977 (<b>FIPS</b> 46: <i>Federal Information Processing Standards</i>, estándares federales de procesamiento de información). Su bloque es de 64 bits y su clave de 64, de los cuales 8 son de paridad: <b>56 bits efectivos</b>, <span class="math">2^{56} \approx 7{,}2 \times 10^{16}</span> claves. Su función <span class="math">F</span> expande los 32 bits de <span class="math">R</span> a 48, les suma la subclave de 48 bits con XOR, los pasa por ocho <b>cajas S</b> (<i>S-boxes</i>, tablas de 6 bits de entrada y 4 de salida, la única parte no lineal) y finalmente permuta los 32 bits resultantes. Nació de Lucifer, un diseño de IBM; su clave se acortó al estandarizarlo, y las decisiones del <b>NIST</b> (<i>National Institute of Standards and Technology</i>, instituto de estándares de Estados Unidos; entonces <b>NBS</b>, <i>National Bureau of Standards</i>) y de la <b>NSA</b> (<i>National Security Agency</i>, agencia de seguridad nacional) siguen discutiéndose.</p><p>DES no cayó por un defecto de diseño, sino por su <b>clave corta</b>. En 1998, la <i>Electronic Frontier Foundation</i> (EFF) construyó <b>Deep Crack</b>, una máquina de menos de 250.000 dólares con chips hechos a la medida que probaba unos 90.000 millones de claves por segundo y encontró la de un reto público de RSA (<i>Rivest-Shamir-Adleman</i>, <a href="07-rsa.html">capítulo 7</a>) en 56 horas; en enero de 1999, junto con las computadoras voluntarias de la red distributed.net, bajó a poco más de 22 horas. La respuesta provisional fue <b>3DES</b> (cifrar tres veces con DES, que no llega a 168 bits de seguridad sino a unos 112 por un ataque de encuentro en el medio), y la definitiva, AES. Además, el bloque de 64 bits de DES y 3DES permite el ataque de cumpleaños <b>Sweet32</b> (2016) tras unos <span class="math">2^{32}</span> bloques cifrados, unos 32 GiB con la misma clave. El NIST retiró 3DES para cifrar a fines de 2023.</p><p>Mira cómo se arma y se deshace una red de Feistel, con un bloque de 8 bytes y una función <span class="math">F</span> que puedes romper a propósito.</p></div><div class="lab" id="03-lab-1"><div class="lab-title"><span class="tag">Laboratorio</span><h3>Una red de Feistel de juguete: arma las rondas y comprueba que se descifra con las mismas piezas en orden inverso</h3></div><p class="hint">Parte de «Paga $10» y la clave «clave-ab» con 4 rondas: el descifrado devuelve el bloque original. Elige «R AND k» (una F que no es invertible) y comprueba que sigue descifrando bien. Cambia el orden de las subclaves a «el mismo que al cifrar» y mira cómo el descifrado falla. Baja a 1 o 2 rondas y mira en la gráfica de abajo cuántos bits cambian si alteras un bit del bloque: con pocas rondas casi ninguno; con 4 o más, cerca de la mitad. Elige «F = 0» y comprueba que se descifra pero que no hay difusión.</p><style>
+[id="03-lab-1"] .cr3l1-caja{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px;min-width:0}
+[id="03-lab-1"] .cr3l1-rot{font:700 .7rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin:0 0 6px}
+[id="03-lab-1"] .cr3l1-pan{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:12px;align-items:start}
+[id="03-lab-1"] .cr3l1-sc{overflow-x:auto}
+[id="03-lab-1"] .cr3l1-tbl{width:100%;font:500 .76rem var(--f-mono);border-collapse:collapse}
+[id="03-lab-1"] .cr3l1-tbl th,[id="03-lab-1"] .cr3l1-tbl td{padding:2px 6px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+[id="03-lab-1"] .cr3l1-tbl tr.v td{background:var(--good-soft)}
+[id="03-lab-1"] .cr3l1-tbl tr.n td{background:var(--warm-soft)}
+[id="03-lab-1"] .cr3l1-tbl tr.s td{color:var(--muted)}
+[id="03-lab-1"] .cr3l1-in{font:500 .9rem var(--f-mono);padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);width:100%;box-sizing:border-box}
+[id="03-lab-1"] .cr3l1-svg{width:100%;height:auto;display:block;min-width:520px}
+</style>
+<div class="opciones">
+  <label>Bloque de 8 bytes (64 bits)
+    <input class="cr3l1-in" id="cr3l1-pt" value="Paga $10" maxlength="8" spellcheck="false">
+  </label>
+  <label>Clave de 8 caracteres
+    <input class="cr3l1-in" id="cr3l1-k" value="clave-ab" maxlength="8" spellcheck="false">
+  </label>
+  <label>Función de ronda F
+    <select id="cr3l1-f">
+      <option value="mezcla" selected>Mezcla (multiplicar, rotar, desplazar)</option>
+      <option value="and">F(R, k) = R AND k (no es invertible)</option>
+      <option value="cero">F(R, k) = 0 (no hace nada)</option>
+    </select>
+  </label>
+  <label>Orden de las subclaves al descifrar
+    <select id="cr3l1-ord"><option value="inv" selected>Inverso: de la última a la primera</option><option value="igual">El mismo que al cifrar (error)</option></select>
+  </label>
+</div>
+<div class="ctl"><label for="cr3l1-n">Número de rondas</label><output id="cr3l1-no">4</output>
+  <input type="range" id="cr3l1-n" min="1" max="16" step="1" value="4"></div>
+<div class="btns" role="group" aria-label="Control">
+  <button type="button" class="primary" id="cr3l1-mas">Una ronda más</button>
+  <button type="button" id="cr3l1-rs">Reiniciar</button>
+</div>
+<div class="cr3l1-pan">
+  <div class="cr3l1-caja"><span class="cr3l1-rot">Cifrar: (L, R) → (R, L XOR F(R, k))</span><div class="cr3l1-sc"><table class="cr3l1-tbl" id="cr3l1-te"></table></div></div>
+  <div class="cr3l1-caja"><span class="cr3l1-rot">Descifrar: el mismo cálculo con las subclaves al revés</span><div class="cr3l1-sc"><table class="cr3l1-tbl" id="cr3l1-td"></table></div></div>
+</div>
+<div class="cr3l1-caja"><span class="cr3l1-rot">Bits distintos del cifrado (de 64) si cambias el primer bit del bloque, según las rondas</span>
+  <div class="cr3l1-sc"><svg class="cr3l1-svg" id="cr3l1-g" viewBox="0 0 660 170" role="img" aria-label="Barras con los bits que cambian en el cifrado al cambiar un bit del bloque, para de 1 a 16 rondas; la línea punteada marca 32"></svg></div>
+</div>
+<div class="readout texto" id="cr3l1-out" aria-live="polite"><span>Cargando…</span></div>
+<p class="hint">La red es de juguete: bloque de 64 bits en dos mitades de 32, subclaves tomadas de la clave rotándola y una función F inventada. Sirve para ver la estructura de DES, no para proteger nada. Las filas verdes del descifrado son las mismas mitades que aparecieron al cifrar, en orden inverso y con L y R intercambiadas.</p></div></section>
+<section><h2>Redes de sustitución y permutación</h2><div class="prose"><p>DES quedó chico, y el concurso que lo reemplazó (el del NIST, de 1997 a 2000) eligió una familia distinta. Una <b>red de sustitución y permutación</b> (<i>substitution-permutation network</i>, SPN) no deja la mitad del bloque quieta en cada ronda: toca todo el bloque. Cada ronda tiene tres capas:</p><ol class="steps"><li><span><b>Mezcla de clave:</b> XOR del estado con la subclave de la ronda.</span></li><li><span><b>Sustitución:</b> el estado se reparte en trozos pequeños y cada uno se reemplaza con una <b>caja S</b> (<i>S-box</i>), una tabla no lineal que debe ser <b>biyectiva</b> (para que se pueda descifrar).</span></li><li><span><b>Permutación (o mezcla lineal):</b> los bits o bytes se reordenan y combinan para que cada caja S de la ronda siguiente reciba salidas de varias cajas anteriores.</span></li></ol><p>Shannon, en su artículo de 1949, ya había pedido dos cosas de un buen cifrado, y las dos capas se corresponden con ellas. La <b>confusión</b> (<i>confusion</i>) esconde la relación entre la clave y el cifrado: la hace la caja S, con una función no lineal. La <b>difusión</b> (<i>diffusion</i>) reparte la influencia de cada bit de entrada por toda la salida: la hace la permutación. Ninguna de las dos sirve sola. Sin difusión, cada trozo del bloque se cifra por separado; sin confusión, todo es una función lineal que se resuelve como un sistema de ecuaciones (el <a href="01-cifrados-clasicos.html">capítulo 1</a> presentó las dos ideas).</p></div><figure class="fig fig-flujo" id="03-diagrama-4"><div class="lienzo"><svg viewBox="0 0 900 520" style="min-width:760px" role="img" aria-label="Red de sustitución y permutación de juguete con bloque de 16 bits y tres rondas. Cada ronda suma la subclave con XOR, pasa los 16 bits por cuatro cajas S de 4 bits (confusión) y los reordena con una permutación de bits (difusión). Un solo bit cambiado a la entrada, en rojo, afecta a una caja S en la primera ronda, a las cuatro en la segunda y a todo el bloque desde la tercera. AES es una red de este tipo con bytes en lugar de bits." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f34-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f34-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f34-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f34-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker></defs>
+<text x="20" y="24" class="t t-xs t-b" text-anchor="start">UNA RED DE SUSTITUCIÓN Y PERMUTACIÓN DE 16 BITS (JUGUETE)</text>
+<text x="20" y="38" class="t t-xs" text-anchor="start" style="fill:var(--muted)">entrada</text>
+<rect x="30" y="44" width="20" height="22" rx="4" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2"/>
+<text x="40.0" y="59.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--warm)">1</text>
+<rect x="58" y="44" width="20" height="22" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="68.0" y="59.0" class="t t-s t-mono" text-anchor="middle">0</text>
+<rect x="86" y="44" width="20" height="22" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="96.0" y="59.0" class="t t-s t-mono" text-anchor="middle">0</text>
+<rect x="114" y="44" width="20" height="22" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="124.0" y="59.0" class="t t-s t-mono" text-anchor="middle">0</text>
+<rect x="142" y="44" width="20" height="22" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="152.0" y="59.0" class="t t-s t-mono" text-anchor="middle">0</text>
+<rect x="170" y="44" width="20" height="22" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="180.0" y="59.0" class="t t-s t-mono" text-anchor="middle">0</text>
+<rect x="198" y="44" width="20" height="22" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="208.0" y="59.0" class="t t-s t-mono" text-anchor="middle">0</text>
+<rect x="226" y="44" width="20" height="22" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="236.0" y="59.0" class="t t-s t-mono" text-anchor="middle">0</text>
+<rect x="254" y="44" width="20" height="22" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="264.0" y="59.0" class="t t-s t-mono" text-anchor="middle">0</text>
+<rect x="282" y="44" width="20" height="22" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="292.0" y="59.0" class="t t-s t-mono" text-anchor="middle">0</text>
+<rect x="310" y="44" width="20" height="22" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="320.0" y="59.0" class="t t-s t-mono" text-anchor="middle">0</text>
+<rect x="338" y="44" width="20" height="22" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="348.0" y="59.0" class="t t-s t-mono" text-anchor="middle">0</text>
+<rect x="366" y="44" width="20" height="22" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="376.0" y="59.0" class="t t-s t-mono" text-anchor="middle">0</text>
+<rect x="394" y="44" width="20" height="22" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="404.0" y="59.0" class="t t-s t-mono" text-anchor="middle">0</text>
+<rect x="422" y="44" width="20" height="22" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="432.0" y="59.0" class="t t-s t-mono" text-anchor="middle">0</text>
+<rect x="450" y="44" width="20" height="22" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="460.0" y="59.0" class="t t-s t-mono" text-anchor="middle">0</text>
+<line x1="30" y1="88" x2="470" y2="88" style="stroke:var(--line);stroke-width:0.1"/>
+<line x1="40" y1="66" x2="40" y2="84" style="stroke:var(--warm);stroke-width:1.8"/>
+<line x1="68" y1="66" x2="68" y2="84" style="stroke:var(--muted);stroke-width:1.8"/>
+<line x1="96" y1="66" x2="96" y2="84" style="stroke:var(--muted);stroke-width:1.8"/>
+<line x1="124" y1="66" x2="124" y2="84" style="stroke:var(--muted);stroke-width:1.8"/>
+<line x1="152" y1="66" x2="152" y2="84" style="stroke:var(--muted);stroke-width:1.8"/>
+<line x1="180" y1="66" x2="180" y2="84" style="stroke:var(--muted);stroke-width:1.8"/>
+<line x1="208" y1="66" x2="208" y2="84" style="stroke:var(--muted);stroke-width:1.8"/>
+<line x1="236" y1="66" x2="236" y2="84" style="stroke:var(--muted);stroke-width:1.8"/>
+<line x1="264" y1="66" x2="264" y2="84" style="stroke:var(--muted);stroke-width:1.8"/>
+<line x1="292" y1="66" x2="292" y2="84" style="stroke:var(--muted);stroke-width:1.8"/>
+<line x1="320" y1="66" x2="320" y2="84" style="stroke:var(--muted);stroke-width:1.8"/>
+<line x1="348" y1="66" x2="348" y2="84" style="stroke:var(--muted);stroke-width:1.8"/>
+<line x1="376" y1="66" x2="376" y2="84" style="stroke:var(--muted);stroke-width:1.8"/>
+<line x1="404" y1="66" x2="404" y2="84" style="stroke:var(--muted);stroke-width:1.8"/>
+<line x1="432" y1="66" x2="432" y2="84" style="stroke:var(--muted);stroke-width:1.8"/>
+<line x1="460" y1="66" x2="460" y2="84" style="stroke:var(--muted);stroke-width:1.8"/>
+<text x="482" y="88" class="t t-s t-mono" text-anchor="start" style="fill:var(--muted)">⊕ K1</text>
+<rect x="28" y="96" width="108" height="28" rx="4" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2"/>
+<text x="82.0" y="114" class="t t-s t-b" text-anchor="middle" style="fill:var(--warm)">S1</text>
+<rect x="140" y="96" width="108" height="28" rx="4" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="194.0" y="114" class="t t-s t-b" text-anchor="middle" style="fill:var(--good)">S2</text>
+<rect x="252" y="96" width="108" height="28" rx="4" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="306.0" y="114" class="t t-s t-b" text-anchor="middle" style="fill:var(--good)">S3</text>
+<rect x="364" y="96" width="108" height="28" rx="4" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="418.0" y="114" class="t t-s t-b" text-anchor="middle" style="fill:var(--good)">S4</text>
+<line x1="40" y1="92" x2="40" y2="96" style="stroke:var(--warm);stroke-width:1.2"/>
+<line x1="68" y1="92" x2="68" y2="96" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="96" y1="92" x2="96" y2="96" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="124" y1="92" x2="124" y2="96" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="152" y1="92" x2="152" y2="96" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="180" y1="92" x2="180" y2="96" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="208" y1="92" x2="208" y2="96" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="236" y1="92" x2="236" y2="96" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="264" y1="92" x2="264" y2="96" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="292" y1="92" x2="292" y2="96" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="320" y1="92" x2="320" y2="96" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="348" y1="92" x2="348" y2="96" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="376" y1="92" x2="376" y2="96" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="404" y1="92" x2="404" y2="96" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="432" y1="92" x2="432" y2="96" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="460" y1="92" x2="460" y2="96" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="40" y1="124" x2="40" y2="158" style="stroke:var(--warm);stroke-width:1.2"/>
+<line x1="68" y1="124" x2="152" y2="158" style="stroke:var(--warm);stroke-width:1.2"/>
+<line x1="96" y1="124" x2="264" y2="158" style="stroke:var(--warm);stroke-width:1.2"/>
+<line x1="124" y1="124" x2="376" y2="158" style="stroke:var(--warm);stroke-width:1.2"/>
+<line x1="152" y1="124" x2="68" y2="158" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="180" y1="124" x2="180" y2="158" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="208" y1="124" x2="292" y2="158" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="236" y1="124" x2="404" y2="158" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="264" y1="124" x2="96" y2="158" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="292" y1="124" x2="208" y2="158" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="320" y1="124" x2="320" y2="158" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="348" y1="124" x2="432" y2="158" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="376" y1="124" x2="124" y2="158" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="404" y1="124" x2="236" y2="158" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="432" y1="124" x2="348" y2="158" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="460" y1="124" x2="460" y2="158" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="30" y1="186" x2="470" y2="186" style="stroke:var(--line);stroke-width:0.1"/>
+<line x1="40" y1="164" x2="40" y2="182" style="stroke:var(--warm);stroke-width:1.8"/>
+<line x1="68" y1="164" x2="68" y2="182" style="stroke:var(--muted);stroke-width:1.8"/>
+<line x1="96" y1="164" x2="96" y2="182" style="stroke:var(--muted);stroke-width:1.8"/>
+<line x1="124" y1="164" x2="124" y2="182" style="stroke:var(--muted);stroke-width:1.8"/>
+<line x1="152" y1="164" x2="152" y2="182" style="stroke:var(--warm);stroke-width:1.8"/>
+<line x1="180" y1="164" x2="180" y2="182" style="stroke:var(--muted);stroke-width:1.8"/>
+<line x1="208" y1="164" x2="208" y2="182" style="stroke:var(--muted);stroke-width:1.8"/>
+<line x1="236" y1="164" x2="236" y2="182" style="stroke:var(--muted);stroke-width:1.8"/>
+<line x1="264" y1="164" x2="264" y2="182" style="stroke:var(--warm);stroke-width:1.8"/>
+<line x1="292" y1="164" x2="292" y2="182" style="stroke:var(--muted);stroke-width:1.8"/>
+<line x1="320" y1="164" x2="320" y2="182" style="stroke:var(--muted);stroke-width:1.8"/>
+<line x1="348" y1="164" x2="348" y2="182" style="stroke:var(--muted);stroke-width:1.8"/>
+<line x1="376" y1="164" x2="376" y2="182" style="stroke:var(--warm);stroke-width:1.8"/>
+<line x1="404" y1="164" x2="404" y2="182" style="stroke:var(--muted);stroke-width:1.8"/>
+<line x1="432" y1="164" x2="432" y2="182" style="stroke:var(--muted);stroke-width:1.8"/>
+<line x1="460" y1="164" x2="460" y2="182" style="stroke:var(--muted);stroke-width:1.8"/>
+<text x="482" y="186" class="t t-s t-mono" text-anchor="start" style="fill:var(--muted)">⊕ K2</text>
+<rect x="28" y="194" width="108" height="28" rx="4" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2"/>
+<text x="82.0" y="212" class="t t-s t-b" text-anchor="middle" style="fill:var(--warm)">S1</text>
+<rect x="140" y="194" width="108" height="28" rx="4" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2"/>
+<text x="194.0" y="212" class="t t-s t-b" text-anchor="middle" style="fill:var(--warm)">S2</text>
+<rect x="252" y="194" width="108" height="28" rx="4" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2"/>
+<text x="306.0" y="212" class="t t-s t-b" text-anchor="middle" style="fill:var(--warm)">S3</text>
+<rect x="364" y="194" width="108" height="28" rx="4" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2"/>
+<text x="418.0" y="212" class="t t-s t-b" text-anchor="middle" style="fill:var(--warm)">S4</text>
+<line x1="40" y1="190" x2="40" y2="194" style="stroke:var(--warm);stroke-width:1.2"/>
+<line x1="68" y1="190" x2="68" y2="194" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="96" y1="190" x2="96" y2="194" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="124" y1="190" x2="124" y2="194" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="152" y1="190" x2="152" y2="194" style="stroke:var(--warm);stroke-width:1.2"/>
+<line x1="180" y1="190" x2="180" y2="194" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="208" y1="190" x2="208" y2="194" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="236" y1="190" x2="236" y2="194" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="264" y1="190" x2="264" y2="194" style="stroke:var(--warm);stroke-width:1.2"/>
+<line x1="292" y1="190" x2="292" y2="194" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="320" y1="190" x2="320" y2="194" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="348" y1="190" x2="348" y2="194" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="376" y1="190" x2="376" y2="194" style="stroke:var(--warm);stroke-width:1.2"/>
+<line x1="404" y1="190" x2="404" y2="194" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="432" y1="190" x2="432" y2="194" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="460" y1="190" x2="460" y2="194" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="40" y1="222" x2="40" y2="256" style="stroke:var(--warm);stroke-width:1.2"/>
+<line x1="68" y1="222" x2="152" y2="256" style="stroke:var(--warm);stroke-width:1.2"/>
+<line x1="96" y1="222" x2="264" y2="256" style="stroke:var(--warm);stroke-width:1.2"/>
+<line x1="124" y1="222" x2="376" y2="256" style="stroke:var(--warm);stroke-width:1.2"/>
+<line x1="152" y1="222" x2="68" y2="256" style="stroke:var(--warm);stroke-width:1.2"/>
+<line x1="180" y1="222" x2="180" y2="256" style="stroke:var(--warm);stroke-width:1.2"/>
+<line x1="208" y1="222" x2="292" y2="256" style="stroke:var(--warm);stroke-width:1.2"/>
+<line x1="236" y1="222" x2="404" y2="256" style="stroke:var(--warm);stroke-width:1.2"/>
+<line x1="264" y1="222" x2="96" y2="256" style="stroke:var(--warm);stroke-width:1.2"/>
+<line x1="292" y1="222" x2="208" y2="256" style="stroke:var(--warm);stroke-width:1.2"/>
+<line x1="320" y1="222" x2="320" y2="256" style="stroke:var(--warm);stroke-width:1.2"/>
+<line x1="348" y1="222" x2="432" y2="256" style="stroke:var(--warm);stroke-width:1.2"/>
+<line x1="376" y1="222" x2="124" y2="256" style="stroke:var(--warm);stroke-width:1.2"/>
+<line x1="404" y1="222" x2="236" y2="256" style="stroke:var(--warm);stroke-width:1.2"/>
+<line x1="432" y1="222" x2="348" y2="256" style="stroke:var(--warm);stroke-width:1.2"/>
+<line x1="460" y1="222" x2="460" y2="256" style="stroke:var(--warm);stroke-width:1.2"/>
+<line x1="30" y1="284" x2="470" y2="284" style="stroke:var(--line);stroke-width:0.1"/>
+<line x1="40" y1="262" x2="40" y2="280" style="stroke:var(--warm);stroke-width:1.8"/>
+<line x1="68" y1="262" x2="68" y2="280" style="stroke:var(--warm);stroke-width:1.8"/>
+<line x1="96" y1="262" x2="96" y2="280" style="stroke:var(--warm);stroke-width:1.8"/>
+<line x1="124" y1="262" x2="124" y2="280" style="stroke:var(--warm);stroke-width:1.8"/>
+<line x1="152" y1="262" x2="152" y2="280" style="stroke:var(--warm);stroke-width:1.8"/>
+<line x1="180" y1="262" x2="180" y2="280" style="stroke:var(--warm);stroke-width:1.8"/>
+<line x1="208" y1="262" x2="208" y2="280" style="stroke:var(--warm);stroke-width:1.8"/>
+<line x1="236" y1="262" x2="236" y2="280" style="stroke:var(--warm);stroke-width:1.8"/>
+<line x1="264" y1="262" x2="264" y2="280" style="stroke:var(--warm);stroke-width:1.8"/>
+<line x1="292" y1="262" x2="292" y2="280" style="stroke:var(--warm);stroke-width:1.8"/>
+<line x1="320" y1="262" x2="320" y2="280" style="stroke:var(--warm);stroke-width:1.8"/>
+<line x1="348" y1="262" x2="348" y2="280" style="stroke:var(--warm);stroke-width:1.8"/>
+<line x1="376" y1="262" x2="376" y2="280" style="stroke:var(--warm);stroke-width:1.8"/>
+<line x1="404" y1="262" x2="404" y2="280" style="stroke:var(--warm);stroke-width:1.8"/>
+<line x1="432" y1="262" x2="432" y2="280" style="stroke:var(--warm);stroke-width:1.8"/>
+<line x1="460" y1="262" x2="460" y2="280" style="stroke:var(--warm);stroke-width:1.8"/>
+<text x="482" y="284" class="t t-s t-mono" text-anchor="start" style="fill:var(--muted)">⊕ K3</text>
+<rect x="28" y="292" width="108" height="28" rx="4" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2"/>
+<text x="82.0" y="310" class="t t-s t-b" text-anchor="middle" style="fill:var(--warm)">S1</text>
+<rect x="140" y="292" width="108" height="28" rx="4" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2"/>
+<text x="194.0" y="310" class="t t-s t-b" text-anchor="middle" style="fill:var(--warm)">S2</text>
+<rect x="252" y="292" width="108" height="28" rx="4" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2"/>
+<text x="306.0" y="310" class="t t-s t-b" text-anchor="middle" style="fill:var(--warm)">S3</text>
+<rect x="364" y="292" width="108" height="28" rx="4" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2"/>
+<text x="418.0" y="310" class="t t-s t-b" text-anchor="middle" style="fill:var(--warm)">S4</text>
+<line x1="40" y1="288" x2="40" y2="292" style="stroke:var(--warm);stroke-width:1.2"/>
+<line x1="68" y1="288" x2="68" y2="292" style="stroke:var(--warm);stroke-width:1.2"/>
+<line x1="96" y1="288" x2="96" y2="292" style="stroke:var(--warm);stroke-width:1.2"/>
+<line x1="124" y1="288" x2="124" y2="292" style="stroke:var(--warm);stroke-width:1.2"/>
+<line x1="152" y1="288" x2="152" y2="292" style="stroke:var(--warm);stroke-width:1.2"/>
+<line x1="180" y1="288" x2="180" y2="292" style="stroke:var(--warm);stroke-width:1.2"/>
+<line x1="208" y1="288" x2="208" y2="292" style="stroke:var(--warm);stroke-width:1.2"/>
+<line x1="236" y1="288" x2="236" y2="292" style="stroke:var(--warm);stroke-width:1.2"/>
+<line x1="264" y1="288" x2="264" y2="292" style="stroke:var(--warm);stroke-width:1.2"/>
+<line x1="292" y1="288" x2="292" y2="292" style="stroke:var(--warm);stroke-width:1.2"/>
+<line x1="320" y1="288" x2="320" y2="292" style="stroke:var(--warm);stroke-width:1.2"/>
+<line x1="348" y1="288" x2="348" y2="292" style="stroke:var(--warm);stroke-width:1.2"/>
+<line x1="376" y1="288" x2="376" y2="292" style="stroke:var(--warm);stroke-width:1.2"/>
+<line x1="404" y1="288" x2="404" y2="292" style="stroke:var(--warm);stroke-width:1.2"/>
+<line x1="432" y1="288" x2="432" y2="292" style="stroke:var(--warm);stroke-width:1.2"/>
+<line x1="460" y1="288" x2="460" y2="292" style="stroke:var(--warm);stroke-width:1.2"/>
+<line x1="40" y1="320" x2="40" y2="334" style="stroke:var(--warm);stroke-width:1.2"/>
+<line x1="68" y1="320" x2="68" y2="334" style="stroke:var(--warm);stroke-width:1.2"/>
+<line x1="96" y1="320" x2="96" y2="334" style="stroke:var(--warm);stroke-width:1.2"/>
+<line x1="124" y1="320" x2="124" y2="334" style="stroke:var(--warm);stroke-width:1.2"/>
+<line x1="152" y1="320" x2="152" y2="334" style="stroke:var(--warm);stroke-width:1.2"/>
+<line x1="180" y1="320" x2="180" y2="334" style="stroke:var(--warm);stroke-width:1.2"/>
+<line x1="208" y1="320" x2="208" y2="334" style="stroke:var(--warm);stroke-width:1.2"/>
+<line x1="236" y1="320" x2="236" y2="334" style="stroke:var(--warm);stroke-width:1.2"/>
+<line x1="264" y1="320" x2="264" y2="334" style="stroke:var(--warm);stroke-width:1.2"/>
+<line x1="292" y1="320" x2="292" y2="334" style="stroke:var(--warm);stroke-width:1.2"/>
+<line x1="320" y1="320" x2="320" y2="334" style="stroke:var(--warm);stroke-width:1.2"/>
+<line x1="348" y1="320" x2="348" y2="334" style="stroke:var(--warm);stroke-width:1.2"/>
+<line x1="376" y1="320" x2="376" y2="334" style="stroke:var(--warm);stroke-width:1.2"/>
+<line x1="404" y1="320" x2="404" y2="334" style="stroke:var(--warm);stroke-width:1.2"/>
+<line x1="432" y1="320" x2="432" y2="334" style="stroke:var(--warm);stroke-width:1.2"/>
+<line x1="460" y1="320" x2="460" y2="334" style="stroke:var(--warm);stroke-width:1.2"/>
+<text x="20" y="348" class="t t-xs t-b" text-anchor="start" style="fill:var(--warm)">salida: los 16 bits pueden haber cambiado</text>
+<rect x="560" y="40" width="320" height="130" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="576" y="62" class="t t-s t-b" text-anchor="start" style="fill:var(--good)">Cajas S: confusión</text>
+<text x="576" y="82" class="t t-xs" text-anchor="start">Reemplazan cada grupo de bits por otro</text>
+<text x="576" y="98" class="t t-xs" text-anchor="start">con una tabla no lineal. Deben ser</text>
+<text x="576" y="114" class="t t-xs" text-anchor="start">biyectivas para poder descifrar.</text>
+<text x="576" y="138" class="t t-xs" text-anchor="start">Rompen toda relación lineal entre la</text>
+<text x="576" y="154" class="t t-xs" text-anchor="start">clave y el cifrado.</text>
+<rect x="560" y="186" width="320" height="118" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="576" y="208" class="t t-s t-b" text-anchor="start" style="fill:var(--accent)">Permutación: difusión</text>
+<text x="576" y="228" class="t t-xs" text-anchor="start">Reparte los bits de cada caja S entre</text>
+<text x="576" y="244" class="t t-xs" text-anchor="start">cajas distintas de la ronda siguiente.</text>
+<text x="576" y="268" class="t t-xs" text-anchor="start">Aquí: el bit i va a la posición 4·(i mod 4)</text>
+<text x="576" y="284" class="t t-xs" text-anchor="start">+ ⌊i/4⌋, una transposición de la tabla 4 × 4.</text>
+<rect x="560" y="320" width="320" height="174" rx="6" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.5"/>
+<text x="576" y="342" class="t t-s t-b" text-anchor="start">Feistel o SPN</text>
+<text x="576" y="362" class="t t-xs" text-anchor="start">Feistel: toca media pieza por ronda; F no</text>
+<text x="576" y="378" class="t t-xs" text-anchor="start">necesita invertirse (DES).</text>
+<text x="576" y="400" class="t t-xs" text-anchor="start">SPN: toca toda la pieza por ronda; cada</text>
+<text x="576" y="416" class="t t-xs" text-anchor="start">capa debe ser invertible; se descifra con</text>
+<text x="576" y="432" class="t t-xs" text-anchor="start">las capas inversas en orden contrario (AES).</text>
+<text x="576" y="456" class="t t-xs" text-anchor="start" style="fill:var(--muted)">Ambas repiten pocas operaciones simples</text>
+<text x="576" y="472" class="t t-xs" text-anchor="start" style="fill:var(--muted)">muchas veces: eso es lo que se analiza.</text>
+</svg></div><figcaption><b>Una red de sustitución y permutación de 16 bits, tres rondas (juguete).</b> De arriba abajo, cada ronda hace XOR con una subclave, pasa los 16 bits por cuatro cajas S de 4 bits (S1 a S4) y reordena los bits con una permutación. El primer bit de entrada está cambiado (rojo) y se sigue su influencia: en la primera ronda alcanza a una sola caja S; después de la permutación, sus cuatro salidas se reparten entre las cuatro cajas de la segunda ronda; desde la tercera ronda, todo el bloque puede haber cambiado. A la derecha, qué hace cada capa y cómo se compara con una red de Feistel.</figcaption></figure><div class="prose"><p>Las dos familias repiten pocas operaciones simples muchas veces: el diseñador no demuestra que el conjunto sea seguro, sino que cada ronda aporta mezcla y que suficientes rondas la acumulan hasta que ningún ataque conocido llega.</p><div class="tbl"><table><thead><tr><th></th><th>Feistel (DES)</th><th>Sustitución y permutación (AES)</th></tr></thead><tbody><tr><td>Qué toca por ronda</td><td>media pieza, la otra pasa</td><td>toda la pieza</td></tr><tr><td>¿<span class="math">F</span> o las capas deben ser invertibles?</td><td><span class="math">F</span> no</td><td>todas las capas sí</td></tr><tr><td>Descifrar</td><td>misma red, subclaves al revés</td><td>capas inversas, en orden contrario</td></tr><tr><td>Difusión</td><td>lenta: se necesitan varias rondas</td><td>rápida: en AES, completa en dos</td></tr></tbody></table></div></div></section>
+<section><h2>AES por dentro: <code>SubBytes</code>, <code>ShiftRows</code>, <code>MixColumns</code> y <code>AddRoundKey</code></h2><div class="prose"><p><b>AES</b>, el estándar FIPS 197 del NIST, es <b>Rijndael</b>, el diseño de los belgas Joan Daemen y Vincent Rijmen, ganador del concurso abierto del NIST (cinco finalistas: MARS, RC6, Rijndael, Serpent y Twofish). Se publicó como FIPS 197 en noviembre de 2001. Rijndael admitía bloques de varios tamaños; AES lo fija en <b>128 bits (16 bytes)</b> y admite claves de 128, 192 o 256 bits, con 10, 12 o 14 rondas. Es una red de sustitución y permutación que trabaja con <b>bytes</b>.</p><p>El bloque de 16 bytes se coloca en una matriz de 4×4 llamada <b>estado</b> (<i>state</i>), <b>por columnas</b>: el byte 0 es la esquina superior izquierda, el byte 1 está justo debajo, y el 4 es la primera fila de la segunda columna. Una ronda aplica cuatro operaciones:</p><ul><li><b><code>SubBytes</code></b>: cada byte se reemplaza con su valor en la caja S de AES, una tabla fija de 256 entradas. Es la única parte no lineal. Por ejemplo, <code>53</code> pasa a <code>ed</code>.</li><li><b><code>ShiftRows</code></b>: la fila 0 no se mueve; la 1 rota un byte a la izquierda, la 2 dos y la 3 tres. Así, los cuatro bytes de cada columna de salida vienen de cuatro columnas distintas.</li><li><b><code>MixColumns</code></b>: cada columna (4 bytes) se multiplica por una matriz fija, y la cuenta se hace en un campo finito (la próxima sección). Cada byte de salida depende de los cuatro de entrada. Por ejemplo, la columna <code>db 13 53 45</code> pasa a <code>8e 4d a1 bc</code>.</li><li><b><code>AddRoundKey</code></b>: XOR del estado con la subclave de 16 bytes de la ronda.</li></ul><p>Antes de la primera ronda hay un <code>AddRoundKey</code> con la clave original, y la <b>última ronda no tiene <code>MixColumns</code></b> (ahí no suma seguridad: lo único que haría es dar al atacante una capa más fácil de deshacer). Las subclaves salen de la <b>expansión de clave</b> (<i>key schedule</i>), que desdobla la clave en 11, 13 o 15 subclaves de 16 bytes con la misma caja S, rotaciones y XOR. La clave del ejemplo de la guía del FIPS, <code>2b7e151628aed2a6abf7158809cf4f3c</code>, produce como segunda subclave <code>a0fafe1788542cb123a339392a6c7605</code>.</p></div><figure class="fig fig-esquema" id="03-diagrama-5"><div class="lienzo"><svg viewBox="0 0 900 520" style="min-width:800px" role="img" aria-label="Una ronda de AES sobre el estado de 4 por 4 bytes. SubBytes cambia cada byte por su valor en la caja S, por ejemplo 53 pasa a ed. ShiftRows rota la fila 0 cero posiciones, la fila 1 una, la fila 2 dos y la fila 3 tres. MixColumns multiplica cada columna por una matriz fija en el campo GF(2 a la 8), por ejemplo la columna db 13 53 45 pasa a 8e 4d a1 bc. AddRoundKey hace XOR con la subclave de la ronda. AES-128 tiene 10 rondas, AES-192 12 y AES-256 14; la ronda final no tiene MixColumns y antes de la primera hay un AddRoundKey. Con la clave clave-de-alicia- y el mensaje Paga $100 a Beto, el cifrado es 12575f99451abbf886fd0551f5d991c6." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f35-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f35-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f35-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f35-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker></defs>
+<rect x="15" y="36" width="210" height="292" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="120.0" y="58" class="t t-s t-b" text-anchor="middle" style="fill:var(--good)">1. SubBytes</text>
+<text x="120.0" y="74" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">cada byte por la caja S</text>
+<rect x="34.0" y="88" width="40" height="32" rx="4" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="54.0" y="108.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--good)">s00</text>
+<rect x="78.0" y="88" width="40" height="32" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="98.0" y="108.0" class="t t-s t-mono" text-anchor="middle">s01</text>
+<rect x="122.0" y="88" width="40" height="32" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="142.0" y="108.0" class="t t-s t-mono" text-anchor="middle">s02</text>
+<rect x="166.0" y="88" width="40" height="32" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="186.0" y="108.0" class="t t-s t-mono" text-anchor="middle">s03</text>
+<rect x="34.0" y="124" width="40" height="32" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="54.0" y="144.0" class="t t-s t-mono" text-anchor="middle">s10</text>
+<rect x="78.0" y="124" width="40" height="32" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="98.0" y="144.0" class="t t-s t-mono" text-anchor="middle">s11</text>
+<rect x="122.0" y="124" width="40" height="32" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="142.0" y="144.0" class="t t-s t-mono" text-anchor="middle">s12</text>
+<rect x="166.0" y="124" width="40" height="32" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="186.0" y="144.0" class="t t-s t-mono" text-anchor="middle">s13</text>
+<rect x="34.0" y="160" width="40" height="32" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="54.0" y="180.0" class="t t-s t-mono" text-anchor="middle">s20</text>
+<rect x="78.0" y="160" width="40" height="32" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="98.0" y="180.0" class="t t-s t-mono" text-anchor="middle">s21</text>
+<rect x="122.0" y="160" width="40" height="32" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="142.0" y="180.0" class="t t-s t-mono" text-anchor="middle">s22</text>
+<rect x="166.0" y="160" width="40" height="32" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="186.0" y="180.0" class="t t-s t-mono" text-anchor="middle">s23</text>
+<rect x="34.0" y="196" width="40" height="32" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="54.0" y="216.0" class="t t-s t-mono" text-anchor="middle">s30</text>
+<rect x="78.0" y="196" width="40" height="32" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="98.0" y="216.0" class="t t-s t-mono" text-anchor="middle">s31</text>
+<rect x="122.0" y="196" width="40" height="32" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="142.0" y="216.0" class="t t-s t-mono" text-anchor="middle">s32</text>
+<rect x="166.0" y="196" width="40" height="32" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="186.0" y="216.0" class="t t-s t-mono" text-anchor="middle">s33</text>
+<text x="27" y="250" class="t t-s t-mono" text-anchor="start" style="fill:var(--good)">ejemplo: 53 → ed</text>
+<text x="27" y="270" class="t t-xs" text-anchor="start" style="fill:var(--muted)">la tabla de 256 entradas sale</text>
+<text x="27" y="286" class="t t-xs" text-anchor="start" style="fill:var(--muted)">de invertir en GF(2⁸) y una</text>
+<text x="27" y="302" class="t t-xs" text-anchor="start" style="fill:var(--muted)">transformación afín.</text>
+<line x1="226" y1="180" x2="232" y2="180" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#f35-m)"/>
+<rect x="233" y="36" width="210" height="292" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="338.0" y="58" class="t t-s t-b" text-anchor="middle" style="fill:var(--accent)">2. ShiftRows</text>
+<text x="338.0" y="74" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">rota cada fila hacia la izquierda</text>
+<rect x="252.0" y="88" width="40" height="32" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="272.0" y="108.0" class="t t-s t-mono" text-anchor="middle">s00</text>
+<rect x="296.0" y="88" width="40" height="32" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="316.0" y="108.0" class="t t-s t-mono" text-anchor="middle">s01</text>
+<rect x="340.0" y="88" width="40" height="32" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="360.0" y="108.0" class="t t-s t-mono" text-anchor="middle">s02</text>
+<rect x="384.0" y="88" width="40" height="32" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="404.0" y="108.0" class="t t-s t-mono" text-anchor="middle">s03</text>
+<rect x="252.0" y="124" width="40" height="32" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="272.0" y="144.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">s10</text>
+<rect x="296.0" y="124" width="40" height="32" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="316.0" y="144.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">s11</text>
+<rect x="340.0" y="124" width="40" height="32" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="360.0" y="144.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">s12</text>
+<rect x="384.0" y="124" width="40" height="32" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="404.0" y="144.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">s13</text>
+<rect x="252.0" y="160" width="40" height="32" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="272.0" y="180.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">s20</text>
+<rect x="296.0" y="160" width="40" height="32" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="316.0" y="180.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">s21</text>
+<rect x="340.0" y="160" width="40" height="32" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="360.0" y="180.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">s22</text>
+<rect x="384.0" y="160" width="40" height="32" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="404.0" y="180.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">s23</text>
+<rect x="252.0" y="196" width="40" height="32" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="272.0" y="216.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">s30</text>
+<rect x="296.0" y="196" width="40" height="32" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="316.0" y="216.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">s31</text>
+<rect x="340.0" y="196" width="40" height="32" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="360.0" y="216.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">s32</text>
+<rect x="384.0" y="196" width="40" height="32" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="404.0" y="216.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">s33</text>
+<text x="250.0" y="108" class="t t-xs" text-anchor="end" style="fill:var(--accent)">←0</text>
+<text x="250.0" y="144" class="t t-xs" text-anchor="end" style="fill:var(--accent)">←1</text>
+<text x="250.0" y="180" class="t t-xs" text-anchor="end" style="fill:var(--accent)">←2</text>
+<text x="250.0" y="216" class="t t-xs" text-anchor="end" style="fill:var(--accent)">←3</text>
+<text x="245" y="250" class="t t-s" text-anchor="start">la fila r gira r posiciones:</text>
+<text x="245" y="270" class="t t-xs" text-anchor="start" style="fill:var(--muted)">cada columna de salida toma</text>
+<text x="245" y="286" class="t t-xs" text-anchor="start" style="fill:var(--muted)">un byte de cada columna</text>
+<text x="245" y="302" class="t t-xs" text-anchor="start" style="fill:var(--muted)">de entrada.</text>
+<line x1="444" y1="180" x2="450" y2="180" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#f35-m)"/>
+<rect x="451" y="36" width="210" height="292" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="556.0" y="58" class="t t-s t-b" text-anchor="middle" style="fill:var(--warm)">3. MixColumns</text>
+<text x="556.0" y="74" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">mezcla cada columna</text>
+<rect x="470.0" y="88" width="40" height="32" rx="4" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2"/>
+<text x="490.0" y="108.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--warm)">s00</text>
+<rect x="514.0" y="88" width="40" height="32" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="534.0" y="108.0" class="t t-s t-mono" text-anchor="middle">s01</text>
+<rect x="558.0" y="88" width="40" height="32" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="578.0" y="108.0" class="t t-s t-mono" text-anchor="middle">s02</text>
+<rect x="602.0" y="88" width="40" height="32" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="622.0" y="108.0" class="t t-s t-mono" text-anchor="middle">s03</text>
+<rect x="470.0" y="124" width="40" height="32" rx="4" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2"/>
+<text x="490.0" y="144.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--warm)">s10</text>
+<rect x="514.0" y="124" width="40" height="32" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="534.0" y="144.0" class="t t-s t-mono" text-anchor="middle">s11</text>
+<rect x="558.0" y="124" width="40" height="32" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="578.0" y="144.0" class="t t-s t-mono" text-anchor="middle">s12</text>
+<rect x="602.0" y="124" width="40" height="32" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="622.0" y="144.0" class="t t-s t-mono" text-anchor="middle">s13</text>
+<rect x="470.0" y="160" width="40" height="32" rx="4" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2"/>
+<text x="490.0" y="180.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--warm)">s20</text>
+<rect x="514.0" y="160" width="40" height="32" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="534.0" y="180.0" class="t t-s t-mono" text-anchor="middle">s21</text>
+<rect x="558.0" y="160" width="40" height="32" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="578.0" y="180.0" class="t t-s t-mono" text-anchor="middle">s22</text>
+<rect x="602.0" y="160" width="40" height="32" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="622.0" y="180.0" class="t t-s t-mono" text-anchor="middle">s23</text>
+<rect x="470.0" y="196" width="40" height="32" rx="4" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2"/>
+<text x="490.0" y="216.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--warm)">s30</text>
+<rect x="514.0" y="196" width="40" height="32" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="534.0" y="216.0" class="t t-s t-mono" text-anchor="middle">s31</text>
+<rect x="558.0" y="196" width="40" height="32" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="578.0" y="216.0" class="t t-s t-mono" text-anchor="middle">s32</text>
+<rect x="602.0" y="196" width="40" height="32" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="622.0" y="216.0" class="t t-s t-mono" text-anchor="middle">s33</text>
+<text x="463" y="246" class="t t-s t-mono" text-anchor="start" style="fill:var(--warm)">db 13 53 45 → 8e 4d a1 bc</text>
+<text x="463" y="266" class="t t-xs t-mono" text-anchor="start">[2 3 1 1; 1 2 3 1;</text>
+<text x="463" y="282" class="t t-xs t-mono" text-anchor="start"> 1 1 2 3; 3 1 1 2] × columna</text>
+<text x="463" y="302" class="t t-xs" text-anchor="start" style="fill:var(--muted)">multiplicar y sumar en GF(2⁸)</text>
+<line x1="662" y1="180" x2="668" y2="180" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#f35-m)"/>
+<rect x="669" y="36" width="210" height="292" rx="6" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.5"/>
+<text x="774.0" y="58" class="t t-s t-b" text-anchor="middle">4. AddRoundKey</text>
+<text x="774.0" y="74" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">XOR con la subclave</text>
+<rect x="688.0" y="88" width="40" height="32" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="708.0" y="108.0" class="t t-s t-mono" text-anchor="middle">s00</text>
+<rect x="732.0" y="88" width="40" height="32" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="752.0" y="108.0" class="t t-s t-mono" text-anchor="middle">s01</text>
+<rect x="776.0" y="88" width="40" height="32" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="796.0" y="108.0" class="t t-s t-mono" text-anchor="middle">s02</text>
+<rect x="820.0" y="88" width="40" height="32" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="840.0" y="108.0" class="t t-s t-mono" text-anchor="middle">s03</text>
+<rect x="688.0" y="124" width="40" height="32" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="708.0" y="144.0" class="t t-s t-mono" text-anchor="middle">s10</text>
+<rect x="732.0" y="124" width="40" height="32" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="752.0" y="144.0" class="t t-s t-mono" text-anchor="middle">s11</text>
+<rect x="776.0" y="124" width="40" height="32" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="796.0" y="144.0" class="t t-s t-mono" text-anchor="middle">s12</text>
+<rect x="820.0" y="124" width="40" height="32" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="840.0" y="144.0" class="t t-s t-mono" text-anchor="middle">s13</text>
+<rect x="688.0" y="160" width="40" height="32" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="708.0" y="180.0" class="t t-s t-mono" text-anchor="middle">s20</text>
+<rect x="732.0" y="160" width="40" height="32" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="752.0" y="180.0" class="t t-s t-mono" text-anchor="middle">s21</text>
+<rect x="776.0" y="160" width="40" height="32" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="796.0" y="180.0" class="t t-s t-mono" text-anchor="middle">s22</text>
+<rect x="820.0" y="160" width="40" height="32" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="840.0" y="180.0" class="t t-s t-mono" text-anchor="middle">s23</text>
+<rect x="688.0" y="196" width="40" height="32" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="708.0" y="216.0" class="t t-s t-mono" text-anchor="middle">s30</text>
+<rect x="732.0" y="196" width="40" height="32" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="752.0" y="216.0" class="t t-s t-mono" text-anchor="middle">s31</text>
+<rect x="776.0" y="196" width="40" height="32" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="796.0" y="216.0" class="t t-s t-mono" text-anchor="middle">s32</text>
+<rect x="820.0" y="196" width="40" height="32" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="840.0" y="216.0" class="t t-s t-mono" text-anchor="middle">s33</text>
+<text x="681" y="250" class="t t-s" text-anchor="start">estado ⊕ subclave de 16 bytes</text>
+<text x="681" y="270" class="t t-xs" text-anchor="start" style="fill:var(--muted)">la única operación que usa</text>
+<text x="681" y="286" class="t t-xs" text-anchor="start" style="fill:var(--muted)">la clave; las otras tres son</text>
+<text x="681" y="302" class="t t-xs" text-anchor="start" style="fill:var(--muted)">públicas y fijas.</text>
+<text x="15" y="356" class="t t-xs t-b" text-anchor="start">CÓMO SE ARMA EL CIFRADO COMPLETO (AES-128)</text>
+<rect x="15" y="368" width="96" height="54" rx="6" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.5"/>
+<text x="63" y="392" class="t t-xs t-b" text-anchor="middle">AddRoundKey</text>
+<text x="63" y="408" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">(ronda 0)</text>
+<line x1="111" y1="395" x2="127" y2="395" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#f35-m)"/>
+<rect x="127" y="368" width="380" height="54" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="317" y="390" class="t t-s t-b" text-anchor="middle" style="fill:var(--accent)">Rondas 1 a 9 (cada una: las cuatro operaciones)</text>
+<text x="317" y="410" class="t t-xs" text-anchor="middle">SubBytes → ShiftRows → MixColumns → AddRoundKey</text>
+<line x1="507" y1="395" x2="523" y2="395" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#f35-m)"/>
+<rect x="523" y="368" width="250" height="54" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="648" y="390" class="t t-s t-b" text-anchor="middle" style="fill:var(--good)">Ronda 10 (sin MixColumns)</text>
+<text x="648" y="410" class="t t-xs" text-anchor="middle">SubBytes → ShiftRows → AddRoundKey</text>
+<rect x="15" y="438" width="858" height="66" rx="6" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.5"/>
+<text x="29" y="460" class="t t-xs" text-anchor="start">Tamaño de clave 128 / 192 / 256 bits → 10 / 12 / 14 rondas. Bloque de 128 bits siempre (Rijndael admitía más; AES, no).</text>
+<text x="29" y="478" class="t t-xs" text-anchor="start">Subclaves: la clave se «expande» (key schedule) a 11 / 13 / 15 subclaves de 16 bytes con la misma caja S y XOR.</text>
+<text x="29" y="496" class="t t-xs" text-anchor="start" style="fill:var(--muted)">Ejemplo: clave «clave-de-alicia-», bloque «Paga $100 a Beto» → 12575f99451abbf886fd0551f5d991c6 (el laboratorio).</text>
+</svg></div><figcaption><b>Una ronda de AES.</b> Cuatro paneles con el estado de 4×4 bytes: <code>SubBytes</code> (cada byte por la caja S; el ejemplo <code>53 → ed</code>), <code>ShiftRows</code> (las filas giran 0, 1, 2 y 3 bytes), <code>MixColumns</code> (una matriz fija sobre cada columna; el ejemplo <code>db 13 53 45 → 8e 4d a1 bc</code>) y <code>AddRoundKey</code> (XOR con la subclave). Abajo, el cifrado completo de AES-128: un <code>AddRoundKey</code> inicial, nueve rondas completas y una décima sin <code>MixColumns</code>, y la tabla de tamaños de clave y rondas.</figcaption></figure><div class="prose"><p>Cada operación es invertible, así que AES se descifra aplicando las inversas en orden contrario (<code>InvSubBytes</code>, <code>InvShiftRows</code>, <code>InvMixColumns</code>). Y la mezcla es rápida: después de <b>dos rondas</b>, cada byte de salida depende de los 16 bytes de entrada. <code>ShiftRows</code> reparte los bytes entre columnas y <code>MixColumns</code> los combina dentro de cada columna.</p><p>El laboratorio calcula AES-128 de verdad, con el mensaje del curso <code>Paga $100 a Beto</code> y la clave de 16 caracteres <code>clave-de-alicia-</code> (los 16 bytes de las letras tal cual, en <b>ASCII</b>: <i>American Standard Code for Information Interchange</i>, código estándar estadounidense para intercambio de información). Con ellas el cifrado de ese bloque es <code>12575f99451abbf886fd0551f5d991c6</code>.</p></div><div class="lab" id="03-lab-2"><div class="lab-title"><span class="tag">Laboratorio</span><h3>AES ronda por ronda: cambia un bit del texto o de la clave y mira el efecto avalancha extenderse por el estado de 4×4</h3></div><p class="hint">Deja el valor inicial: el bit 3 del byte 6 es justo el que separa <code>1</code> (0x31) de <code>9</code> (0x39). Avanza con «Paso» y mira cómo el cambio es de un solo bit hasta <code>SubBytes</code>, que cambia un byte entero, y <code>MixColumns</code>, que lo reparte por la columna. En la gráfica de abajo, después de la ronda 2 ya cambian unos 53 de 128 bits, y desde entonces oscilan alrededor de 64, la mitad: el <b>efecto avalancha</b> (<i>avalanche effect</i>). Cambia a «En la clave» y comprueba que el efecto es igual de fuerte.</p><style>
+[id="03-lab-2"] .cr3l2-caja{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px;min-width:0}
+[id="03-lab-2"] .cr3l2-rot{font:700 .7rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin:0 0 6px}
+[id="03-lab-2"] .cr3l2-svg{width:100%;height:auto;display:block}
+[id="03-lab-2"] .cr3l2-sc{overflow-x:auto}
+[id="03-lab-2"] .cr3l2-sc svg{min-width:560px}
+[id="03-lab-2"] .cr3l2-in{font:500 .9rem var(--f-mono);padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);width:100%;box-sizing:border-box}
+[id="03-lab-2"] .cr3l2-paso{font:600 .95rem var(--f-display);color:var(--accent);margin:0 0 4px}
+</style>
+<div class="opciones">
+  <label>Texto de 16 bytes (se corta o se rellena con espacios)
+    <input class="cr3l2-in" id="cr3l2-pt" value="Paga $100 a Beto" maxlength="16" spellcheck="false">
+  </label>
+  <label>Clave AES-128 de 16 bytes
+    <input class="cr3l2-in" id="cr3l2-k" value="clave-de-alicia-" maxlength="16" spellcheck="false">
+  </label>
+  <label>Dónde se cambia un bit
+    <select id="cr3l2-dnd"><option value="t" selected>En el texto</option><option value="k">En la clave</option></select>
+  </label>
+  <label>Byte que cambia (0 a 15)
+    <select id="cr3l2-by"></select>
+  </label>
+  <label>Bit que cambia (0 = el menos significativo)
+    <select id="cr3l2-bi"></select>
+  </label>
+</div>
+<div class="ctl"><label for="cr3l2-sl">Paso del cifrado (0 a 40)</label><output id="cr3l2-so">0</output>
+  <input type="range" id="cr3l2-sl" min="0" max="40" step="1" value="0"></div>
+<div class="btns" role="group" aria-label="Control del cifrado">
+  <button type="button" class="primary" id="cr3l2-pa">Paso</button>
+  <button type="button" id="cr3l2-fin">Ir al final</button>
+  <button type="button" id="cr3l2-rs">Reiniciar</button>
+</div>
+<div class="cr3l2-caja"><span class="cr3l2-rot">El estado de 4×4 bytes, con y sin el bit cambiado</span>
+  <p class="cr3l2-paso" id="cr3l2-pn">Paso 0</p>
+  <div class="cr3l2-sc"><svg class="cr3l2-svg" id="cr3l2-g" viewBox="0 0 660 230" role="img" aria-label="Tres tablas de 4 por 4 bytes: el estado de AES con el mensaje original, con el bit cambiado y la diferencia entre los dos"></svg></div>
+</div>
+<div class="cr3l2-caja"><span class="cr3l2-rot">Bits distintos de 128 después de cada ronda</span>
+  <div class="cr3l2-sc"><svg class="cr3l2-svg" id="cr3l2-b" viewBox="0 0 660 190" role="img" aria-label="Barras con la cantidad de bits distintos entre los dos cifrados al terminar cada ronda, de 0 a 10; la línea punteada marca 64, la mitad de los bits"></svg></div>
+</div>
+<div class="readout texto" id="cr3l2-out" aria-live="polite"><span>Cargando…</span></div>
+<p class="hint">El AES de este laboratorio está escrito a mano y se comprueba solo contra el vector del apéndice C.1 del FIPS 197 (clave <code>000102…0f</code>, texto <code>00112233…ff</code>, cifrado <code>69c4e0d86a7b0430d8cdb78070b4c55a</code>). Los bytes se ven por columnas, como en el estándar: el byte 0 es la esquina superior izquierda y el byte 1 está debajo. Es para entender; en producción se usa una biblioteca revisada.</p></div><div class="prose"><p>Con el cambio por defecto, los bits distintos de 128 tras cada ronda son 1, 17, 53, 70, 76, 57, 52, 65, 62, 75 y 62: de un bit a casi la mitad en dos rondas, y a partir de ahí, ruido. Un cifrado de bloque <b>debe</b> comportarse así: si cambiar un bit de la entrada cambiara pocos bits de la salida, un atacante podría ir recuperando la clave de a trocitos.</p></div></section>
+<section><h2>El campo finito GF(2⁸) que sostiene a AES</h2><div class="prose"><p><code>MixColumns</code> y la caja S necesitan multiplicar bytes con una propiedad que la multiplicación de enteros módulo 256 no tiene: que <b>todo byte distinto de cero tenga un inverso</b> (para poder deshacer la mezcla y para construir la caja S). Eso lo da un <b>campo finito</b> (<i>finite field</i>) de 256 elementos, <span class="math">\mathrm{GF}(2^8)</span> (<i>Galois field</i>, por Évariste Galois). Para los cuerpos y los anillos en general, mira <a href="https://aaramirez.github.io/matematicas-discretas/13-congruencias.html" target="_blank" rel="noopener">Matemáticas discretas</a>; aquí solo se usa lo que AES necesita.</p><p>Un byte <span class="math">b_7 b_6 \dots b_0</span> es el <b>polinomio</b> <span class="math">b_7 x^7 + b_6 x^6 + \dots + b_1 x + b_0</span> con coeficientes 0 o 1. Por ejemplo <code>57</code> es <code>0101 0111</code>, o sea <span class="math">x^6 + x^4 + x^2 + x + 1</span>.</p><ul><li><b>Sumar</b> es sumar los polinomios con coeficientes módulo 2, es decir, <b>XOR</b>: <code>57 ⊕ 83 = d4</code>. Sin acarreo, y la resta es la misma operación.</li><li><b>Multiplicar</b> es multiplicar los polinomios y <b>reducir módulo</b> el polinomio irreducible de AES, <span class="math">m(x) = x^8 + x^4 + x^3 + x + 1</span> (<code>0x11b</code>). Irreducible quiere decir que no se factoriza, y por eso todo elemento distinto de cero tiene inverso.</li></ul></div><figure class="fig fig-esquema" id="03-diagrama-6"><div class="lienzo"><svg viewBox="0 0 900 500" style="min-width:760px" role="img" aria-label="El campo GF(2 a la 8). Un byte es un polinomio con coeficientes 0 o 1: 57 en hexadecimal es x a la 6 más x a la 4 más x al cuadrado más x más 1. Sumar es hacer XOR. Multiplicar por x es desplazar un bit a la izquierda y, si salió un 1, hacer XOR con 1b, porque el módulo es x a la 8 más x a la 4 más x al cubo más x más 1 (11b). La cadena 57, ae, 47, 8e, 07 son las multiplicaciones sucesivas por x. Con eso, 57 por 13 es 57 XOR ae XOR 07 igual a fe. La caja S de AES toma el inverso multiplicativo en este campo, por ejemplo el inverso de 53 es ca, y luego una transformación afín que da ed." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f36-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f36-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f36-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f36-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker></defs>
+<text x="20" y="24" class="t t-xs t-b" text-anchor="start">UN BYTE ES UN POLINOMIO</text>
+<rect x="20" y="36" width="420" height="98" rx="6" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.5"/>
+<rect x="34" y="48" width="30" height="28" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="49.0" y="66.0" class="t t-s t-mono" text-anchor="middle">0</text>
+<text x="49" y="92" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">x⁷</text>
+<rect x="68" y="48" width="30" height="28" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="83.0" y="66.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">1</text>
+<text x="83" y="92" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">x⁶</text>
+<rect x="102" y="48" width="30" height="28" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="117.0" y="66.0" class="t t-s t-mono" text-anchor="middle">0</text>
+<text x="117" y="92" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">x⁵</text>
+<rect x="136" y="48" width="30" height="28" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="151.0" y="66.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">1</text>
+<text x="151" y="92" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">x⁴</text>
+<rect x="170" y="48" width="30" height="28" rx="4" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.2"/>
+<text x="185.0" y="66.0" class="t t-s t-mono" text-anchor="middle">0</text>
+<text x="185" y="92" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">x³</text>
+<rect x="204" y="48" width="30" height="28" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="219.0" y="66.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">1</text>
+<text x="219" y="92" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">x²</text>
+<rect x="238" y="48" width="30" height="28" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="253.0" y="66.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">1</text>
+<text x="253" y="92" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">x</text>
+<rect x="272" y="48" width="30" height="28" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="287.0" y="66.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">1</text>
+<text x="287" y="92" class="t t-xs" text-anchor="middle" style="fill:var(--muted)">1</text>
+<text x="310" y="66" class="t t-s t-mono t-b" text-anchor="start" style="fill:var(--accent)">= 0x57</text>
+<text x="34" y="118" class="t t-s t-mono" text-anchor="start">57 = x⁶ + x⁴ + x² + x + 1</text>
+<text x="20" y="160" class="t t-xs t-b" text-anchor="start">SUMAR = XOR</text>
+<rect x="20" y="170" width="420" height="54" rx="6" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.5"/>
+<text x="34" y="194" class="t t-s t-mono t-b" text-anchor="start" style="fill:var(--good)">57 ⊕ 83 = d4</text>
+<text x="34" y="212" class="t t-xs" text-anchor="start" style="fill:var(--muted)">sin acarreo: cada coeficiente se suma módulo 2</text>
+<text x="20" y="252" class="t t-xs t-b" text-anchor="start">MULTIPLICAR POR x (xtime)</text>
+<rect x="20" y="264" width="72" height="40" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="56.0" y="282.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">57</text>
+<text x="56.0" y="295.0" class="t t-xs t-m" text-anchor="middle">0101 0111</text>
+<line x1="92" y1="284" x2="106" y2="284" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#f36-m)"/>
+<rect x="106" y="264" width="72" height="40" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="142.0" y="282.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">ae</text>
+<text x="142.0" y="295.0" class="t t-xs t-m" text-anchor="middle">1010 1110</text>
+<line x1="178" y1="284" x2="192" y2="284" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#f36-m)"/>
+<rect x="192" y="264" width="72" height="40" rx="4" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2"/>
+<text x="228.0" y="282.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--warm)">47</text>
+<text x="228.0" y="295.0" class="t t-xs t-m" text-anchor="middle">0100 0111</text>
+<line x1="264" y1="284" x2="278" y2="284" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#f36-m)"/>
+<rect x="278" y="264" width="72" height="40" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="314.0" y="282.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">8e</text>
+<text x="314.0" y="295.0" class="t t-xs t-m" text-anchor="middle">1000 1110</text>
+<line x1="350" y1="284" x2="364" y2="284" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#f36-m)"/>
+<rect x="364" y="264" width="72" height="40" rx="4" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2"/>
+<text x="400.0" y="282.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--warm)">07</text>
+<text x="400.0" y="295.0" class="t t-xs t-m" text-anchor="middle">0000 0111</text>
+<text x="20" y="326" class="t t-xs" text-anchor="start">ae → 47: ae ≪ 1 = 15c, y como salió un 1 se resta (XOR) el módulo 11b → 47.</text>
+<text x="20" y="342" class="t t-xs" text-anchor="start">47 → 8e: ya no salió un 1, solo se desplaza.</text>
+<text x="20" y="358" class="t t-xs" text-anchor="start">8e → 07: 8e ≪ 1 = 11c, XOR 11b → 07.</text>
+<rect x="20" y="376" width="420" height="112" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="34" y="398" class="t t-s t-b" text-anchor="start" style="fill:var(--good)">Ejemplo: 57 · 13 (FIPS 197, §4.2)</text>
+<text x="34" y="418" class="t t-xs t-mono" text-anchor="start">13 = x⁴ + x + 1  →  57·13 = 57·x⁴ ⊕ 57·x ⊕ 57</text>
+<text x="34" y="436" class="t t-xs t-mono" text-anchor="start">57·x = ae · 57·x⁴ = 07</text>
+<text x="34" y="454" class="t t-s t-mono t-b" text-anchor="start" style="fill:var(--good)">57 ⊕ ae ⊕ 07 = fe</text>
+<text x="34" y="474" class="t t-xs" text-anchor="start" style="fill:var(--muted)">(también 57 · 83 = c1)</text>
+<text x="470" y="24" class="t t-xs t-b" text-anchor="start">POR QUÉ ESTE CAMPO</text>
+<rect x="470" y="36" width="410" height="150" rx="6" class="caja" style="fill:var(--card);stroke:var(--line);stroke-width:1.5"/>
+<text x="486" y="58" class="t t-s" text-anchor="start">El módulo x⁸ + x⁴ + x³ + x + 1 es irreducible:</text>
+<text x="486" y="76" class="t t-s" text-anchor="start">no se factoriza, así que cada byte distinto de</text>
+<text x="486" y="94" class="t t-s" text-anchor="start">cero tiene inverso multiplicativo. 256 elementos,</text>
+<text x="486" y="112" class="t t-s" text-anchor="start">suma, resta, multiplicación y división, todo</text>
+<text x="486" y="130" class="t t-s" text-anchor="start">cerrado en un byte y sin acarreos que filtrar.</text>
+<text x="486" y="156" class="t t-xs" text-anchor="start" style="fill:var(--muted)">Es el mismo recurso que usan los códigos</text>
+<text x="486" y="172" class="t t-xs" text-anchor="start" style="fill:var(--muted)">correctores de errores Reed-Solomon.</text>
+<text x="470" y="214" class="t t-xs t-b" text-anchor="start">DE AHÍ SALE LA CAJA S</text>
+<rect x="470" y="226" width="70" height="40" rx="4" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2"/>
+<text x="505.0" y="244.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--accent)">53</text>
+<text x="505.0" y="257.0" class="t t-xs t-m" text-anchor="middle">byte</text>
+<line x1="540" y1="246" x2="574" y2="246" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#f36-m)"/>
+<rect x="574" y="226" width="70" height="40" rx="4" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.2"/>
+<text x="609.0" y="244.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--warm)">ca</text>
+<text x="609.0" y="257.0" class="t t-xs t-m" text-anchor="middle">inverso</text>
+<line x1="644" y1="246" x2="678" y2="246" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#f36-m)"/>
+<rect x="678" y="226" width="70" height="40" rx="4" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.2"/>
+<text x="713.0" y="244.0" class="t t-s t-mono" text-anchor="middle" style="fill:var(--good)">ed</text>
+<text x="713.0" y="257.0" class="t t-xs t-m" text-anchor="middle">afín + 63</text>
+<text x="760" y="252" class="t t-s t-mono" text-anchor="start" style="fill:var(--good)">= S(53)</text>
+<text x="470" y="290" class="t t-xs" text-anchor="start">53 · ca = 01 en GF(2⁸). Con el inverso, la caja S</text>
+<text x="470" y="306" class="t t-xs" text-anchor="start">tiene probabilidad diferencial máxima de 4/256 y</text>
+<text x="470" y="322" class="t t-xs" text-anchor="start">es lo más alejada de lo lineal que permite la</text>
+<text x="470" y="338" class="t t-xs" text-anchor="start">estructura. La transformación afín evita que</text>
+<text x="470" y="354" class="t t-xs" text-anchor="start">S(x) sea x o su complemento.</text>
+<rect x="470" y="376" width="410" height="112" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="486" y="398" class="t t-s t-b" text-anchor="start" style="fill:var(--accent)">MixColumns, la matriz circulante</text>
+<text x="486" y="420" class="t t-s t-mono" text-anchor="start">⎡2 3 1 1⎤ ⎡db⎤   ⎡8e⎤</text>
+<text x="486" y="438" class="t t-s t-mono" text-anchor="start">⎢1 2 3 1⎥ ⎢13⎥ = ⎢4d⎥</text>
+<text x="486" y="456" class="t t-s t-mono" text-anchor="start">⎢1 1 2 3⎥ ⎢53⎥   ⎢a1⎥</text>
+<text x="486" y="474" class="t t-s t-mono" text-anchor="start">⎣3 1 1 2⎦ ⎣45⎦   ⎣bc⎦</text>
+<text x="690" y="420" class="t t-xs" text-anchor="start" style="fill:var(--muted)">primera fila:</text>
+<text x="690" y="436" class="t t-xs t-mono" text-anchor="start">2·db ⊕ 3·13 ⊕ 53 ⊕ 45</text>
+<text x="690" y="452" class="t t-xs t-mono t-b" text-anchor="start" style="fill:var(--accent)">= 8e</text>
+</svg></div><figcaption><b>El campo GF(2⁸).</b> Arriba a la izquierda, un byte como polinomio (<code>57</code> = <span class="math">x^6 + x^4 + x^2 + x + 1</span>) y la suma como XOR. Debajo, la cadena de multiplicaciones por <span class="math">x</span> desde <code>57</code>: <code>57</code>, <code>ae</code>, <code>47</code>, <code>8e</code>, <code>07</code>, con los bytes en binario, y el ejemplo <code>57 · 13 = fe</code>. A la derecha, de dónde sale la caja S (inverso del byte y una transformación afín) y la matriz de <code>MixColumns</code> aplicada a la columna <code>db 13 53 45</code>.</figcaption></figure><div class="prose"><p>Multiplicar por <span class="math">x</span> es la operación básica, y se llama <b><code>xtime</code></b>: se desplaza el byte un bit a la izquierda y, <b>si se salió un 1</b> por el extremo, se hace XOR con <code>1b</code> (los bits bajos de <span class="math">m(x)</span>). Con <code>57</code>: <code>57 → ae</code> (sin 1 que salga) <code>→ 47</code> (<code>ae</code> desplazado es <code>15c</code>, y <code>15c ⊕ 11b = 47</code>) <code>→ 8e → 07</code>. Cualquier otra multiplicación se arma sumando potencias: como <code>13</code> <span class="math">= x^4 + x + 1</span>, <code>57 · 13</code> <span class="math">=</span> <code>57 · x⁴</code> <span class="math">\oplus</span> <code>57 · x</code> <span class="math">\oplus</span> <code>57</code> <span class="math">=</span> <code>07 ⊕ ae ⊕ 57</code> <span class="math">=</span> <code>fe</code>, el ejemplo del FIPS 197.</p><p><code>MixColumns</code> multiplica cada columna <span class="math">(a_0, a_1, a_2, a_3)</span> por una matriz circulante con las constantes 2, 3, 1 y 1, y usa esas multiplicaciones y sumas del campo. Por ejemplo, el primer byte de salida de <code>db 13 53 45</code> es <code>2·db ⊕ 3·13 ⊕ 53 ⊕ 45 = 8e</code>. Los coeficientes son tan pequeños a propósito: multiplicar por 2 es un <code>xtime</code>, por 3 un <code>xtime</code> y un XOR, y por 1 nada. La matriz se escogió para que la mezcla sea <b>óptima</b> en un sentido preciso: cualquier cambio en <span class="math">k</span> bytes de entrada de una columna cambia al menos <span class="math">5 - k</span> bytes de salida.</p><p>La caja S es el <b>inverso multiplicativo</b> del byte en este campo (con el <code>00</code> enviado a sí mismo), seguido de una transformación afín. La inversa es una función muy poco lineal: la probabilidad diferencial más alta de la caja S de AES es <span class="math">4/256 = 2^{-6}</span>, y su mayor sesgo lineal <span class="math">2^{-4}</span>. La transformación afín (suma de la constante <code>63</code>) evita que la caja S tenga puntos fijos, de modo que <span class="math">S(x) \neq x</span> y <span class="math">S(x) \neq \bar{x}</span>. El inverso de <code>53</code> es <code>ca</code> (comprueba que <code>53 · ca = 01</code>), y su imagen por la caja S es <code>ed</code>.</p></div></section>
+<section><h2>Criptoanálisis diferencial y lineal a grandes rasgos</h2><div class="prose"><p>Un diseñador no puede demostrar que un cifrado de bloque sea seguro; lo que hace es <b>conocer los ataques generales y mostrar que el diseño los esquiva con margen</b>. Los dos ataques generales de la criptografía de bloque se descubrieron en la academia en la década de 1990 y cambiaron cómo se diseña.</p><p><b>El criptoanálisis diferencial</b> (<i>differential cryptanalysis</i>, Eli Biham y Adi Shamir, publicado a comienzos de los noventa) mira <b>pares</b> de textos con una diferencia conocida <span class="math">\Delta P = P \oplus P'</span> y estudia cuánto vale <span class="math">\Delta C</span> en los cifrados. En una caja S, ciertas diferencias de entrada producen ciertas diferencias de salida con probabilidad más alta que la uniforme. Encadenando esas «trayectorias» por varias rondas, el atacante arma una diferencia que se mantiene con una probabilidad <span class="math">p</span>, junta unos <span class="math">1/p</span> pares y descubre la subclave de la última ronda. Contra DES completo hacen falta unos <span class="math">2^{47}</span> textos elegidos: mejor que <span class="math">2^{56}</span>, pero poco práctico. Las cajas S de DES, diseñadas quince años antes, ya resistían ese ataque mejor de lo que cabría por azar; luego se supo que el equipo de IBM lo conocía y lo había tenido en cuenta.</p><p><b>El criptoanálisis lineal</b> (<i>linear cryptanalysis</i>, Mitsuru Matsui, 1993) busca <b>aproximaciones lineales</b>: una relación entre unos pocos bits del texto, del cifrado y de la clave que se cumple con probabilidad <span class="math">\tfrac12 + \varepsilon</span> en lugar de <span class="math">\tfrac12</span>. Con unos <span class="math">1/\varepsilon^2</span> pares conocidos, el sesgo <span class="math">\varepsilon</span> aparece. Matsui lo aplicó a DES: unos <span class="math">2^{43}</span> pares de texto conocido bastan para recuperar la clave, y lo demostró en la práctica con un ataque real en 1994.</p><p>Rijndael se diseñó contra ambos desde el principio, con la <b>estrategia de la ruta ancha</b> (<i>wide trail strategy</i>): <code>ShiftRows</code> y <code>MixColumns</code> garantizan que en cualquier cuatro rondas consecutivas haya al menos 25 cajas S «activas» (cajas S por las que pasa la trayectoria de la diferencia o de la aproximación). Con una probabilidad diferencial máxima de <span class="math">2^{-6}</span> por caja S activa, una trayectoria de cuatro rondas tiene probabilidad como mucho <span class="math">2^{-150}</span>: no hay datos suficientes en el universo. Con 10 rondas en AES-128 hay un margen amplio.</p><p>Qué se sabe hoy: el mejor ataque publicado a AES completo de clave (los de tipo <b>biclique</b>, de 2011) mejora la búsqueda exhaustiva por un factor de apenas cuatro, de <span class="math">2^{128}</span> a <span class="math">2^{126,1}</span> operaciones. Es una curiosidad teórica: no hace práctico romper AES. Los que rompen AES en la vida real no tocan las matemáticas: atacan cómo se implementa, que es el último tema.</p></div></section>
+<section><h2>Ataques de canal lateral: tiempo, caché y consumo</h2><div class="prose"><p>Todo lo anterior supone que el atacante ve entradas y salidas. Pero un cifrado corre en un procesador real, que gasta tiempo, calienta, consume corriente y deja huellas en la memoria. Un <b>ataque de canal lateral</b> (<i>side-channel attack</i>) mide algo de esa ejecución en vez de atacar el algoritmo. Por eso hay cifrados «seguros en papel» que caen contra una implementación concreta.</p><ul><li><b>Tiempo</b> (<i>timing</i>). Si la operación tarda distinto según la clave o según el dato, medir la duración filtra información. Paul Kocher lo mostró en 1996 con Diffie-Hellman y RSA; también sirve contra una comparación de MAC que se detiene en el primer byte distinto, como se verá en el <a href="05-hash-y-mac.html">capítulo 5</a>.</li><li><b>Caché</b> (<i>cache</i>). Una implementación de AES con tablas (la caja S en una tabla de 256 bytes, o tablas de 1 KiB que juntan <code>SubBytes</code> y <code>MixColumns</code>) consulta posiciones que dependen de la clave XOR el texto. Si esa tabla comparte la caché del procesador con otro programa, el otro programa puede deducir <b>qué líneas</b> de la tabla se usaron, y con ellas, bits de la clave. Daniel Bernstein lo demostró en 2005 midiendo tiempos de AES contra un servidor, y Osvik, Shamir y Tromer, en 2006, lo refinaron con ataques de caché que recuperan una clave con muy pocas muestras. La jerarquía de memoria detrás de esto está en <a href="https://aaramirez.github.io/arquitectura-del-computador/12-la-cache.html" target="_blank" rel="noopener">Arquitectura del computador</a>.</li><li><b>Consumo</b> (<i>power analysis</i>). En un chip de tarjeta o de dispositivo, la corriente que consume cada operación depende de los bits que se manipulan. Kocher, Jaffe y Jun (1999) mostraron que con muchas trazas de consumo se recupera la clave de un cifrado de bloque como DES en hardware desprotegido.</li></ul><p>Las defensas no cambian el algoritmo, cambian cómo se ejecuta:</p><ol class="steps"><li><span><b>Tiempo constante</b> (<i>constant time</i>): ni los ciclos, ni las ramas, ni los accesos a memoria dependen de datos secretos.</span></li><li><span><b>Instrucciones dedicadas</b>, como AES-NI, que hacen una ronda de AES en hardware, sin tablas y en tiempo fijo.</span></li><li><span><b>Implementaciones sin tablas</b> (cortes de bits, <i>bitslicing</i>), o un diseño que de entrada no las necesite: ChaCha20 usa solo ARX y no tiene este problema de origen.</span></li><li><span><b>Enmascaramiento</b> (<i>masking</i>) y otras contramedidas físicas en el hardware que debe resistir mediciones.</span></li></ol><p>Por eso no se escribe criptografía propia: la diferencia entre una implementación correcta y una que filtra es invisible en las pruebas ordinarias.</p></div></section>
+<section><h2>La idea clave</h2><div class="prose"><p><b>Confusión y difusión en rondas repetidas.</b> Un cifrado de flujo (ChaCha20) convierte una clave corta en un flujo de bytes que se suma con XOR al mensaje, y exige que la pareja (clave, <i>nonce</i>) no se repita. Un cifrado de bloque (AES) es una permutación de 128 bits que se construye repitiendo 10, 12 o 14 veces una ronda sencilla: una caja S que da <b>confusión</b> y una mezcla que da <b>difusión</b>, de modo que cada bit de salida depende de todos los de entrada y de la clave (el <b>efecto avalancha</b>). DES cayó por su clave de 56 bits, no por su diseño, y AES resiste el criptoanálisis diferencial y lineal con un margen enorme. Lo que sí rompe un cifrado sólido es su implementación (tiempo, caché, consumo) y su uso (repetir el <i>nonce</i>, no autenticar): los dos temas del <a href="04-modos-de-operacion.html">capítulo 4</a>.</p></div></section>
+<section><h2>Pruébate</h2><div class="quiz"><h3>Pruébate</h3><details><summary>¿Por qué un cifrado de flujo no puede usar nunca la misma pareja (clave, <i>nonce</i>) para dos mensajes?</summary><p>Porque el flujo de clave sería el mismo y <span class="math">c_1 \oplus c_2 = m_1 \oplus m_2</span>: el XOR de los cifrados es el XOR de los mensajes y la clave desaparece de la ecuación. Con texto en español, y suponiendo parte de un mensaje, el resto se recupera.</p></details><details><summary>ChaCha20 hace 20 rondas y cada ronda son 4 cuartos de ronda. ¿Cuántos cuartos de ronda calcula para cifrar 1.000 bytes?</summary><p>Un bloque de flujo son 64 bytes, así que 1.000 bytes necesitan <span class="math">\lceil 1000/64 \rceil = 16</span> bloques, y cada uno son <span class="math">20 \times 4 = 80</span> cuartos de ronda: <span class="math">16 \times 80 = 1.280</span>.</p></details><details><summary>En una red de Feistel, ¿hace falta que <span class="math">F</span> sea invertible para poder descifrar?</summary><p>No. Se descifra con la misma red y las subclaves en orden inverso, porque <span class="math">L_{i-1} = R_i \oplus F(L_i, k_i)</span> solo calcula <span class="math">F</span> hacia adelante.</p></details><details><summary>¿Cuánto tarda, en promedio, recorrer la mitad del espacio de claves de DES a 90.000 millones de claves por segundo?</summary><p><span class="math">2^{55}/(9 \times 10^{10}) \approx 4 \times 10^5</span> segundos, unos 4,6 días. Una clave afortunada puede caer antes: Deep Crack tardó 56 horas.</p></details><details><summary>Calcula <code>xtime(0x80)</code> en GF(2⁸).</summary><p><code>0x80</code> desplazado un bit a la izquierda es <code>0x100</code>; salió un 1, así que se hace XOR con <code>0x11b</code> y da <code>0x1b</code>.</p></details><details><summary>Si el cifrado de AES-128 cambia en unos 64 bits al cambiar un bit del texto, ¿es una falla?</summary><p>No: es lo que se busca, el efecto avalancha. Una diferencia mucho menor (o mucho mayor y sistemática) sería la falla.</p></details></div></section>
+<section><h2>Para investigar</h2><div class="investiga"><h3>Para investigar</h3><p class="hint">Estas preguntas no se responden en el capítulo: búscalas por tu cuenta.</p><ol><li>¿Qué es un ataque biclique y por qué mejora solo en un factor de cuatro la búsqueda exhaustiva contra AES?<small>Pista: busca «biclique cryptanalysis of the full AES Bogdanov Khovratovich Rijmen».</small></li><li>¿Qué dice el teorema de Luby y Rackoff sobre las redes de Feistel?<small>Pista: busca «Luby-Rackoff theorem four rounds Feistel pseudorandom permutation».</small></li><li>¿Cómo se ejecuta el ataque de encuentro en el medio (<i>meet-in-the-middle</i>) contra el doble DES, con una tabla de <span class="math">2^{56}</span> entradas, y por qué 3DES queda en unos 112 bits?<small>Pista: busca «meet in the middle attack double DES».</small></li><li>¿Cómo funcionan las instrucciones <code>AESENC</code> y <code>AESENCLAST</code> de AES-NI?<small>Pista: busca «Intel AES-NI white paper Gueron».</small></li><li>En un ataque de caché contra AES con tablas, ¿por qué una línea de caché revela solo unos pocos bits de la clave y cómo se reúnen muchas mediciones?<small>Pista: busca «Osvik Shamir Tromer cache attacks AES Prime+Probe».</small></li><li>¿Qué es el <i>bitslicing</i> y cómo permite calcular AES sin tablas?<small>Pista: busca «bitsliced AES constant time implementation».</small></li></ol></div></section>
+<section><h2>Para saber más</h2><div class="vids"><span>Para saber más</span><a class="vid" href="https://doi.org/10.6028/NIST.FIPS.197-upd1" target="_blank" rel="noopener">NIST: FIPS 197, el estándar AES <small>la especificación, con el ejemplo completo del apéndice B y los vectores del C, en inglés</small></a><a class="vid" href="https://www.rfc-editor.org/rfc/rfc8439" target="_blank" rel="noopener">RFC 8439: ChaCha20 y Poly1305 para protocolos de la IETF <small>con el cuarto de ronda y los vectores de prueba, en inglés</small></a><a class="vid" href="https://link.springer.com/book/10.1007/978-3-662-60769-5" target="_blank" rel="noopener">Daemen y Rijmen: <i>The Design of Rijndael</i> <small>el libro de los autores, con la estrategia de la ruta ancha, en inglés</small></a><a class="vid" href="https://toc.cryptobook.us/" target="_blank" rel="noopener">Boneh y Shoup: <i>A Graduate Course in Applied Cryptography</i> <small>el capítulo de cifrados de bloque, gratis en línea, en inglés</small></a><a class="vid" href="https://www.engr.mun.ca/~howard/PAPERS/ldc_tutorial.pdf" target="_blank" rel="noopener">Heys: «A Tutorial on Linear and Differential Cryptanalysis» <small>el ataque sobre una SPN de juguete, paso a paso, en inglés</small></a><a class="vid" href="https://cr.yp.to/antiforgery/cachetiming-20050414.pdf" target="_blank" rel="noopener">Bernstein: «Cache-timing attacks on AES» (2005) <small>el ataque de caché original, en inglés</small></a><a class="vid" href="https://cryptopals.com/sets/1" target="_blank" rel="noopener">Cryptopals: conjunto 1 <small>retos de cifrado; el reto 7 descifra un archivo con AES-128-ECB, en inglés</small></a></div></section>
+<label class="got"><input type="checkbox" id="got"> Lo tengo claro</label>
+<nav class="pager" id="pager" aria-label="Capítulo anterior y siguiente"></nav>
+</main>
+</div>
+<footer><span>Generado, editado y curado por <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">Alexander A. Ramírez M.</a></span><span>El contenido se comparte bajo la licencia <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es" target="_blank" rel="noopener">CC BY-SA 4.0, Atribución/Reconocimiento-CompartirIgual 4.0 Internacional</a>.</span><span>© 2002–<span data-anio>2026</span> Alexander A. Ramírez M. · <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://github.com/aaramirez" target="_blank" rel="noopener">GitHub</a></span><script>document.querySelectorAll('[data-anio]').forEach(function (e) { e.textContent = new Date().getFullYear(); });</script></footer>
+</div>
+<script src="assets/lab.js"></script>
+<script>
+(function(){
+const raiz=document.querySelector('[id="03-lab-1"]');
+const $=s=>raiz.querySelector(s);
+const rotl=(v,n)=>((v<<n)|(v>>>(32-n)))>>>0;
+const h8=x=>(x>>>0).toString(16).padStart(8,'0');
+function bytes8(t){const b=Array.from(new TextEncoder().encode(t)).slice(0,8);while(b.length<8)b.push(32);return b;}
+function palabras(b){const w=[];for(let i=0;i<8;i+=4)w.push(((b[i]<<24)|(b[i+1]<<16)|(b[i+2]<<8)|b[i+3])>>>0);return w;}
+function aBytes(l,r){const o=[];[l,r].forEach(w=>{o.push(w>>>24,(w>>>16)&255,(w>>>8)&255,w&255);});return o;}
+function F(R,k,modo){
+  if(modo==='and')return(R&k)>>>0;
+  if(modo==='cero')return 0;
+  const f=Math.imul((R^k)>>>0,0x9E3779B1)>>>0;return(rotl(f,13)^(f>>>9))>>>0;
+}
+function subclaves(kw,n){const s=[];for(let i=1;i<=n;i++)s.push(rotl(kw[(i-1)&1],(5*i)%32));return s;}
+/* devuelve estados [(L,R) antes de cada ronda ... después de la última] y la salida con el intercambio final */
+function feistel(l,r,ks,modo){
+  const est=[[l,r]];
+  ks.forEach(k=>{const nl=r,nr=(l^F(r,k,modo))>>>0;l=nl;r=nr;est.push([l,r]);});
+  return{est,sal:[r,l]};
+}
+const pc=x=>{let c=0;x>>>=0;while(x){c+=x&1;x>>>=1;}return c;};
+let st={};
+function celdaTxt(b){return b.map(x=>(x>=32&&x<127)?String.fromCharCode(x):'·').join('');}
+function th(tr,t){const e=document.createElement('th');e.textContent=t;tr.appendChild(e);}
+function td(tr,t){const e=document.createElement('td');e.textContent=t;tr.appendChild(e);return e;}
+function pinta(){
+  const n=+$('#cr3l1-n').value,modo=$('#cr3l1-f').value,ord=$('#cr3l1-ord').value;
+  $('#cr3l1-no').textContent=n;
+  const pt=bytes8($('#cr3l1-pt').value),kb=bytes8($('#cr3l1-k').value);
+  const kw=palabras(kb),ks=subclaves(kw,n),[l0,r0]=palabras(pt);
+  const E=feistel(l0,r0,ks,modo);
+  const ksd=ord==='inv'?ks.slice().reverse():ks.slice();
+  const D=feistel(E.sal[0],E.sal[1],ksd,modo);
+  const pl=aBytes(D.sal[0],D.sal[1]);
+  const ok=pl.every((v,i)=>v===pt[i]);
+  /* tablas */
+  const te=$('#cr3l1-te'),tdd=$('#cr3l1-td');te.textContent='';tdd.textContent='';
+  [te,tdd].forEach(t=>{const tr=document.createElement('tr');['ronda','subclave','L','R'].forEach(x=>th(tr,x));t.appendChild(tr);});
+  E.est.forEach((e,i)=>{const tr=document.createElement('tr');td(tr,i===0?'entrada':String(i));td(tr,i===0?'':h8(ks[i-1]));td(tr,h8(e[0]));td(tr,h8(e[1]));te.appendChild(tr);});
+  let tr=document.createElement('tr');tr.className='s';td(tr,'salida');td(tr,'(se intercambian)');td(tr,h8(E.sal[0]));td(tr,h8(E.sal[1]));te.appendChild(tr);
+  D.est.forEach((e,j)=>{const tr=document.createElement('tr');
+    const m=E.est[n-j];const igual=m&&m[0]===e[1]&&m[1]===e[0];
+    tr.className=igual?'v':'';
+    td(tr,j===0?'entrada':String(j));td(tr,j===0?'':h8(ksd[j-1]));td(tr,h8(e[0]));td(tr,h8(e[1]));tdd.appendChild(tr);});
+  tr=document.createElement('tr');tr.className=ok?'v':'n';td(tr,'salida');td(tr,'(se intercambian)');td(tr,h8(D.sal[0]));td(tr,h8(D.sal[1]));tdd.appendChild(tr);
+  /* avalancha por rondas */
+  let h='<line x1="40" y1="20" x2="650" y2="20" style="stroke:none"/>';
+  const base=128,sc=(base-14)/64;
+  h+='<line x1="40" y1="'+(base-32*sc)+'" x2="650" y2="'+(base-32*sc)+'" style="stroke:var(--good);stroke-dasharray:5 4"/><text x="44" y="'+(base-32*sc-4)+'" style="font:600 10px var(--f-mono);fill:var(--good)">32 = la mitad</text>';
+  h+='<line x1="40" y1="'+base+'" x2="650" y2="'+base+'" style="stroke:var(--line)"/>';
+  for(let m=1;m<=16;m++){
+    const k2=subclaves(kw,m);const a=feistel(l0,r0,k2,modo).sal,b=feistel((l0^0x80000000)>>>0,r0,k2,modo).sal;
+    const d=pc(a[0]^b[0])+pc(a[1]^b[1]);const x=48+(m-1)*37,alto=d*sc;
+    h+='<rect x="'+x+'" y="'+(base-alto)+'" width="26" height="'+Math.max(alto,0.5)+'" rx="3" style="fill:'+(m===n?'var(--accent)':'var(--warm)')+';opacity:'+(m===n?1:.55)+'"/>';
+    h+='<text x="'+(x+13)+'" y="'+(base-alto-3)+'" text-anchor="middle" style="font:600 10px var(--f-mono);fill:var(--ink)">'+d+'</text>';
+    h+='<text x="'+(x+13)+'" y="'+(base+15)+'" text-anchor="middle" style="font:600 10px var(--f-display);fill:var(--muted)">'+m+'</text>';
+    if(m===n)st.d=d;
+  }
+  h+='<text x="345" y="164" text-anchor="middle" style="font:600 11px var(--f-display);fill:var(--muted)">número de rondas (la barra azul es la elegida)</text>';
+  $('#cr3l1-g').innerHTML=h;
+  const o=$('#cr3l1-out');o.textContent='';const sp=document.createElement('span');
+  let tx='Cifrado de «'+celdaTxt(pt)+'»: '+h8(E.sal[0])+h8(E.sal[1])+'. Al descifrar sale «'+celdaTxt(pl)+'»: '+(ok?'es el mismo bloque. ':'NO es el bloque original. ');
+  if(ok&&modo!=='mezcla')tx+='Funciona aunque F '+(modo==='and'?'no se pueda invertir':'no haga nada')+': la estructura de Feistel se invierte sola, sin invertir F. ';
+  if(ok&&modo==='cero')tx+='Pero no protege nada: R pasa tal cual y L solo se mezcla con subclaves, así que no hay difusión. ';
+  if(!ok&&ord==='igual')tx+='Con las subclaves en el mismo orden la última ronda no deshace la primera. ';
+  tx+='Con '+n+' ronda'+(n===1?'':'s')+', cambiar un bit del bloque cambia '+st.d+' de 64 bits del cifrado.';
+  sp.textContent=tx;o.appendChild(sp);
+}
+$('#cr3l1-mas').addEventListener('click',()=>{const s=$('#cr3l1-n');s.value=Math.min(16,+s.value+1);pinta();});
+$('#cr3l1-rs').addEventListener('click',()=>{$('#cr3l1-n').value=4;$('#cr3l1-f').value='mezcla';$('#cr3l1-ord').value='inv';$('#cr3l1-pt').value='Paga $10';$('#cr3l1-k').value='clave-ab';pinta();});
+['cr3l1-n'].forEach(i=>$('#'+i).addEventListener('input',pinta));
+['cr3l1-f','cr3l1-ord'].forEach(i=>$('#'+i).addEventListener('change',pinta));
+['cr3l1-pt','cr3l1-k'].forEach(i=>$('#'+i).addEventListener('input',pinta));
+pinta();
+})();
+</script>
+<script>
+(function(){
+const raiz=document.querySelector('[id="03-lab-2"]');
+const $=s=>raiz.querySelector(s);
+const SB=new Uint8Array(256);
+function xt(a){return((a<<1)^((a&0x80)?0x1b:0))&0xff;}
+function gm(a,b){let p=0;while(b){if(b&1)p^=a;a=xt(a);b>>=1;}return p;}
+(function(){const inv=new Uint8Array(256);
+  for(let a=1;a<256;a++)for(let b=1;b<256;b++)if(gm(a,b)===1){inv[a]=b;break;}
+  for(let x=0;x<256;x++){let b=inv[x],s=b;for(let i=0;i<4;i++){b=((b<<1)|(b>>7))&0xff;s^=b;}SB[x]=s^0x63;}})();
+function expand(key){const w=key.slice();let rc=1;
+  for(let i=16;i<176;i+=4){let t=w.slice(i-4,i);
+    if(i%16===0){t=[SB[t[1]]^rc,SB[t[2]],SB[t[3]],SB[t[0]]];rc=xt(rc);}
+    for(let j=0;j<4;j++)w[i+j]=w[i-16+j]^t[j];}
+  const r=[];for(let i=0;i<11;i++)r.push(w.slice(16*i,16*i+16));return r;}
+const sub=s=>s.map(x=>SB[x]);
+function shift(s){const o=new Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)o[4*c+r]=s[4*((c+r)%4)+r];return o;}
+function mix(s){const o=new Array(16);for(let c=0;c<4;c++){const a=s.slice(4*c,4*c+4);
+  o[4*c]=gm(a[0],2)^gm(a[1],3)^a[2]^a[3];o[4*c+1]=a[0]^gm(a[1],2)^gm(a[2],3)^a[3];
+  o[4*c+2]=a[0]^a[1]^gm(a[2],2)^gm(a[3],3);o[4*c+3]=gm(a[0],3)^a[1]^a[2]^gm(a[3],2);}return o;}
+const add=(s,k)=>s.map((x,i)=>x^k[i]);
+function pasos(pt,key){const rk=expand(key);const out=[{n:'Entrada: el texto tal cual',s:pt.slice()}];
+  let s=add(pt,rk[0]);out.push({n:'AddRoundKey (ronda 0: se suma la clave)',s,r:0});
+  for(let r=1;r<=10;r++){s=sub(s);out.push({n:'SubBytes (ronda '+r+')',s,r});s=shift(s);out.push({n:'ShiftRows (ronda '+r+')',s,r});
+    if(r<10){s=mix(s);out.push({n:'MixColumns (ronda '+r+')',s,r});}
+    s=add(s,rk[r]);out.push({n:'AddRoundKey (ronda '+r+')',s,r,fin:true});}
+  return out;}
+const hx=a=>Array.from(a).map(x=>x.toString(16).padStart(2,'0')).join('');
+const fx=h=>h.match(/../g).map(x=>parseInt(x,16));
+const pc=x=>{let c=0;while(x){c+=x&1;x>>=1;}return c;};
+/* comprobación contra FIPS 197 C.1 */
+const vf=pasos(fx('00112233445566778899aabbccddeeff'),fx('000102030405060708090a0b0c0d0e0f'));
+const okAES=hx(vf[vf.length-1].s)==='69c4e0d86a7b0430d8cdb78070b4c55a';
+function bytes16(t){const b=Array.from(new TextEncoder().encode(t)).slice(0,16);while(b.length<16)b.push(32);return b;}
+const selBy=$('#cr3l2-by'),selBi=$('#cr3l2-bi');
+for(let i=0;i<16;i++){const o=document.createElement('option');o.value=i;o.textContent=i;selBy.appendChild(o);}
+for(let i=0;i<8;i++){const o=document.createElement('option');o.value=i;o.textContent=i;selBi.appendChild(o);}
+selBy.value='6';selBi.value='3';
+let paso=0,A,B;
+function calcula(){
+  const pt=bytes16($('#cr3l2-pt').value),k=bytes16($('#cr3l2-k').value);
+  const pt2=pt.slice(),k2=k.slice();const by=+selBy.value,bi=+selBi.value;
+  if($('#cr3l2-dnd').value==='t')pt2[by]^=1<<bi;else k2[by]^=1<<bi;
+  A=pasos(pt,k);B=pasos(pt2,k2);
+}
+function celda(x,y,v,c,t){
+  return '<rect x="'+x+'" y="'+y+'" width="40" height="36" rx="4" style="fill:'+c+';stroke:var(--line)"/><text x="'+(x+20)+'" y="'+(y+23)+'" text-anchor="middle" style="font:600 13px var(--f-mono);fill:'+t+'">'+v+'</text>';
+}
+function tabla(x0,s,d,titulo,modo){
+  let h='<text x="'+x0+'" y="18" style="font:700 12px var(--f-display);fill:var(--muted)">'+titulo+'</text>';
+  for(let c=0;c<4;c++)for(let r=0;r<4;r++){
+    const i=4*c+r;let col='var(--card)',tx='var(--ink)';
+    if(modo==='d'){const v=s[i]^d[i];col=v?'var(--warm-soft)':'var(--card)';tx=v?'var(--warm)':'var(--muted)';h+=celda(x0+c*44,28+r*40,v.toString(16).padStart(2,'0'),col,tx);}
+    else{const df=s[i]!==d[i];if(df&&modo==='b'){col='var(--warm-soft)';tx='var(--warm)';}h+=celda(x0+c*44,28+r*40,s[i].toString(16).padStart(2,'0'),col,tx);}
+  }
+  return h;
+}
+function pinta(){
+  const a=A[paso],b=B[paso];
+  $('#cr3l2-so').textContent=paso;$('#cr3l2-sl').value=paso;
+  $('#cr3l2-pn').textContent='Paso '+paso+' de 40: '+a.n;
+  $('#cr3l2-g').innerHTML=tabla(14,a.s,b.s,'ORIGINAL','a')+tabla(236,b.s,a.s,'CON EL BIT CAMBIADO','b')+tabla(458,a.s,b.s,'DIFERENCIA (A XOR B)','d');
+  /* barras */
+  let h='';const fins=[];A.forEach((p,i)=>{if(i===1||p.fin)fins.push(i);});
+  const W=660,base=150,top=18,sc=(base-top)/128;
+  h+='<line x1="40" y1="'+(base-64*sc)+'" x2="650" y2="'+(base-64*sc)+'" style="stroke:var(--good);stroke-dasharray:5 4"/><text x="44" y="'+(base-64*sc-4)+'" style="font:600 10px var(--f-mono);fill:var(--good)">64 = la mitad</text>';
+  h+='<line x1="40" y1="'+base+'" x2="650" y2="'+base+'" style="stroke:var(--line)"/>';
+  fins.forEach((i,j)=>{
+    const d=A[i].s.reduce((t,v,q)=>t+pc(v^B[i].s[q]),0);const x=60+j*54;const alto=d*sc;
+    const act=i<=paso;
+    h+='<rect x="'+x+'" y="'+(base-alto)+'" width="34" height="'+Math.max(alto,0.5)+'" rx="3" style="fill:'+(act?'var(--warm)':'var(--line)')+';opacity:'+(act?1:.5)+'"/>';
+    h+='<text x="'+(x+17)+'" y="'+(base-alto-4)+'" text-anchor="middle" style="font:600 11px var(--f-mono);fill:var(--ink)">'+d+'</text>';
+    h+='<text x="'+(x+17)+'" y="'+(base+16)+'" text-anchor="middle" style="font:600 11px var(--f-display);fill:var(--muted)">'+j+'</text>';
+  });
+  h+='<text x="350" y="184" text-anchor="middle" style="font:600 11px var(--f-display);fill:var(--muted)">ronda (0 = solo se sumó la clave)</text>';
+  $('#cr3l2-b').innerHTML=h;
+  const dif=a.s.reduce((t,v,q)=>t+pc(v^b.s[q]),0),dby=a.s.reduce((t,v,q)=>t+(v!==b.s[q]?1:0),0);
+  const o=$('#cr3l2-out');o.textContent='';const sp=document.createElement('span');
+  let tx='En este paso difieren '+dif+' de 128 bits ('+dby+' de 16 bytes). ';
+  if(paso===0)tx+='Todavía no se ha hecho nada: solo cambia el bit que elegiste. ';
+  else if(a.n.indexOf('SubBytes')===0&&a.r===1)tx+='SubBytes cambia el byte, pero solo ese byte: no mezcla entre posiciones. ';
+  else if(a.n.indexOf('MixColumns')===0&&a.r===1)tx+='MixColumns esparció el cambio por toda su columna de 4 bytes. ';
+  else if(a.n.indexOf('ShiftRows')===0&&a.r===2)tx+='ShiftRows mandó los bytes cambiados a columnas distintas. ';
+  if(paso===40){const f=A[40].s;tx+='Cifrado final del original: '+hx(f)+'. '+(dif>=48&&dif<=80?'Cerca de la mitad de los bits cambió con un solo bit de entrada: eso es el efecto avalancha.':'');}
+  tx+=okAES?'':' (¡El AES del laboratorio no pasó la prueba del FIPS 197!)';
+  sp.textContent=tx;o.appendChild(sp);
+}
+function todo(){calcula();pinta();}
+$('#cr3l2-sl').addEventListener('input',e=>{paso=+e.target.value;pinta();});
+$('#cr3l2-pa').addEventListener('click',()=>{paso=Math.min(40,paso+1);pinta();});
+$('#cr3l2-fin').addEventListener('click',()=>{paso=40;pinta();});
+$('#cr3l2-rs').addEventListener('click',()=>{paso=0;$('#cr3l2-pt').value='Paga $100 a Beto';$('#cr3l2-k').value='clave-de-alicia-';$('#cr3l2-dnd').value='t';selBy.value='6';selBi.value='3';todo();});
+['cr3l2-pt','cr3l2-k'].forEach(i=>$('#'+i).addEventListener('input',todo));
+['cr3l2-dnd','cr3l2-by','cr3l2-bi'].forEach(i=>$('#'+i).addEventListener('change',todo));
+todo();
+})();
+</script>
+</body>
+</html>

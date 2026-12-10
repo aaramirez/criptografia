@@ -4,7 +4,7 @@ Las primitivas criptográficas, su matemática y sus protocolos: seguridad demos
 
 **Ver en línea:** https://aaramirez.github.io/criptografia/
 
-Este repositorio solo tiene el sitio generado. El curso está en preparación: la tabla de contenido ya está publicada para revisión.
+Este repositorio solo tiene el sitio generado. Curso completo: 12 capítulos con laboratorios interactivos, diagramas y prácticas. Los laboratorios calculan de verdad en el navegador (AES ronda por ronda, el oráculo de relleno, Diffie-Hellman, RSA y curvas elípticas con números que se ven, el apretón de TLS 1.3, BB84), y las prácticas usan OpenSSL en tu computador y los retos públicos de Cryptopals y CryptoHack, sin Docker y nunca contra sistemas de terceros.
 
 | # | Capítulo |
 |---|---|

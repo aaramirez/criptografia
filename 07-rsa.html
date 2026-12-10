@@ -1,0 +1,536 @@
+<!doctype html>
+<html lang="es">
+<head>
+<!-- Google Tag Manager -->
+<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','GTM-KX76XF8R');</script>
+<!-- End Google Tag Manager -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>RSA · Criptografía · Criptografía</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Las primitivas criptográficas, su matemática y sus protocolos: seguridad demostrable, AES y sus modos, funciones hash y MAC, Diffie-Hellman, RSA, curvas elípticas, firmas, TLS 1.3, pruebas de conocimiento cero y criptografía poscuántica.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400;1,8..60,600&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.css" integrity="sha384-nB0miv6/jRmo5UMMR1wu3Gz6NLsoTkbqJghGIsx//Rlm+ZU03BU6SQNC66uf4l5+" crossorigin="anonymous" referrerpolicy="no-referrer">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.js" integrity="sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-KX76XF8R"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->
+<div class="wrap" data-page="rsa">
+<header class="topbar"><a class="brand" href="index.html"><b>Criptografía</b></a><span class="eyebrow">Curso visual e interactivo · Computación</span><a class="al-sitio" href="https://aaramirez.github.io/">← Todos los cursos</a></header>
+<div class="layout">
+<nav class="toc" id="toc" aria-label="Ruta de aprendizaje"></nav>
+<main>
+<header class="page-head"><span class="num">CAPÍTULO 07 DE 12</span><h1>RSA: cifrado y firma con la factorización</h1><p class="lede">El capítulo 6 le dio a Alicia y a Beto una manera de acordar una clave sin verse. RSA agrega otra: Beto publica un candado que cualquiera puede cerrar y que solo él sabe abrir, y Alicia cifra directamente el mensaje con él. En este capítulo armas el sistema pieza por pieza con números pequeños que se ven, demuestras que descifra lo que cifra, aceleras el descifrado con el teorema chino del resto, rompes el «RSA de libro de texto» con dos trucos y estudias por qué la factorización sostiene todo y qué errores de uso lo han derribado en la práctica.</p></header>
+<p class="aviso-curado" role="note">El material de Computación está en proceso de curado: puede tener errores.</p>
+<section><h2>El teorema de Euler y la función φ (repaso)</h2><div class="prose"><p>Hasta aquí, Alicia y Beto resolvieron el secreto con una clave compartida (capítulos 3 y 4) y con un acuerdo a gritos (capítulo 6). Falta una tercera forma de lograr la confidencialidad: que Alicia pueda cifrar un mensaje para Beto <b>sin haber acordado nada antes</b>, usando solo algo que Beto publicó. Eso es la <b>criptografía de clave pública</b> o <b>asimétrica</b> (<i>public-key cryptography</i>): cada persona tiene un par de claves, una pública que cualquiera conoce y una privada que nunca sale de sus manos.</p></div><div class="analogia"><b>Imagínalo así</b><p>Piensa en un candado abierto. Beto fabrica muchos candados idénticos y los deja en una mesa de la plaza; la llave solo la tiene él. Alicia toma uno, mete su carta en una caja, cierra el candado con un clic (cerrar es fácil y no necesita la llave) y la deja. Eva ve el candado, la caja y a Alicia cerrándolo, pero abrirlo exige la llave de Beto. <b>RSA</b> (por sus autores, <i>Rivest-Shamir-Adleman</i>) es ese candado hecho con aritmética: <b>cerrar es elevar a una potencia módulo un número grande, y abrir es elevar a otra potencia que solo conoce quien sabe factorizar ese número</b>.</p></div><div class="prose"><p>RSA lo describieron Ron <b>Rivest</b>, Adi <b>Shamir</b> y Leonard <b>Adleman</b> en 1977 y lo publicaron en 1978 («A Method for Obtaining Digital Signatures and Public-Key Cryptosystems»). Clifford Cocks, de la agencia británica <b>GCHQ</b> (<i>Government Communications Headquarters</i>, cuartel general de comunicaciones del gobierno), había llegado a la misma idea en 1973, pero se mantuvo secreta hasta 1997. La idea de la clave pública, sin el mecanismo, ya la habían planteado Diffie y Hellman en 1976 (capítulo 6).</p><p>La matemática que se usa es de teoría de números elemental; si necesitas repasar las congruencias, los inversos modulares y el teorema chino del resto, están en <a href="https://aaramirez.github.io/matematicas-discretas/13-congruencias.html" target="_blank" rel="noopener">Matemáticas discretas</a>, y la divisibilidad y el algoritmo de Euclides, en <a href="https://aaramirez.github.io/matematicas-discretas/12-teoria-de-numeros.html" target="_blank" rel="noopener">su capítulo previo</a>. Aquí solo se repasa lo que se va a usar.</p><p>La <b>función φ de Euler</b> (<i>Euler's totient function</i>), <span class="math">\varphi(n)</span>, cuenta cuántos números entre 1 y <span class="math">n</span> son primos relativos con <span class="math">n</span>. Para un primo <span class="math">p</span>, <span class="math">\varphi(p) = p-1</span>, y es multiplicativa para primos distintos: si <span class="math">n = pq</span>, entonces <span class="math">\varphi(n) = (p-1)(q-1)</span>. Con los primos del curso, <span class="math">p = 61</span> y <span class="math">q = 53</span>, <span class="math">n = 3233</span> y <span class="math">\varphi(n) = 60 \cdot 52 = 3120</span>. El <b>teorema de Euler</b> dice que si <span class="math">\gcd(a, n) = 1</span>, entonces <span class="math">a^{\varphi(n)} \equiv 1 \pmod n</span>; el <b>pequeño teorema de Fermat</b> es el caso <span class="math">n = p</span> primo: <span class="math">a^{p-1} \equiv 1 \pmod p</span> para todo <span class="math">a</span> que no sea múltiplo de <span class="math">p</span>.</p><p>La asimetría que RSA explota es esta: <b>multiplicar dos primos es fácil, pero recuperar los dos primos a partir del producto es difícil</b> (el <b>problema de la factorización de enteros</b>, <i>integer factorization problem</i>). Sin conocer <span class="math">\varphi(n)</span> no se puede calcular el exponente que invierte la potencia, y calcular <span class="math">\varphi(n)</span> equivale a factorizar <span class="math">n</span>.</p></div></section>
+<section><h2>Generar las claves: primos grandes con Miller-Rabin</h2><div class="prose"><p>Beto fabrica su par de claves así:</p><ol class="steps"><li><span>Elige dos primos grandes y distintos, <span class="math">p</span> y <span class="math">q</span> (de 1.024 bits cada uno para un módulo de 2.048).</span></li><li><span>Calcula el <b>módulo</b> <span class="math">n = pq</span> y <span class="math">\varphi(n) = (p-1)(q-1)</span>.</span></li><li><span>Elige un <b>exponente público</b> <span class="math">e</span> con <span class="math">1 &lt; e &lt; \varphi(n)</span> y <span class="math">\gcd(e, \varphi(n)) = 1</span>. En la práctica casi siempre <span class="math">e = 65537 = 2^{16}+1</span> (el cuarto número de Fermat): es primo y tiene solo dos unos en binario, así que elevar a <span class="math">e</span> cuesta 16 cuadrados y una multiplicación.</span></li><li><span>Calcula el <b>exponente privado</b> <span class="math">d = e^{-1} \bmod \varphi(n)</span> con el algoritmo extendido de Euclides.</span></li></ol><p>La <b>clave pública</b> es <span class="math">(n, e)</span> y la <b>privada</b>, <span class="math">d</span> (junto con <span class="math">p</span> y <span class="math">q</span>). Con los números del curso: <span class="math">e = 17</span> y <span class="math">d = 2753</span>, porque <span class="math">17 \cdot 2753 = 46801 = 15 \cdot 3120 + 1</span>.</p></div><figure class="fig fig-flujo" id="07-diagrama-1"><div class="lienzo"><svg viewBox="0 0 900 470" style="min-width:780px" role="img" aria-label="Protocolo de RSA con los números del curso. Beto elige p = 61 y q = 53, calcula n = 3233, phi de n = 3120, e = 17 y d = 2753, y publica la clave pública (3233, 17). Alicia cifra el mensaje 65 como 65 elevado a 17 módulo 3233, que da 2790, y lo envía. Eva ve n, e y el cifrado 2790 pero no puede calcular d sin factorizar n. Beto descifra 2790 elevado a 2753 módulo 3233 y recupera 65." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f71-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f71-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f71-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f71-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">RSA CON LOS NÚMEROS DEL CURSO: QUIÉN SABE QUÉ EN CADA PASO</text>
+<rect x="30" y="40" width="200" height="30" rx="7" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="130.0" y="59.0" class="t t-s t-b" text-anchor="middle">Alicia (cifra)</text>
+<line x1="130" y1="74" x2="130" y2="440" class="vida"/>
+<rect x="350" y="40" width="200" height="30" rx="7" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="450.0" y="59.0" class="t t-s t-b" text-anchor="middle">Eva (escucha)</text>
+<line x1="450" y1="74" x2="450" y2="440" class="vida"/>
+<rect x="670" y="40" width="200" height="30" rx="7" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="770.0" y="59.0" class="t t-s t-b" text-anchor="middle">Beto (descifra)</text>
+<line x1="770" y1="74" x2="770" y2="440" class="vida"/>
+<circle cx="640" cy="112" r="10" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="640" y="116" class="t t-s t-b" text-anchor="middle">1</text>
+<rect x="590" y="92" width="290" height="78" rx="7" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="735.0" y="112.5" class="t t-s" text-anchor="middle">Beto elige p = 61 y q = 53</text>
+<text x="735.0" y="127.5" class="t t-s" text-anchor="middle">n = 3233, φ(n) = 3120</text>
+<text x="735.0" y="142.5" class="t t-s" text-anchor="middle">e = 17, d = e⁻¹ mod φ(n) = 2753</text>
+<text x="735.0" y="157.5" class="t t-s" text-anchor="middle">secretos: p, q, φ(n), d</text>
+<line x1="767" y1="215" x2="136" y2="215" style="stroke:var(--good);stroke-width:1.8" marker-end="url(#f71-g)"/>
+<text x="450.0" y="209" class="t t-xs" text-anchor="middle">(n, e) = (3233, 17): clave pública</text>
+<circle cx="754" cy="201" r="10" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="754" y="205" class="t t-s t-b" text-anchor="middle">2</text>
+<text x="450" y="240" class="t t-xs t-m" text-anchor="middle">Eva la ve; no importa</text>
+<rect x="20" y="262" width="270" height="56" rx="7" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="155.0" y="286.5" class="t t-s" text-anchor="middle">Alicia cifra m = 65:</text>
+<text x="155.0" y="301.5" class="t t-s" text-anchor="middle">c = 65¹⁷ mod 3233 = 2790</text>
+<circle cx="310" cy="290" r="10" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="310" y="294" class="t t-s t-b" text-anchor="middle">3</text>
+<line x1="133" y1="360" x2="764" y2="360" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#f71-a)"/>
+<text x="450.0" y="354" class="t t-xs" text-anchor="middle">c = 2790</text>
+<circle cx="146" cy="346" r="10" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="146" y="350" class="t t-s t-b" text-anchor="middle">4</text>
+<rect x="330" y="372" width="240" height="62" rx="7" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5" stroke-dasharray="5 4"/>
+<text x="450.0" y="392.0" class="t t-s" text-anchor="middle">Eva ve n, e y c.</text>
+<text x="450.0" y="407.0" class="t t-s" text-anchor="middle">Para m necesita d,</text>
+<text x="450.0" y="422.0" class="t t-s" text-anchor="middle">o sea, factorizar n.</text>
+<circle cx="640" cy="400" r="10" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="640" y="404" class="t t-s t-b" text-anchor="middle">5</text>
+<rect x="590" y="376" width="290" height="54" rx="7" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="735.0" y="399.5" class="t t-s" text-anchor="middle">Beto descifra:</text>
+<text x="735.0" y="414.5" class="t t-s" text-anchor="middle">m = 2790²⁷⁵³ mod 3233 = 65</text>
+</svg></div><figcaption><b>El protocolo de RSA con los números del curso.</b> Beto elige <span class="math">p = 61</span> y <span class="math">q = 53</span>, calcula <span class="math">n = 3233</span>, <span class="math">\varphi(n) = 3120</span>, <span class="math">e = 17</span> y <span class="math">d = 2753</span>, y publica <span class="math">(3233, 17)</span> (paso 2). Alicia cifra <span class="math">m = 65</span> como <span class="math">65^{17} \bmod 3233 = 2790</span> y lo envía (pasos 3 y 4). Eva ve <span class="math">n</span>, <span class="math">e</span> y <span class="math">c</span> (en rosa), pero para el mensaje necesita <span class="math">d</span>, es decir, factorizar <span class="math">n</span>. Beto descifra con <span class="math">d</span> (paso 5).</figcaption></figure><div class="prose"><p>Queda una pregunta práctica: ¿de dónde salen los primos de 1.024 bits? No existe una fórmula; se <b>buscan</b>. Se escoge al azar un número impar de 1.024 bits y se le pregunta si es primo; si no, se prueba otro. El <b>teorema de los números primos</b> dice que entre los números de <span class="math">b</span> bits uno de cada <span class="math">\ln(2^b) \approx 0{,}69\,b</span> es primo, o sea, uno de cada 710 para 1.024 bits (uno de cada 355 si solo miras los impares). Así que en promedio se prueban unos cientos de candidatos. Lo que hace falta es una prueba de primalidad rápida.</p><p>La prueba más usada es la de <b>Miller-Rabin</b> (<i>Miller-Rabin primality test</i>; Miller, 1976, la versión determinista bajo una hipótesis no demostrada, y Rabin, 1980, la probabilística). Parte del teorema de Fermat, que dice que si <span class="math">n</span> es primo, <span class="math">a^{n-1} \equiv 1</span>. El recíproco falla: hay compuestos que pasan esa prueba para todas las bases coprimas, los <b>números de Carmichael</b>, el menor de los cuales es <span class="math">561 = 3 \cdot 11 \cdot 17</span>. Miller-Rabin cierra esa grieta con una observación sobre las raíces cuadradas de 1. Si <span class="math">n</span> es primo, el único <span class="math">x</span> con <span class="math">x^2 \equiv 1 \pmod n</span> distinto de <span class="math">\pm 1</span> no existe (en un campo, <span class="math">x^2-1 = (x-1)(x+1)</span> solo se anula en <span class="math">\pm1</span>). Entonces, escribe <span class="math">n - 1 = 2^s d</span> con <span class="math">d</span> impar y mira la sucesión</p><div class="math-display">a^d,\; a^{2d},\; a^{4d},\; \dots,\; a^{2^{s}d} = a^{n-1} \pmod n.</div><p>Si <span class="math">n</span> es primo, la sucesión es o bien <span class="math">1, 1, \dots, 1</span>, o bien contiene un <span class="math">-1</span> justo antes del primer 1. Si no cumple ninguna de las dos formas, <span class="math">a</span> es un <b>testigo</b> (<i>witness</i>) de que <span class="math">n</span> es compuesto. Un compuesto que pasa la prueba con la base <span class="math">a</span> es un <b>mentiroso fuerte</b> (<i>strong liar</i>) para <span class="math">a</span>.</p></div><div class="enunciado enunciado-teorema" id="c7-rabin"><p class="enunciado-t"><b>Teorema 7.1</b> <span class="nombre">(Rabin y Monier)</span></p><p>Si <span class="math">n</span> es un impar compuesto, a lo sumo la cuarta parte de las bases <span class="math">a \in \{1, \dots, n-1\}</span> son mentirosas fuertes. Por tanto <span class="math">k</span> bases elegidas al azar dejan pasar a un compuesto con probabilidad menor que <span class="math">4^{-k}</span>.</p></div><div class="prose"><p>Un primo nunca falla (ninguna base lo delata), así que repetir la prueba con <span class="math">k = 40</span> bases deja un error menor que <span class="math">4^{-40} \approx 2^{-80}</span>, despreciable; en la práctica la cota real es mucho mejor para candidatos al azar. El laboratorio siguiente deja que lo compruebes con números pequeños.</p></div><div class="lab" id="07-lab-2"><div class="lab-title"><span class="tag">Laboratorio</span><h3>Miller-Rabin: prueba candidatos y mira cuántos testigos hacen falta para descartar un compuesto</h3></div><p class="hint">Escribe un candidato impar y una base, o usa los botones. Con <span class="math">n = 561</span> (Carmichael) y <span class="math">a = 2</span>, la prueba de Fermat dice «primo» para todas las bases coprimas, pero Miller-Rabin lo descarta con 550 de las 558 bases. Prueba 2047 (para la base 2 es mentiroso), 3233 (el módulo del curso) y 7919 (primo, ninguna base lo delata), y usa «Siguiente base al azar» para ver cuántas rondas hacen falta en la práctica.</p><style>
+[id="07-lab-2"] .cr7l2-caja{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px;min-width:0}
+[id="07-lab-2"] .cr7l2-rot{font:700 .7rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin:0 0 6px}
+[id="07-lab-2"] .cr7l2-pan{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:12px;align-items:start;margin-top:12px}
+[id="07-lab-2"] .cr7l2-sv{overflow-x:auto;max-width:100%}
+[id="07-lab-2"] svg.cr7l2-svg{display:block;width:100%;min-width:360px;height:auto;font-family:var(--f-display)}
+[id="07-lab-2"] .cr7l2-tx{fill:var(--ink);font:600 11px var(--f-display)}
+[id="07-lab-2"] .cr7l2-tm{fill:var(--muted);font:500 10px var(--f-mono)}
+[id="07-lab-2"] .cr7l2-lis{list-style:none;margin:0;padding:0;font:500 .8rem var(--f-mono);display:grid;gap:4px}
+[id="07-lab-2"] .cr7l2-lis li{padding:3px 8px;border-radius:6px;background:var(--paper);overflow-wrap:anywhere}
+[id="07-lab-2"] .cr7l2-lis li.s{background:var(--accent-soft)}
+[id="07-lab-2"] .cr7l2-lis li.m{background:var(--warm-soft)}
+[id="07-lab-2"] .cr7l2-lis li.g{background:var(--good-soft)}
+[id="07-lab-2"] .opciones input[type=number]{font:500 .92rem var(--f-mono);padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);width:100%;box-sizing:border-box}
+</style>
+<div class="opciones">
+  <label>n, el candidato (impar, hasta 9 cifras)<input type="number" id="cr7l2-n" min="5" max="999999999" step="2" value="561"></label>
+  <label>a, la base con la que se prueba<input type="number" id="cr7l2-a" min="2" max="999999997" step="1" value="2"></label>
+</div>
+<div class="btns" role="group" aria-label="Candidatos y bases">
+  <button type="button" class="primary" id="cr7l2-b561">561 (Carmichael)</button>
+  <button type="button" id="cr7l2-b2047">2047 (compuesto)</button>
+  <button type="button" id="cr7l2-b7919">7919 (primo)</button>
+  <button type="button" id="cr7l2-b3233">3233 (= 61·53)</button>
+  <button type="button" id="cr7l2-sig">Siguiente base al azar</button>
+  <button type="button" id="cr7l2-rs">Reiniciar las bases al azar</button>
+</div>
+<div class="cr7l2-pan">
+  <div class="cr7l2-caja"><span class="cr7l2-rot">Una prueba, con la base a</span><ul class="cr7l2-lis" id="cr7l2-sec"></ul></div>
+  <div class="cr7l2-caja"><span class="cr7l2-rot">Todas las bases de 2 a n−2 (o las primeras 20.000)</span><div class="cr7l2-sv"><svg id="cr7l2-svg" class="cr7l2-svg" viewBox="0 0 440 150" role="img" aria-label="Barras con la cantidad de testigos, de mentirosos de Miller-Rabin y de mentirosos de Fermat entre todas las bases"></svg></div><ul class="cr7l2-lis" id="cr7l2-res" style="margin-top:8px"></ul></div>
+</div>
+<div class="readout texto" id="cr7l2-out" aria-live="polite"><span>Cargando…</span></div>
+<p class="hint">Un <b>testigo</b> es una base con la que la prueba demuestra que n es compuesto; un <b>mentiroso</b> es una base con la que un compuesto pasa por primo. Para todo compuesto impar, al menos 3/4 de las bases son testigos (Rabin, 1980). Las bases «al azar» salen de una semilla fija: siempre la misma secuencia.</p></div><div class="prose"><p>En producción esto lo hace la biblioteca: OpenSSL combina divisiones por primos pequeños con varias rondas de Miller-Rabin (más una prueba de Lucas en algunas versiones), y los estándares como <b>FIPS</b> (<i>Federal Information Processing Standards</i>, normas federales de EE. UU.) 186-5 fijan el número de rondas según el tamaño. Nunca se implementa a mano para un uso real; lo importante es entender por qué funciona.</p></div></section>
+<section><h2>Cifrar y descifrar, y la demostración de que funciona</h2><div class="prose"><p>Para cifrar, Alicia toma el mensaje como un número <span class="math">m</span> con <span class="math">0 \le m &lt; n</span> y calcula <span class="math">c = m^e \bmod n</span>. Para descifrar, Beto calcula <span class="math">m = c^d \bmod n</span>. Con los números del curso: <span class="math">m = 65</span> se cifra en <span class="math">c = 65^{17} \bmod 3233 = 2790</span>, y <span class="math">2790^{2753} \bmod 3233 = 65</span>. Calcular <span class="math">65^{17}</span> no exige multiplicar 17 veces: se <b>eleva al cuadrado y se multiplica</b> (exponenciación rápida, capítulo 6), con las cinco vueltas del bit de <span class="math">e = 10001_2</span>.</p><p>Falta lo importante: ¿por qué descifrar devuelve <span class="math">m</span>? Es un teorema, y la demostración usa solo el pequeño teorema de Fermat y el teorema chino del resto.</p></div><div class="enunciado enunciado-teorema" id="c7-correccion"><p class="enunciado-t"><b>Teorema 7.2</b> <span class="nombre">(Corrección de RSA)</span></p><p>Sea <span class="math">n = pq</span> con <span class="math">p \ne q</span> primos, y sean <span class="math">e, d</span> tales que <span class="math">ed \equiv 1 \pmod{\varphi(n)}</span>. Entonces, para todo entero <span class="math">m</span> con <span class="math">0 \le m &lt; n</span>, <span class="math">(m^e)^d \equiv m \pmod n</span>.</p></div><details class="demostracion"><summary>Demostración · <a class="ref" href="#c7-correccion">Teorema 7.2</a></summary><p>Como <span class="math">ed \equiv 1 \pmod{\varphi(n)}</span>, existe <span class="math">k \ge 1</span> con <span class="math">ed = 1 + k\varphi(n) = 1 + k(p-1)(q-1)</span>. Se prueba la congruencia módulo <span class="math">p</span> y módulo <span class="math">q</span> por separado.</p><p><i>Módulo <span class="math">p</span>.</i> Hay dos casos. Si <span class="math">p \mid m</span>, entonces <span class="math">m \equiv 0</span> y <span class="math">m^{ed} \equiv 0 \equiv m \pmod p</span>. Si <span class="math">p \nmid m</span>, el pequeño teorema de Fermat da <span class="math">m^{p-1} \equiv 1 \pmod p</span>, y entonces</p><div class="math-display">m^{ed} = m \cdot m^{k(p-1)(q-1)} = m \cdot \left(m^{p-1}\right)^{k(q-1)} \equiv m \cdot 1^{k(q-1)} = m \pmod p.</div><p><i>Módulo <span class="math">q</span>.</i> El mismo argumento, intercambiando <span class="math">p</span> y <span class="math">q</span>, da <span class="math">m^{ed} \equiv m \pmod q</span>.</p><p>Como <span class="math">p</span> y <span class="math">q</span> son primos distintos, <span class="math">\gcd(p, q) = 1</span> y el teorema chino del resto dice que una congruencia módulo <span class="math">p</span> y módulo <span class="math">q</span> equivale a una congruencia módulo <span class="math">pq = n</span>. Luego <span class="math">m^{ed} \equiv m \pmod n</span>, y como <span class="math">0 \le m &lt; n</span>, el residuo es el propio <span class="math">m</span>. <span class="math">\blacksquare</span></p><p class="qed" aria-hidden="true">∎</p></details><div class="prose"><p>Nótese que la demostración <b>no</b> supone que <span class="math">m</span> sea primo relativo con <span class="math">n</span>: cubre los pocos mensajes que son múltiplos de <span class="math">p</span> o de <span class="math">q</span>, que son justo los que, si se descubrieran, entregarían un factor. También se ve por qué el exponente se calcula módulo <span class="math">\varphi(n)</span> y por qué <b>conocer <span class="math">d</span> equivale a factorizar <span class="math">n</span></b>: a partir de <span class="math">d</span> y <span class="math">e</span> se obtiene un múltiplo de <span class="math">\varphi(n)</span> (<span class="math">ed - 1</span>) y, con un algoritmo aleatorizado, los factores de <span class="math">n</span>.</p><p>Un detalle de nombre: la teoría moderna usa <span class="math">\lambda(n) = \operatorname{mcm}(p-1, q-1)</span> (función de Carmichael) en lugar de <span class="math">\varphi(n)</span> para calcular <span class="math">d</span>, y da un <span class="math">d</span> más pequeño. Con los números del curso, <span class="math">\lambda(3233) = 780</span> y <span class="math">d = 413</span> también descifra. Los dos sirven.</p></div><div class="lab" id="07-lab-1"><div class="lab-title"><span class="tag">Laboratorio</span><h3>RSA con números que se ven: elige p y q, mira n, φ(n), e y d, y cifra un mensaje paso a paso</h3></div><p class="hint">Cambia <span class="math">p</span>, <span class="math">q</span>, <span class="math">e</span> y <span class="math">m</span>, o usa los valores del curso (61, 53, 17, 65). Verás el cálculo de cada clave, la tabla de cuadrados y multiplicaciones que cifra <span class="math">m</span>, el descifrado con el teorema chino del resto y qué sabe cada personaje. Pulsa «Malorie multiplica» para ver el ataque de maleabilidad de la sección siguiente, y el botón de <span class="math">e = 3</span> con mensaje corto para ver otro fallo del RSA de libro de texto.</p><style>
+[id="07-lab-1"] .cr7l1-caja{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px;min-width:0}
+[id="07-lab-1"] .cr7l1-rot{font:700 .7rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin:0 0 6px}
+[id="07-lab-1"] .cr7l1-pan{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:12px;align-items:start;margin-top:12px}
+[id="07-lab-1"] .cr7l1-sv{overflow-x:auto;max-width:100%}
+[id="07-lab-1"] svg.cr7l1-svg{display:block;width:100%;min-width:560px;height:auto;font-family:var(--f-display)}
+[id="07-lab-1"] .cr7l1-caj{fill:var(--card);stroke:var(--line);stroke-width:1.3}
+[id="07-lab-1"] .cr7l1-caj.a{fill:var(--accent-soft);stroke:var(--accent)}
+[id="07-lab-1"] .cr7l1-caj.b{fill:var(--good-soft);stroke:var(--good)}
+[id="07-lab-1"] .cr7l1-caj.w{fill:var(--warm-soft);stroke:var(--warm)}
+[id="07-lab-1"] .cr7l1-tx{fill:var(--ink);font:600 12px var(--f-display)}
+[id="07-lab-1"] .cr7l1-tm{fill:var(--muted);font:500 10.5px var(--f-mono)}
+[id="07-lab-1"] .cr7l1-fl{stroke:var(--muted);stroke-width:1.8;fill:none}
+[id="07-lab-1"] .cr7l1-tbl{width:100%;font:500 .78rem var(--f-mono);border-collapse:collapse}
+[id="07-lab-1"] .cr7l1-tbl th,[id="07-lab-1"] .cr7l1-tbl td{padding:2px 6px;border-bottom:1px solid var(--line);text-align:left;overflow-wrap:anywhere}
+[id="07-lab-1"] .cr7l1-tbl tr.u td{background:var(--accent-soft)}
+[id="07-lab-1"] .cr7l1-lis{list-style:none;margin:0;padding:0;font:500 .8rem var(--f-mono);display:grid;gap:4px}
+[id="07-lab-1"] .cr7l1-lis li{padding:3px 8px;border-radius:6px;background:var(--paper);overflow-wrap:anywhere}
+[id="07-lab-1"] .cr7l1-lis li.s{background:var(--accent-soft)}
+[id="07-lab-1"] .cr7l1-lis li.m{background:var(--warm-soft)}
+[id="07-lab-1"] .opciones input[type=number]{font:500 .92rem var(--f-mono);padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);width:100%;box-sizing:border-box}
+</style>
+<div class="opciones">
+  <label>p (primo)<input type="number" id="cr7l1-p" min="3" max="99991" step="1" value="61"></label>
+  <label>q (primo)<input type="number" id="cr7l1-q" min="3" max="99991" step="1" value="53"></label>
+  <label>e (exponente público)<input type="number" id="cr7l1-e" min="3" max="99999999" step="2" value="17"></label>
+  <label>m (mensaje, un número menor que n)<input type="number" id="cr7l1-m" min="0" max="9999999999" step="1" value="65"></label>
+</div>
+<div class="btns" role="group" aria-label="Valores de ejemplo y ataque">
+  <button type="button" class="primary" id="cr7l1-cur">Valores del curso (61, 53, 17, 65)</button>
+  <button type="button" id="cr7l1-peq">e = 3 y mensaje corto (47, 71, 3, 14)</button>
+  <button type="button" id="cr7l1-mal">Malorie multiplica c por 2<sup>e</sup></button>
+  <button type="button" id="cr7l1-rs">Reiniciar a Malorie quieta</button>
+</div>
+<div class="cr7l1-caja" style="margin-top:12px"><span class="cr7l1-rot">Quién sabe qué</span><div class="cr7l1-sv"><svg id="cr7l1-svg" class="cr7l1-svg" viewBox="0 0 760 170" role="img" aria-label="Beto guarda p, q y d y publica n y e; Alicia cifra m con n y e y envía c; Eva ve n, e y c; Beto descifra con d"></svg></div></div>
+<div class="cr7l1-pan">
+  <div class="cr7l1-caja"><span class="cr7l1-rot">Las claves, paso a paso</span><ul class="cr7l1-lis" id="cr7l1-pasos"></ul></div>
+  <div class="cr7l1-caja"><span class="cr7l1-rot">Cifrar: elevar al cuadrado y multiplicar (m<sup>e</sup> mod n)</span><div class="cr7l1-sv"><table class="cr7l1-tbl" id="cr7l1-tabla"></table></div></div>
+  <div class="cr7l1-caja"><span class="cr7l1-rot">Descifrar con el teorema chino del resto</span><ul class="cr7l1-lis" id="cr7l1-crt"></ul></div>
+</div>
+<div class="readout texto" id="cr7l1-out" aria-live="polite"><span>Cargando…</span></div>
+<p class="hint">Todo se calcula con <code>BigInt</code> en tu navegador. Con primos de juguete (hasta cinco cifras) n se factoriza a mano: es a propósito, para que veas cada número. Si p y q son los del curso, n = 3233, φ(n) = 3120, d = 2753 y m = 65 se cifra como 2790.</p></div></section>
+<section><h2>Acelerar con el teorema chino del resto</h2><div class="prose"><p>Descifrar con <span class="math">d</span> es caro: <span class="math">d</span> tiene tantos bits como <span class="math">n</span> (2.048), así que <span class="math">c^d \bmod n</span> son unos 2.048 cuadrados de números de 2.048 bits. Cifrar es barato porque <span class="math">e</span> es corto; descifrar es dos órdenes de magnitud más lento. Como Beto <b>conoce <span class="math">p</span> y <span class="math">q</span></b>, puede dividir el trabajo en dos exponenciaciones módulo números de 1.024 bits y recombinar con el <b>teorema chino del resto</b> (<i>Chinese remainder theorem</i>, CRT).</p><p>Se guardan <span class="math">d_p = d \bmod (p-1)</span>, <span class="math">d_q = d \bmod (q-1)</span> y <span class="math">q_{\text{inv}} = q^{-1} \bmod p</span>. Para descifrar:</p><div class="math-display">m_p = c^{d_p} \bmod p, \qquad m_q = c^{d_q} \bmod q, \qquad h = q_{\text{inv}}\,(m_p - m_q) \bmod p, \qquad m = m_q + h\,q.</div><p>Es correcto porque <span class="math">m \equiv m_q \pmod q</span> por construcción y <span class="math">m \equiv m_q + q_{\text{inv}}(m_p - m_q) q \equiv m_q + (m_p - m_q) = m_p \pmod p</span>. Con los números del curso: <span class="math">d_p = 2753 \bmod 60 = 53</span>, <span class="math">d_q = 2753 \bmod 52 = 49</span>, <span class="math">q_{\text{inv}} = 53^{-1} \bmod 61 = 38</span>. Para <span class="math">c = 2790</span>: <span class="math">m_p = 45^{53} \bmod 61 = 4</span> y <span class="math">m_q = 34^{49} \bmod 53 = 12</span>, así que <span class="math">h = 38\,(4-12) \bmod 61 = 1</span> y <span class="math">m = 12 + 1 \cdot 53 = 65</span>.</p></div><figure class="fig fig-flujo" id="07-diagrama-2"><div class="lienzo"><svg viewBox="0 0 900 360" style="min-width:760px" role="img" aria-label="Descifrado de RSA con el teorema chino del resto. El cifrado c = 2790 se reduce módulo p = 61 y módulo q = 53; se calcula m_p = c elevado a d_p módulo p, que da 4, y m_q = c elevado a d_q módulo q, que da 12, con d_p = 53 y d_q = 49. Luego se recombina con h = q inverso por (m_p menos m_q) módulo p, que da 1, y m = m_q más h por q, que da 65." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f72-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f72-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f72-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f72-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">DESCIFRAR CON EL TEOREMA CHINO DEL RESTO: DOS EXPONENCIACIONES PEQUEÑAS EN LUGAR DE UNA GRANDE</text>
+<rect x="20" y="150" width="150" height="54" rx="7" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="95.0" y="173.5" class="t t-s t-b" text-anchor="middle">c = 2790</text>
+<text x="95.0" y="188.5" class="t t-s" text-anchor="middle">el cifrado</text>
+<rect x="260" y="56" width="260" height="58" rx="7" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="390.0" y="81.5" class="t t-s" text-anchor="middle">c mod p = 2790 mod 61 = 45</text>
+<text x="390.0" y="96.5" class="t t-s" text-anchor="middle">m_p = 45^53 mod 61 = 4 (dp = 53)</text>
+<rect x="260" y="236" width="260" height="58" rx="7" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="390.0" y="261.5" class="t t-s" text-anchor="middle">c mod q = 2790 mod 53 = 34</text>
+<text x="390.0" y="276.5" class="t t-s" text-anchor="middle">m_q = 34^49 mod 53 = 12 (dq = 49)</text>
+<line x1="172" y1="165" x2="258" y2="92" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#f72-a)"/>
+<line x1="172" y1="190" x2="258" y2="262" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#f72-a)"/>
+<rect x="610" y="140" width="270" height="76" rx="7" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="745.0" y="167.0" class="t t-s t-b" text-anchor="middle">Recombinar (Garner)</text>
+<text x="745.0" y="182.0" class="t t-s" text-anchor="middle">h = q⁻¹(m_p − m_q) mod p = 38·(4−12) mod 61 = 1</text>
+<text x="745.0" y="197.0" class="t t-s" text-anchor="middle">m = m_q + h·q = 12 + 1·53 = 65</text>
+<line x1="522" y1="88" x2="608" y2="160" style="stroke:var(--good);stroke-width:1.8" marker-end="url(#f72-g)"/>
+<line x1="522" y1="264" x2="608" y2="196" style="stroke:var(--good);stroke-width:1.8" marker-end="url(#f72-g)"/>
+<text x="450" y="330" class="t t-xs t-m" text-anchor="middle">Con p y q de 1.024 bits, las dos exponenciaciones son de 1.024 bits y valen cerca de la cuarta parte del trabajo de una de 2.048 bits.</text>
+</svg></div><figcaption><b>Descifrar con el teorema chino del resto.</b> El cifrado <span class="math">c = 2790</span> se reduce módulo <span class="math">p = 61</span> (da 45) y módulo <span class="math">q = 53</span> (da 34). Se calculan <span class="math">m_p = 4</span> y <span class="math">m_q = 12</span> con los exponentes pequeños <span class="math">d_p</span> y <span class="math">d_q</span>, y se recombinan con <span class="math">h = 1</span> en <span class="math">m = 65</span>. Con primos de 1.024 bits, son dos exponenciaciones de 1.024 bits en lugar de una de 2.048, unas cuatro veces menos trabajo.</figcaption></figure><div class="prose"><p>Por eso la clave privada de RSA que guarda OpenSSL no es solo <span class="math">d</span>: trae <span class="math">p</span>, <span class="math">q</span>, <span class="math">d_p</span>, <span class="math">d_q</span> y <span class="math">q_{\text{inv}}</span>, justo los valores del teorema chino del resto. La práctica de esta sección lo muestra con una clave real.</p></div><div class="practica"><div class="practica-title"><span class="tag">En la terminal</span><h3>Genera una clave RSA con OpenSSL e inspecciónala: encuentra n, e, d, p y q, y cifra el mensaje del curso</h3></div><p>Vas a crear la clave RSA de Alicia (<code>alicia-rsa.key</code>), que reutiliza el capítulo 9 para firmar, y a mirar por dentro lo que acabas de leer. Trabaja en la carpeta <code>cripto</code> de tu carpeta personal. OpenSSL viene con Git for Windows (usa Git Bash) y, si PowerShell no lo encuentra, ejecútalo desde Git Bash o instálalo con <code>winget install ShiningLight.OpenSSL.Light</code>; en macOS el <code>openssl</code> del sistema es LibreSSL y le faltan opciones, así que instala <code>brew install openssl@3</code> y usa ese. El generador imprime puntos y signos <code>+</code> mientras busca los primos: es su progreso, no un error.</p><div class="cmds"><div class="cmd-tabs" role="tablist" aria-label="Sistema operativo"><button type="button" role="tab" data-so="win">Windows</button><button type="button" role="tab" data-so="mac linux">macOS y Linux</button></div><div class="cmd-panel" role="tabpanel" data-so="win"><p class="cmd-nota">Windows (PowerShell)</p><div class="cmd-l"><code>New-Item -ItemType Directory -Force "$HOME\cripto" | Out-Null</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>Set-Location "$HOME\cripto"</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>Set-Content -NoNewline -Path mensaje.txt -Value 'Paga $100 a Beto'</code><button type="button" class="copiar">Copiar</button></div></div><div class="cmd-panel" role="tabpanel" data-so="mac linux"><div class="cmd-l"><code>mkdir -p ~/cripto</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>cd ~/cripto</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>printf 'Paga $100 a Beto' &gt; mensaje.txt</code><button type="button" class="copiar">Copiar</button></div></div></div><div class="cmds"><div class="cmd-panel" data-so="win mac linux"><div class="cmd-l"><code>openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out alicia-rsa.key</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>openssl pkey -in alicia-rsa.key -text -noout</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>openssl pkey -in alicia-rsa.key -pubout -out alicia-rsa.pub</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>openssl pkeyutl -encrypt -pubin -inkey alicia-rsa.pub -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 -in mensaje.txt -out mensaje.rsa1</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>openssl pkeyutl -encrypt -pubin -inkey alicia-rsa.pub -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 -in mensaje.txt -out mensaje.rsa2</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>openssl dgst -sha256 mensaje.rsa1 mensaje.rsa2</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>openssl pkeyutl -decrypt -inkey alicia-rsa.key -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 -in mensaje.rsa1</code><button type="button" class="copiar">Copiar</button></div></div></div><p>Si ya hiciste el capítulo 3, <code>mensaje.txt</code> ya existe: los dos primeros comandos de cada grupo solo crean la carpeta y el archivo otra vez, y puedes saltarlos.</p><p><b>Qué observar:</b> el segundo comando imprime la clave con los nombres de este capítulo: <code>modulus</code> es <span class="math">n</span> (2.048 bits, unos 256 bytes), <code>publicExponent</code> es <span class="math">e</span> (65537), <code>privateExponent</code> es <span class="math">d</span> (del tamaño de <span class="math">n</span>), <code>prime1</code> y <code>prime2</code> son <span class="math">p</span> y <span class="math">q</span>, y <code>exponent1</code>, <code>exponent2</code> y <code>coefficient</code> son <span class="math">d_p</span>, <span class="math">d_q</span> y <span class="math">q_{\text{inv}}</span>: la clave guarda los valores del teorema chino del resto para descifrar más rápido. Los dos cifrados <code>mensaje.rsa1</code> y <code>mensaje.rsa2</code> son del mismo mensaje y tienen 256 bytes, pero sus huellas SHA-256 (<i>Secure Hash Algorithm</i>, hash de 256 bits) son <b>distintas</b>: <b>OAEP</b> (relleno de cifrado, sección siguiente) mete un valor al azar en cada cifrado, y por eso RSA con relleno no es determinista (la sección siguiente explica por qué importa). El último comando descifra y devuelve <code>Paga $100 a Beto</code>.</p></div></section>
+<section><h2>Por qué el RSA de libro de texto es inseguro: determinismo y maleabilidad</h2><div class="prose"><p>Todo lo anterior describe el <b>RSA de libro de texto</b> (<i>textbook RSA</i>): cifrar es <span class="math">c = m^e \bmod n</span> y nada más. Es correcto, pero inseguro de varias formas, que se ven sin factorizar nada.</p><p><b>Es determinista.</b> El mismo mensaje y la misma clave pública dan siempre el mismo cifrado. Eva no necesita <span class="math">d</span> si los mensajes posibles son pocos: si sabe que Alicia manda <code>Paga $100 a Beto</code> o <code>Paga $500 a Beto</code>, cifra los dos candidatos con la clave pública de Beto y compara. Es un <b>ataque de diccionario</b> (en el lenguaje de los juegos del capítulo 2, el adversario gana <b>IND-CPA</b>, <i>indistinguishability under chosen-plaintext attack</i>, indistinguibilidad bajo texto elegido, con ventaja casi 1: cifra los dos mensajes que elige y compara con el desafío). Ningún esquema determinista de clave pública puede ser seguro frente a texto elegido, porque la clave pública es de todos.</p><p><b>Es maleable.</b> Como <span class="math">(m_1 m_2)^e = m_1^e m_2^e</span>, el cifrado conserva la multiplicación: si Malorie intercepta <span class="math">c = m^e</span>, calcula <span class="math">c' = c \cdot 2^e \bmod n</span> y se lo manda a Beto, que descifra <span class="math">c'^d = m \cdot 2 \bmod n</span>: <b>el doble del mensaje original</b>, sin que Malorie conozca <span class="math">m</span> ni <span class="math">d</span>. Con <span class="math">m = 65</span> y los números del curso, <span class="math">c' = 2790 \cdot 2^{17} \bmod 3233 = 3017</span> y Beto descifra 130. El botón de Malorie del laboratorio de arriba lo hace. En el capítulo 4 viste la maleabilidad de CTR (cambiar <code>1</code> por <code>9</code> con un <b>XOR</b>, <i>exclusive or</i>, o exclusivo); esta es la maleabilidad <b>multiplicativa</b> de RSA, y las dos se cierran de la misma manera: con un esquema que autentique o que ate los bytes del mensaje.</p><p><b>Con exponente y mensaje pequeños, no hay módulo.</b> Con <span class="math">e = 3</span> y un mensaje corto, <span class="math">m^3 &lt; n</span> y nunca ocurre la reducción: el cifrado es <span class="math">m^3</span> en los enteros, y su raíz cúbica real devuelve <span class="math">m</span> sin tocar <span class="math">d</span> (el botón de <span class="math">e = 3</span> del laboratorio lo muestra con <span class="math">m = 14</span>, <span class="math">c = 2744</span>). El <b>ataque de difusión de Håstad</b> (<i>Håstad's broadcast attack</i>, 1985) lo generaliza: si el mismo mensaje se cifra con <span class="math">e = 3</span> para tres destinatarios distintos, el teorema chino del resto recompone <span class="math">m^3</span> en los enteros y la raíz cúbica lo entrega.</p><p>Las dos primeras fallas piden lo mismo: <b>aleatorizar el cifrado</b>. La idea es de Goldwasser y Micali (1984, «Probabilistic Encryption»), y es el primer ejemplo de un esquema con seguridad semántica demostrable (capítulo 2).</p></div></section>
+<section><h2>Relleno OAEP y el ataque de Bleichenbacher (1998)</h2><div class="prose"><p>Para cifrar bien con RSA se <b>rellena</b> el mensaje antes de elevarlo. El relleno más antiguo y todavía muy extendido es el de <b>PKCS #1 v1.5</b> (<i>Public-Key Cryptography Standards</i>, estándares de criptografía de clave pública): el bloque a cifrar es <code>00 02 ‖ bytes aleatorios no nulos ‖ 00 ‖ mensaje</code>. Es de 1993 y tiene un problema que Bleichenbacher expuso en 1998 (y que el ataque ROBOT, en 2017, mostró que seguía vivo casi veinte años después), de los que enseñan la lección más importante del capítulo: <b>el que descifra no debe decir por qué falló</b>.</p><p>En 1998, Daniel <b>Bleichenbacher</b> (en «Chosen Ciphertext Attacks Against Protocols Based on the RSA Encryption Standard PKCS #1») mostró que un servidor de <b>TLS</b> (<i>Transport Layer Security</i>, seguridad de la capa de transporte) que responde de manera distinta cuando el descifrado <b>no empieza por <code>00 02</code></b> es un <b>oráculo</b> (<i>oracle</i>) que Malorie puede explotar. Si ella tiene un cifrado <span class="math">c</span> de un mensaje que le interesa, manda al servidor <span class="math">c' = c \cdot s^e \bmod n</span> para valores <span class="math">s</span> que elige; el servidor descifra <span class="math">c'</span>, que es el cifrado de <span class="math">s \cdot m \bmod n</span>, y responde si el resultado tiene el relleno correcto (empieza por <code>00 02</code>) o no. Un «sí» dice que <span class="math">s \cdot m \bmod n</span> cae en un intervalo estrecho, <span class="math">[2B, 3B)</span> con <span class="math">B = 2^{8(k-2)}</span>, y cada «sí» recorta el intervalo donde puede estar <span class="math">m</span>. Con del orden de un millón de consultas en el artículo original para un módulo de 1.024 bits (los ataques posteriores necesitan bastantes menos), el intervalo se reduce a un valor: <span class="math">m</span>.</p><p>Es parecido al ataque de oráculo de relleno de <b>CBC</b> (<i>Cipher Block Chaining</i>, encadenamiento de bloques) del capítulo 4 (Vaudenay, 2002): una pregunta de «sí o no» sobre el relleno, repetida miles de veces, descifra un mensaje sin conocer la clave. La figura muestra el ataque a grandes rasgos; no se implementa aquí porque un servidor vulnerable de verdad no es tuyo.</p></div><figure class="fig fig-flujo" id="07-diagrama-3"><div class="lienzo"><svg viewBox="0 0 900 500" style="min-width:760px" role="img" aria-label="Ataque de Bleichenbacher a grandes rasgos. Malorie intercepta el cifrado c de un mensaje con relleno PKCS 1 versión 1.5. Elige un número s, calcula c prima igual a c por s elevado a e módulo n y lo envía al servidor. El servidor descifra y responde solo si el resultado empieza por 0x00 0x02 (relleno válido) o con un error. Cada respuesta válida le dice a Malorie que s por m cae en un intervalo, y con unos miles a un millón de preguntas el intervalo se reduce a un único valor, m. La defensa es no distinguir los errores: tratar igual un relleno malo y uno bueno." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f73-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f73-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f73-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f73-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">BLEICHENBACHER (1998): EL SERVIDOR RESPONDE SI EL RELLENO ES VÁLIDO Y ESO BASTA</text>
+<rect x="30" y="40" width="200" height="30" rx="7" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5" stroke-dasharray="5 4"/>
+<text x="130.0" y="59.0" class="t t-s t-b" text-anchor="middle">Malorie</text>
+<line x1="130" y1="74" x2="130" y2="300" class="vida"/>
+<rect x="350" y="40" width="200" height="30" rx="7" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="450.0" y="59.0" class="t t-s t-b" text-anchor="middle">Servidor (tiene d)</text>
+<line x1="450" y1="74" x2="450" y2="300" class="vida"/>
+<rect x="670" y="40" width="200" height="30" rx="7" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.5"/>
+<text x="770.0" y="59.0" class="t t-s t-b" text-anchor="middle">Lo que Malorie aprende</text>
+<line x1="770" y1="74" x2="770" y2="300" class="vida"/>
+<line x1="133" y1="120" x2="444" y2="120" style="stroke:var(--warm);stroke-width:1.8" marker-end="url(#f73-w)"/>
+<text x="290.0" y="114" class="t t-xs" text-anchor="middle">c' = c · sᵉ mod n  (s elegido)</text>
+<circle cx="146" cy="106" r="10" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="146" y="110" class="t t-s t-b" text-anchor="middle">1</text>
+<rect x="335" y="132" width="230" height="46" rx="7" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="450.0" y="151.5" class="t t-s" text-anchor="middle">descifra c′ y mira los dos</text>
+<text x="450.0" y="166.5" class="t t-s" text-anchor="middle">primeros bytes: ¿00 02?</text>
+<line x1="447" y1="220" x2="136" y2="220" style="stroke:var(--good);stroke-width:1.8" stroke-dasharray="5 4" marker-end="url(#f73-g)"/>
+<text x="290.0" y="214" class="t t-xs" text-anchor="middle">«relleno válido» o «error»</text>
+<circle cx="434" cy="206" r="10" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="434" y="210" class="t t-s t-b" text-anchor="middle">2</text>
+<rect x="640" y="188" width="240" height="62" rx="7" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="760.0" y="208.0" class="t t-s" text-anchor="middle">s·m mod n está en [2B, 3B)</text>
+<text x="760.0" y="223.0" class="t t-s" text-anchor="middle">con B = 2^(8(k−2))</text>
+<text x="760.0" y="238.0" class="t t-s" text-anchor="middle">(un intervalo más estrecho)</text>
+<line x1="132" y1="245" x2="636" y2="215" style="stroke:var(--warm);stroke-width:1.8" stroke-dasharray="5 4" marker-end="url(#f73-w)"/>
+<text x="450" y="285" class="t t-s" text-anchor="middle">Se repite con s nuevos: cada respuesta «válido» recorta el intervalo de m.</text>
+<rect x="20" y="316" width="860" height="56" rx="7" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="450.0" y="340.5" class="t t-s" text-anchor="middle">Resultado: el intervalo converge a un solo valor, m. Con módulos de 1.024 bits, el artículo original cuenta del orden de un millón de consultas.</text>
+<text x="450.0" y="355.5" class="t t-s" text-anchor="middle">Se rompió el RSA, o mejor dicho su relleno: nadie factorizó n.</text>
+<rect x="20" y="392" width="860" height="88" rx="7" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="450.0" y="417.5" class="t t-s t-b" text-anchor="middle">La defensa</text>
+<text x="450.0" y="432.5" class="t t-s" text-anchor="middle">Tratar igual todos los fallos de descifrado (mismo mensaje, mismo tiempo): si no hay oráculo, no hay ataque.</text>
+<text x="450.0" y="447.5" class="t t-s" text-anchor="middle">Mejor: no usar el relleno v1.5 para cifrar; usar OAEP (y, con cuidado, hacer lo mismo con el tiempo).</text>
+<text x="450.0" y="462.5" class="t t-s" text-anchor="middle">En 2017 el ataque «ROBOT» volvió a encontrar oráculos en servidores de TLS de empresas conocidas.</text>
+</svg></div><figcaption><b>El oráculo de Bleichenbacher a grandes rasgos.</b> Malorie envía al servidor cifrados modificados <span class="math">c' = c \cdot s^e \bmod n</span> (1). El servidor descifra y responde «relleno válido» o «error» (2), y esa respuesta le dice a Malorie que <span class="math">s \cdot m</span> está en el intervalo <span class="math">[2B, 3B)</span> (3). Repetida con valores <span class="math">s</span> cada vez más cuidadosos, converge a <span class="math">m</span>. No se rompe el RSA ni se factoriza nada: se explota la respuesta del servidor.</figcaption></figure><div class="prose"><p>El ataque no es historia antigua. En 2016, <b>DROWN</b> (<i>Decrypting RSA with Obsolete and Weakened eNcryption</i>) lo reutilizó contra servidores que aún aceptaban el SSLv2, y en 2017 el ataque <b>ROBOT</b> (<i>Return Of Bleichenbacher's Oracle Threat</i>) encontró oráculos de este tipo en implementaciones de TLS de varios fabricantes conocidos. La defensa de TLS 1.0 a 1.2 (cuando el relleno es incorrecto, seguir como si hubiera funcionado, con un valor al azar) es frágil: cualquier diferencia de tiempo o de mensaje la abre. TLS 1.3 eliminó por completo el intercambio de claves con RSA (capítulo 10).</p><p>La solución de fondo es OAEP (<i>Optimal Asymmetric Encryption Padding</i>, relleno asimétrico óptimo; Bellare y Rogaway, 1994; PKCS #1 versión 2.x, <a href="https://www.rfc-editor.org/rfc/rfc8017" target="_blank" rel="noopener">RFC 8017</a>). Mezcla el mensaje con una semilla aleatoria con dos pasadas de una función de máscara (<i>mask generation function</i>, MGF, construida con un hash como los del <a href="05-hash-y-mac.html">capítulo 5</a>): es una red de Feistel de dos rondas (capítulo 3) sobre el bloque. Si algo del bloque se altera, el descifrado produce basura y falla el chequeo del hash de la etiqueta, <b>sin pistas sobre dónde</b>. Con OAEP, RSA es seguro frente a texto elegido bajo el supuesto de que RSA es una permutación de trampilla y el hash se comporta como un oráculo aleatorio (la demostración original tenía un fallo que Shoup corrigió en 2001, y Fujisaki, Okamoto, Pointcheval y Stern la probaron para RSA). Aun así, una implementación de OAEP puede filtrar por tiempo (Manger, 2001, atacó un detalle de implementación), así que se usa una biblioteca revisada.</p></div><figure class="fig fig-esquema" id="07-diagrama-4"><div class="lienzo"><svg viewBox="0 0 900 470" style="min-width:780px" role="img" aria-label="Estructura del relleno OAEP. El bloque de datos DB junta el hash de una etiqueta, ceros, un byte 0x01 y el mensaje. Una semilla aleatoria pasa por la función MGF para enmascarar DB, y el resultado enmascarado pasa de nuevo por MGF para enmascarar la semilla. El bloque codificado EM es 0x00, la semilla enmascarada y DB enmascarado, y se cifra con RSA. Es una red de Feistel de dos rondas." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f74-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f74-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f74-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f74-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">OAEP: RELLENO ALEATORIO QUE SE DESARMA SOLO SI TODO EL BLOQUE ESTÁ INTACTO</text>
+<rect x="30" y="50" width="440" height="52" rx="7" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="250.0" y="72.5" class="t t-s t-b" text-anchor="middle">DB = lHash ‖ 00…00 ‖ 01 ‖ M</text>
+<text x="250.0" y="87.5" class="t t-s" text-anchor="middle">el mensaje, con un hash de la etiqueta y relleno</text>
+<rect x="570" y="50" width="300" height="52" rx="7" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="720.0" y="72.5" class="t t-s t-b" text-anchor="middle">semilla (seed)</text>
+<text x="720.0" y="87.5" class="t t-s" text-anchor="middle">bytes al azar, uno por mensaje</text>
+<line x1="640" y1="104" x2="640" y2="148" style="stroke:var(--warm);stroke-width:1.8" marker-end="url(#f74-w)"/>
+<rect x="570" y="150" width="140" height="40" rx="7" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.5"/>
+<text x="640.0" y="174.0" class="t t-s t-b" text-anchor="middle">MGF (hash)</text>
+<path d="M 640 192 L 640 222 L 250 222 L 250 240" style="fill:none;stroke:var(--warm);stroke-width:1.8"/>
+<text x="450" y="214" class="t t-xs" text-anchor="middle">máscara del tamaño de DB</text>
+<line x1="250" y1="104" x2="250" y2="238" style="stroke:var(--accent);stroke-width:1.8"/>
+<circle cx="250" cy="252" r="10" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="250" y="256" class="t t-s t-b" text-anchor="middle">⊕</text>
+<line x1="250" y1="264" x2="250" y2="278" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#f74-a)"/>
+<rect x="30" y="280" width="440" height="46" rx="7" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="250.0" y="299.5" class="t t-s t-b" text-anchor="middle">maskedDB = DB ⊕ MGF(seed)</text>
+<text x="250.0" y="314.5" class="t t-s" text-anchor="middle">enmascarado: parece aleatorio</text>
+<line x1="400" y1="326" x2="400" y2="340" style="stroke:var(--accent);stroke-width:1.8"/>
+<rect x="330" y="340" width="140" height="38" rx="7" class="caja" style="fill:var(--paper);stroke:var(--line);stroke-width:1.5"/>
+<text x="400.0" y="363.0" class="t t-s t-b" text-anchor="middle">MGF (hash)</text>
+<path d="M 470 359 L 560 359 L 560 252 L 786 252" style="fill:none;stroke:var(--accent);stroke-width:1.8" marker-end="url(#f74-a)"/>
+<text x="540" y="376" class="t t-xs" text-anchor="start">MGF(maskedDB), del tamaño de la semilla</text>
+<path d="M 800 104 L 800 240" style="fill:none;stroke:var(--warm);stroke-width:1.8"/>
+<circle cx="800" cy="252" r="10" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="800" y="256" class="t t-s t-b" text-anchor="middle">⊕</text>
+<line x1="800" y1="264" x2="800" y2="288" style="stroke:var(--warm);stroke-width:1.8" marker-end="url(#f74-w)"/>
+<rect x="660" y="290" width="220" height="46" rx="7" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="770.0" y="309.5" class="t t-s t-b" text-anchor="middle">maskedSeed = seed ⊕ …</text>
+<text x="770.0" y="324.5" class="t t-s" text-anchor="middle">la semilla, enmascarada</text>
+<rect x="30" y="400" width="840" height="52" rx="7" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="450.0" y="422.5" class="t t-s t-b" text-anchor="middle">EM = 00 ‖ maskedSeed ‖ maskedDB   y después   c = EMᵉ mod n</text>
+<text x="450.0" y="437.5" class="t t-s" text-anchor="middle">Para descifrar se invierten las dos rondas; si el hash de la etiqueta o el 01 no cuadran, todo falla igual: sin pistas para un oráculo.</text>
+</svg></div><figcaption><b>El relleno OAEP.</b> El bloque <span class="math">DB</span> junta un hash de la etiqueta, ceros, un byte <code>01</code> y el mensaje. Una semilla aleatoria pasa por la función de máscara (MGF) para enmascarar <span class="math">DB</span>, y el resultado enmascarado pasa por otra MGF para enmascarar la semilla: dos rondas de Feistel. El bloque <span class="math">EM = 00 \,\|\, \text{maskedSeed} \,\|\, \text{maskedDB}</span> es lo que se eleva a <span class="math">e</span>.</figcaption></figure><div class="prose"><p>En la práctica, RSA se usa para cifrar solo una clave de sesión de 16 o 32 bytes (que cabe de sobra en un bloque con OAEP) y esa clave cifra el mensaje con <b>AES-GCM</b> (<i>Advanced Encryption Standard</i> en modo <i>Galois/Counter</i>) o ChaCha20-Poly1305 (capítulo 4): es el <b>cifrado híbrido</b> (<i>hybrid encryption</i>). Nadie cifra archivos enteros con RSA.</p></div></section>
+<section><h2>Factorizar: de la división por tentativa a la criba de cuerpo de números</h2><div class="prose"><p>Toda la seguridad de RSA descansa en que Eva no pueda factorizar <span class="math">n</span>. (La dirección contraria, que romper RSA exija factorizar, es una pregunta abierta: no se sabe si existe otra manera de invertir <span class="math">m \mapsto m^e</span>; pero nadie la conoce.) Los algoritmos de factorización, de menor a mayor sofisticación:</p><ul><li><b>División por tentativa</b>: probar los primos hasta <span class="math">\sqrt n</span>. Para <span class="math">n</span> de 2.048 bits son <span class="math">2^{1024}</span> divisiones: absurdo. Con <span class="math">n = 3233</span> basta probar hasta 56.</li><li><b>Rho de Pollard</b> (1975): encuentra un factor <span class="math">p</span> en unos <span class="math">\sqrt p</span> pasos, con memoria constante. Sirve para primos de unos 60 bits, no para los de RSA.</li><li><b>Método <span class="math">p-1</span> de Pollard</b> (1974) y <b>curvas elípticas de Lenstra</b> (<i>elliptic curve method</i>, ECM, 1987): encuentran factores pequeños de un número grande. Por eso los primos de RSA no deben ser de «forma especial» (por ejemplo, con <span class="math">p-1</span> de factores pequeños).</li><li><b>Criba cuadrática</b> (Pomerance, 1981): la primera con tiempo subexponencial; con ella se factorizó el RSA-129 (un módulo de 129 cifras decimales, propuesto como reto en 1977) en 1994.</li><li><b>Criba de cuerpo de números general</b> (<i>general number field sieve</i>, GNFS, años 1988 a 1990): el mejor algoritmo clásico conocido, con tiempo</li></ul><div class="math-display">L_n\!\left[\tfrac13, c\right] = \exp\!\Big( \big(c + o(1)\big)\,(\ln n)^{1/3}\,(\ln\ln n)^{2/3} \Big), \qquad c = \left(\tfrac{64}{9}\right)^{1/3} \approx 1{,}92.</div><p>No es polinómico (por eso RSA sigue en pie), pero tampoco es exponencial en los bits: cada bit que se agrega al módulo cuesta menos que el anterior. El récord público con GNFS es el <b>RSA-250</b> (829 bits, 250 cifras decimales), factorizado en febrero de 2020 por Boudot, Gaudry, Guillevic, Heninger, Thomé y Zimmermann con unos 2.700 años de un núcleo de procesador; antes, el RSA-768 (768 bits), en diciembre de 2009 por Kleinjung y su equipo, con del orden de 2.000 años de un núcleo. Las cifras de núcleo-años no son comparables entre sí (los equipos de referencia cambian).</p></div><figure class="fig fig-comparacion" id="07-diagrama-5"><div class="lienzo"><svg viewBox="0 0 900 440" style="min-width:760px" role="img" aria-label="Tamaño del módulo RSA y seguridad equivalente según el NIST: 1024 bits da 80 bits de seguridad, 2048 da 112, 3072 da 128, 7680 da 192 y 15360 da 256. Marcas históricas de factorización con la criba de cuerpo de números: RSA-768 factorizado en diciembre de 2009 y RSA-250, de 829 bits, en febrero de 2020. Una clave de 256 bits de curva elíptica ofrece 128 bits de seguridad." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f75-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f75-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f75-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f75-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">MÓDULO RSA Y BITS DE SEGURIDAD: CRECE MUCHO MÁS RÁPIDO QUE LA CLAVE</text>
+<text x="20" y="76" class="t t-s t-b" text-anchor="start">RSA de 1.024 bits</text>
+<rect x="200" y="56" width="43" height="28" rx="5" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="208" y="75" class="t t-s t-b" text-anchor="start">80 bits de seguridad</text>
+<text x="252.66666666666666" y="75" class="t t-xs t-m" text-anchor="start">ya no se acepta</text>
+<text x="20" y="128" class="t t-s t-b" text-anchor="start">RSA de 2.048 bits</text>
+<rect x="200" y="108" width="85" height="28" rx="5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="208" y="127" class="t t-s t-b" text-anchor="start">112 bits de seguridad</text>
+<text x="295.3333333333333" y="127" class="t t-xs t-m" text-anchor="start">mínimo actual</text>
+<text x="20" y="180" class="t t-s t-b" text-anchor="start">RSA de 3.072 bits</text>
+<rect x="200" y="160" width="128" height="28" rx="5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="208" y="179" class="t t-s t-b" text-anchor="start">128 bits de seguridad</text>
+<text x="338.0" y="179" class="t t-xs t-m" text-anchor="start">nivel de 128 bits</text>
+<text x="20" y="232" class="t t-s t-b" text-anchor="start">RSA de 7.680 bits</text>
+<rect x="200" y="212" width="320" height="28" rx="5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="208" y="231" class="t t-s t-b" text-anchor="start">192 bits de seguridad</text>
+<text x="530.0" y="231" class="t t-xs t-m" text-anchor="start">nivel de 192 bits</text>
+<text x="20" y="284" class="t t-s t-b" text-anchor="start">RSA de 15.360 bits</text>
+<rect x="200" y="264" width="640" height="28" rx="5" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="208" y="283" class="t t-s t-b" text-anchor="start">256 bits de seguridad</text>
+<rect x="20" y="326" width="420" height="40" rx="7" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="230.0" y="342.5" class="t t-s t-b" text-anchor="middle">Curva de 256 bits: 128 bits de seguridad</text>
+<text x="230.0" y="357.5" class="t t-s" text-anchor="middle">equivale a un RSA de 3.072 (véase el capítulo 8)</text>
+<rect x="460" y="326" width="420" height="40" rx="7" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="670.0" y="342.5" class="t t-s t-b" text-anchor="middle">Marcas de factorización: RSA-768 (dic. 2009)</text>
+<text x="670.0" y="357.5" class="t t-s" text-anchor="middle">y RSA-250, de 829 bits (feb. 2020)</text>
+<text x="20" y="392" class="t t-xs t-m" text-anchor="start">Dos ideas: (1) duplicar los bits del módulo no duplica la seguridad, porque la criba de cuerpo de números es subexponencial;</text>
+<text x="20" y="410" class="t t-xs t-m" text-anchor="start">(2) el costo del RSA crece con el cubo del tamaño del módulo, por eso las claves de 15.360 bits no se usan.</text>
+</svg></div><figcaption><b>Tamaño del módulo y seguridad equivalente.</b> Según el <b>NIST</b> (<i>National Institute of Standards and Technology</i>, instituto de estándares de EE. UU.; SP 800-57, <i>Special Publication</i>, publicación especial, parte 1), un módulo RSA de 2.048 bits ofrece unos 112 bits de seguridad, de 3.072 bits unos 128, de 7.680 unos 192 y de 15.360 unos 256. Duplicar el módulo no duplica la seguridad. Una curva de 256 bits (capítulo 8) da 128 bits de seguridad.</figcaption></figure><div class="prose"><p>De ahí la regla práctica: 1.024 bits ya no se acepta, <b>2.048 es el mínimo actual</b> y 3.072 es lo que se pide si debe durar más allá de 2030. Cada duplicación del módulo multiplica por unas ocho veces el costo de descifrar, así que no se compensa subiendo a 15.360 bits: para ese nivel se pasa a curvas elípticas (capítulo 8). Y el algoritmo de Shor (1994) factoriza en tiempo polinómico en una computadora cuántica suficientemente grande: ninguna cantidad de bits salva a RSA de eso, y por eso el capítulo 12 trata la migración. Los algoritmos cuánticos están en <a href="https://aaramirez.github.io/computacion-cuantica/temario.html" target="_blank" rel="noopener">Computación cuántica</a>.</p></div></section>
+<section><h2>Errores reales: primos compartidos, exponentes pequeños y aleatoriedad pobre</h2><div class="prose"><p>La matemática de RSA casi nunca se rompe. Lo que se rompe es la generación de las claves: un generador de números aleatorios débil produce claves que <b>no son tan independientes como deberían</b>.</p><p><b>Primos compartidos.</b> Si dos módulos <span class="math">n_1 = p q_1</span> y <span class="math">n_2 = p q_2</span> comparten un primo, el <b>máximo común divisor</b> (MCD, <i>greatest common divisor</i>) <span class="math">\gcd(n_1, n_2) = p</span> se calcula en microsegundos con Euclides, y las dos claves caen sin factorizar nada. En 2012, dos equipos lo midieron en Internet. Heninger, Durumeric, Wustrow y Halderman («Mining Your Ps and Qs») revisaron millones de claves públicas de TLS y <b>SSH</b> (<i>Secure Shell</i>), hallaron que alrededor del 0,5 % de los servidores de TLS (unos 64.000) usaban claves factorizables, y rastrearon la causa: dispositivos embebidos (routers, cortafuegos) que generaban su clave <b>al arrancar</b>, antes de que el sistema operativo reuniera suficiente entropía. Lenstra y otros («Ron was wrong, Whit is right», 2012) llegaron a una conclusión parecida con otra colección. Comparar todas las parejas es cuadrático, pero con un <b>árbol de productos</b> se calcula en tiempo casi lineal, y así se revisaron millones de claves en horas. El tercer laboratorio lo reproduce con módulos de 32 bits.</p></div><div class="lab" id="07-lab-3"><div class="lab-title"><span class="tag">Laboratorio</span><h3>Primos compartidos: calcula el máximo común divisor entre miles de módulos públicos de juguete y mira cuáles caen</h3></div><p class="hint">Elige cuántas claves públicas recoge Eva y cuántos primos distintos llega a producir un generador de aleatoriedad pobre. Al pulsar «Calcular» se compara cada pareja con el algoritmo de Euclides (cientos de miles de MCD en unos instantes) y las claves que comparten un primo con otra se pintan y se factorizan, junto con la tabla de los primeros <span class="math">n = p \cdot q</span> rotos. Con 1.000 claves y 1.500 primos disponibles, cae una gran parte; con mucha más variedad de primos, casi ninguna.</p><style>
+[id="07-lab-3"] .cr7l3-caja{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px;min-width:0}
+[id="07-lab-3"] .cr7l3-rot{font:700 .7rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin:0 0 6px}
+[id="07-lab-3"] .cr7l3-pan{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:12px;align-items:start;margin-top:12px}
+[id="07-lab-3"] .cr7l3-sv{overflow-x:auto;max-width:100%}
+[id="07-lab-3"] svg.cr7l3-svg{display:block;width:100%;min-width:360px;height:auto}
+[id="07-lab-3"] .cr7l3-tbl{width:100%;font:500 .76rem var(--f-mono);border-collapse:collapse}
+[id="07-lab-3"] .cr7l3-tbl th,[id="07-lab-3"] .cr7l3-tbl td{padding:2px 6px;border-bottom:1px solid var(--line);text-align:left;overflow-wrap:anywhere}
+[id="07-lab-3"] .cr7l3-tbl td.w{background:var(--warm-soft)}
+[id="07-lab-3"] .cr7l3-ley{display:flex;flex-wrap:wrap;gap:14px;font:500 .8rem var(--f-display);color:var(--muted);margin-top:6px}
+[id="07-lab-3"] .cr7l3-ley i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+</style>
+<div class="opciones">
+  <label>Claves públicas recogidas (N): <output id="cr7l3-n-o">1000</output>
+    <input type="range" id="cr7l3-n" min="100" max="2000" step="100" value="1000">
+  </label>
+  <label>Primos distintos que el generador llega a producir (aleatoriedad pobre): <output id="cr7l3-p-o">1500</output>
+    <input type="range" id="cr7l3-p" min="100" max="3000" step="100" value="1500">
+  </label>
+</div>
+<div class="btns" role="group" aria-label="Acciones">
+  <button type="button" class="primary" id="cr7l3-go">Calcular el MCD de todas las parejas</button>
+  <button type="button" id="cr7l3-rs">Reiniciar (semilla fija)</button>
+</div>
+<div class="cr7l3-pan">
+  <div class="cr7l3-caja"><span class="cr7l3-rot">Cada punto es una clave pública</span><div class="cr7l3-sv"><svg id="cr7l3-svg" class="cr7l3-svg" viewBox="0 0 440 200" role="img" aria-label="Cuadrícula de puntos, uno por módulo RSA; los que comparten un primo con otro módulo se marcan en color de advertencia"></svg></div>
+    <div class="cr7l3-ley"><span><i style="background:var(--line)"></i>a salvo</span><span><i style="background:var(--warm)"></i>cae: comparte un primo</span><span><i style="background:var(--accent)"></i>clave repetida entera</span></div></div>
+  <div class="cr7l3-caja"><span class="cr7l3-rot">Las primeras claves caídas</span><div class="cr7l3-sv"><table class="cr7l3-tbl" id="cr7l3-tab"></table></div></div>
+</div>
+<div class="readout texto" id="cr7l3-out" aria-live="polite"><span>Pulsa «Calcular».</span></div>
+<p class="hint">Cada módulo es n = p·q con primos de 16 bits (entre 32.768 y 65.535: hay unos 3.000), así que cada n cabe en un número de JavaScript. El «generador pobre» solo alcanza a producir tantos primos distintos como marca el segundo deslizador. En la vida real los primos tienen 1.024 bits y hay unos 10<sup>305</sup> posibles: con aleatoriedad buena, dos claves no comparten primo jamás.</p></div><div class="prose"><p><b>Exponente público pequeño.</b> Con <span class="math">e = 65537</span> no hay riesgo conocido; con <span class="math">e = 3</span> y un relleno mal hecho, sí (el ataque de difusión de Håstad de arriba y falsificaciones de firmas con el relleno v1.5, como la de Bleichenbacher en 2006). <b>Exponente privado pequeño</b>: si <span class="math">d &lt; n^{1/4}/3</span>, el ataque de <b>Wiener</b> (1990) recupera <span class="math">d</span> con fracciones continuas. Por eso se elige <span class="math">e</span> pequeño y <span class="math">d</span> sale grande, y no al revés.</p><p><b>Estructura en la generación.</b> En octubre de 2017, el ataque <b>ROCA</b> (<b>CVE</b>, <i>Common Vulnerabilities and Exposures</i>, identificador público de vulnerabilidades: CVE-2017-15361) mostró que la biblioteca de un fabricante de chips (Infineon) generaba primos con una forma especial que permitía factorizar claves de 1.024 y 2.048 bits con un método de Coppersmith: las claves de millones de tarjetas inteligentes y llaves de seguridad quedaron comprometidas aunque pasaban todas las pruebas de primalidad.</p></div><div class="caso"><b>Un caso real</b><p>Entre septiembre de 2006 y mayo de 2008, el paquete de OpenSSL de una distribución de Linux muy usada incluía una modificación que, por querer silenciar una advertencia de una herramienta de análisis, dejó al generador de números aleatorios sin su fuente de entropía casi por completo: lo único que variaba era el identificador del proceso, así que cada tipo y tamaño de clave solo podía tomar unos 32.000 valores (CVE-2008-0166). Un atacante podía generar las 32.768 claves posibles de antemano y comparar. Se supo en mayo de 2008, y hubo que regenerar todas las claves de SSH, de TLS y de <b>VPN</b> (<i>Virtual Private Network</i>, red privada virtual) hechas con esa versión: la matemática de RSA no falló; falló el origen de los números aleatorios.</p></div><div class="ml"><b>En la práctica</b><p>Una clave RSA se genera <b>una vez, con una biblioteca revisada y entropía real</b> (en un servidor, después de arrancar del todo; en un dispositivo, con un generador de hardware). Nunca la mezcles con trozos escritos a mano. En producción hoy se prefiere RSA con módulos de 3.072 bits o curvas elípticas (capítulo 8), con relleno OAEP al cifrar y <b>PSS</b> (<i>Probabilistic Signature Scheme</i>, esquema de firma probabilístico) al firmar (capítulo 9); y se puede revisar una colección propia de claves con un MCD por lotes antes de ponerla en servicio. Para cifrar datos grandes: cifrado híbrido, con RSA solo para la clave simétrica.</p></div></section>
+<section><h2>La idea clave</h2><div class="prose"><p>RSA convierte la dificultad de factorizar <span class="math">n = pq</span> en un candado: cualquiera cierra con <span class="math">(n, e)</span>, solo quien conoce <span class="math">p</span> y <span class="math">q</span> abre con <span class="math">d</span>, y el teorema de Euler y el teorema chino del resto demuestran que abrir devuelve el mensaje. Pero la fórmula <span class="math">m^e \bmod n</span> por sí sola es determinista y maleable, y el relleno PKCS #1 v1.5 convirtió la respuesta del servidor en un oráculo. <b>Nunca RSA a secas: siempre con un relleno demostrado (OAEP para cifrar, PSS para firmar)</b>, y con primos generados con aleatoriedad buena: las claves reales se han roto casi siempre por eso, no por la factorización.</p></div></section>
+<section><h2>Pruébate</h2><div class="quiz"><h3>Pruébate</h3><details><summary>Con <span class="math">p = 61</span>, <span class="math">q = 53</span> y <span class="math">e = 17</span>, ¿cuánto vale <span class="math">d</span> y cómo se comprueba?</summary><p><span class="math">d = 2753</span>, porque <span class="math">e \cdot d \equiv 1 \pmod{\varphi(n)}</span> con <span class="math">\varphi(n) = 3120</span>: <span class="math">17 \cdot 2753 = 46801 = 15 \cdot 3120 + 1</span>.</p></details><details><summary>¿Por qué la demostración de corrección de RSA no supone que <span class="math">m</span> sea primo relativo con <span class="math">n</span>?</summary><p>Porque se prueba módulo <span class="math">p</span> y módulo <span class="math">q</span> por separado: si <span class="math">p \mid m</span> ambos lados valen 0 módulo <span class="math">p</span>, y si no, se usa Fermat. El teorema chino del resto junta los dos resultados.</p></details><details><summary>¿Por qué el número 561 engaña a la prueba de Fermat pero no a Miller-Rabin?</summary><p>Es un número de Carmichael: pasa <span class="math">a^{n-1} \equiv 1</span> para toda base coprima. Miller-Rabin además exige que la sucesión de cuadrados llegue a 1 pasando por <span class="math">-1</span>, y para 561 la gran mayoría de las bases (550 de 558) lo incumple.</p></details><details><summary>Malorie multiplica un cifrado RSA por <span class="math">2^e</span>. ¿Qué descifra Beto y qué lo evita?</summary><p>Beto descifra el doble del mensaje original (módulo <span class="math">n</span>). Lo evita un relleno con estructura comprobable, como OAEP, que hace que el resultado de la manipulación no tenga el formato correcto y se rechace.</p></details><details><summary>¿Qué es un oráculo de relleno y qué tiene en común el de Bleichenbacher con el de Vaudenay?</summary><p>Es un servidor que responde, aunque sea indirectamente, si un relleno es válido. Las dos veces, una pregunta de «sí o no» repetida muchas veces descifra un mensaje sin la clave; las dos se cierran no distinguiendo los errores y usando cifrado autenticado u OAEP.</p></details><details><summary>¿Cómo caen dos claves RSA que comparten un primo?</summary><p><span class="math">\gcd(n_1, n_2)</span> da el primo común <span class="math">p</span>; <span class="math">q_1 = n_1/p</span> y <span class="math">q_2 = n_2/p</span> completan los dos factores, y de ahí salen las dos claves privadas.</p></details></div></section>
+<section><h2>Para investigar</h2><div class="investiga"><h3>Para investigar</h3><p class="hint">Estas preguntas no se responden en el capítulo: búscalas por tu cuenta.</p><ol><li>¿Qué dice la conjetura de la «hipótesis RSA» (<i>RSA assumption</i>) y en qué se diferencia de «factorizar es difícil»?<small>Pista: busca «RSA problem vs factoring problem Boneh».</small></li><li>¿Qué es un primo seguro y por qué algunos estándares los pedían para RSA?<small>Pista: busca «safe prime RSA p-1 method».</small></li><li>¿Cómo funciona el ataque de Wiener con fracciones continuas?<small>Pista: busca «Wiener attack small private exponent continued fractions».</small></li><li>¿Qué es la ventana deslizante en la exponenciación modular y cómo difiere del cuadrar y multiplicar básico?<small>Pista: busca «sliding window exponentiation Menezes».</small></li><li>¿Qué es el ataque de fallos (Bellcore) sobre el descifrado con teorema chino del resto (RSA-CRT)?<small>Pista: busca «Bellcore attack RSA-CRT fault».</small></li><li>¿Qué es RSA-KEM (<i>Key Encapsulation Mechanism</i>, mecanismo de encapsulación de claves) y por qué no necesita relleno para cifrar una clave de sesión?<small>Pista: busca «RSA-KEM ISO 18033 key encapsulation».</small></li></ol></div></section>
+<section><h2>Para saber más</h2><div class="vids"><span>Para saber más</span><a class="vid" href="https://www.cs.umd.edu/~jkatz/imc.html" target="_blank" rel="noopener">Katz y Lindell, Introduction to Modern Cryptography, 3.ª ed., capítulos sobre teoría de números y RSA <small>el texto de referencia, en inglés</small></a><a class="vid" href="https://crypto.stanford.edu/~dabo/papers/RSA-survey.pdf" target="_blank" rel="noopener">Boneh, «Twenty Years of Attacks on the RSA Cryptosystem» (1999) <small>un recorrido por los ataques, en inglés</small></a><a class="vid" href="https://archiv.infsec.ethz.ch/education/fs08/secsem/bleichenbacher98.pdf" target="_blank" rel="noopener">Bleichenbacher, «Chosen Ciphertext Attacks Against Protocols Based on the RSA Encryption Standard PKCS #1» (CRYPTO 1998) <small>el artículo original, en inglés</small></a><a class="vid" href="https://www.rfc-editor.org/rfc/rfc8017" target="_blank" rel="noopener">RFC 8017: PKCS #1 versión 2.2 <small>el estándar de RSA, con OAEP y PSS, en inglés</small></a><a class="vid" href="https://factorable.net/" target="_blank" rel="noopener">factorable.net: «Mining Your Ps and Qs» <small>el estudio de las claves factorizables de 2012, en inglés</small></a><a class="vid" href="https://cryptopals.com/sets/5" target="_blank" rel="noopener">Cryptopals, conjunto 5 <small>los retos 39 (implementar RSA) y 40 (la difusión con e = 3), en inglés</small></a></div></section>
+<label class="got"><input type="checkbox" id="got"> Lo tengo claro</label>
+<nav class="pager" id="pager" aria-label="Capítulo anterior y siguiente"></nav>
+</main>
+</div>
+<footer><span>Generado, editado y curado por <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">Alexander A. Ramírez M.</a></span><span>El contenido se comparte bajo la licencia <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es" target="_blank" rel="noopener">CC BY-SA 4.0, Atribución/Reconocimiento-CompartirIgual 4.0 Internacional</a>.</span><span>© 2002–<span data-anio>2026</span> Alexander A. Ramírez M. · <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://github.com/aaramirez" target="_blank" rel="noopener">GitHub</a></span><script>document.querySelectorAll('[data-anio]').forEach(function (e) { e.textContent = new Date().getFullYear(); });</script></footer>
+</div>
+<script src="assets/lab.js"></script>
+<script>
+(function(){
+const raiz=document.querySelector('[id="07-lab-2"]');
+const $=s=>raiz.querySelector(s);
+const NS='http://www.w3.org/2000/svg';
+function el(n,a,t){const e=document.createElementNS(NS,n);for(const x in a)e.setAttribute(x,a[x]);if(t!==undefined)e.textContent=t;return e;}
+function mcd(a,b){while(b){[a,b]=[b,a%b];}return a;}
+function pot(b,x,n){let r=1n;b%=n;while(x>0n){if(x&1n)r=r*b%n;b=b*b%n;x>>=1n;}return r;}
+function esPrimo(n){if(n<2n)return false;if(n<4n)return true;if(n%2n===0n)return false;for(let i=3n;i*i<=n;i+=2n)if(n%i===0n)return false;return true;}
+// PRNG con semilla fija
+let sem;function reinicia(){sem=2026;aza=[];}
+function rnd(){sem|=0;sem=sem+0x6D2B79F5|0;let t=Math.imul(sem^sem>>>15,1|sem);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;}
+let aza=[];
+function desc(n){let d=n-1n,s=0;while(d%2n===0n){d/=2n;s++;}return[d,s];}
+function secuencia(a,n){const[d,s]=desc(n);let x=pot(a,d,n);const sec=[x];let testigo=true;
+  if(x===1n||x===n-1n)testigo=false;
+  else{for(let i=1;i<s;i++){x=x*x%n;sec.push(x);if(x===n-1n){testigo=false;break;}if(x===1n)break;}}
+  return{d,s,sec,testigo};}
+function pinta(){
+  const nv=$('#cr7l2-n').value.trim(),av=$('#cr7l2-a').value.trim();
+  const sec=$('#cr7l2-sec'),res=$('#cr7l2-res'),svg=$('#cr7l2-svg'),out=$('#cr7l2-out');
+  sec.textContent='';res.textContent='';svg.textContent='';out.textContent='';const sp=document.createElement('span');out.appendChild(sp);
+  function li(ul,t,c){const x=document.createElement('li');if(c)x.className=c;x.textContent=t;ul.appendChild(x);}
+  if(!/^\d+$/.test(nv)||!/^\d+$/.test(av)){sp.textContent='Escribe enteros positivos en n y en a.';return;}
+  const n=BigInt(nv);let a=BigInt(av);
+  if(n<5n||n%2n===0n){sp.textContent='n debe ser impar y mayor que 3: los pares se descartan sin prueba.';return;}
+  if(a<2n||a>n-2n){sp.textContent='La base a debe estar entre 2 y n−2 = '+(n-2n)+'.';return;}
+  const primoReal=n<=999999999n?esPrimo(n):null;
+  const r=secuencia(a,n);
+  li(sec,'n−1 = '+(n-1n)+' = d·2^s con d = '+r.d+' y s = '+r.s,'s');
+  li(sec,'mcd(a, n) = '+mcd(a,n)+(mcd(a,n)>1n?'   (¡un factor!, la prueba ni hace falta)':''));
+  li(sec,'x₀ = a^d mod n = '+r.sec[0]+(r.sec[0]===1n||r.sec[0]===n-1n?'  (es 1 o n−1: pasa)':''));
+  for(let i=1;i<r.sec.length;i++)li(sec,'x'+i+' = x'+(i-1)+'² mod n = '+r.sec[i]+(r.sec[i]===n-1n?'  (= n−1: pasa)':''));
+  const ver=mcd(a,n)>1n?'compuesto (comparte un factor con a)':(r.testigo?'COMPUESTO: a es un testigo':'«probablemente primo»: a no lo delata');
+  li(sec,'Veredicto con a = '+a+': '+ver,(r.testigo||mcd(a,n)>1n)?'m':'g');
+  // todas las bases
+  const lim=n-2n>20000n?20000:Number(n-2n);
+  let test=0,liarsMR=0,liarsF=0,cop=0;
+  for(let b=2;b<=lim+1;b++){const bb=BigInt(b);if(bb>n-2n)break;
+    if(secuencia(bb,n).testigo)test++;else liarsMR++;
+    if(mcd(bb,n)===1n){cop++;if(pot(bb,n-1n,n)===1n)liarsF++;}}
+  const total=test+liarsMR;
+  const barras=[['testigos de MR',test,'var(--good)'],[primoReal?'pasan (n es primo)':'mentirosos de MR',liarsMR,'var(--warm)'],['pasan Fermat (coprimas)',liarsF,'var(--accent)']];
+  barras.forEach((b,i)=>{const w=total?Math.max(b[1]/total*250,b[1]?2:0):0;
+    svg.appendChild(el('text',{x:4,y:30+i*40,class:'cr7l2-tx'},b[0]));
+    svg.appendChild(el('rect',{x:150,y:16+i*40,width:250,height:18,rx:4,fill:'var(--paper)',stroke:'var(--line)'}));
+    svg.appendChild(el('rect',{x:150,y:16+i*40,width:w,height:18,rx:4,fill:b[2]}));
+    svg.appendChild(el('text',{x:150,y:46+i*40,class:'cr7l2-tm'},b[1]+' de '+total+' ('+(total?(b[1]/total*100).toFixed(1):'0')+' %)'));});
+  li(res,'Bases probadas: 2 a '+(lim+1)+(n-2n>20000n?' (las primeras 20.000)':''));
+  li(res,'Testigos de Miller-Rabin: '+test+(primoReal?'   (n es primo: todas las bases pasan)':'   Mentirosos: '+liarsMR),primoReal?'g':'s');
+  li(res,'Bases coprimas con n que pasan el test de Fermat: '+liarsF+' de '+cop);
+  // k bases al azar
+  const frac=total?liarsMR/total:0;
+  const k=aza.length;
+  li(res,'Bases al azar usadas: '+(k?aza.map(x=>x.b+(x.t?'✔':'✘')).join(' '):'(ninguna aún)'),'s');
+  if(primoReal===false){li(res,'Probabilidad de que k bases al azar sean todas mentirosas: (mentirosos/total)^k = '+Math.pow(frac,Math.max(k,1)).toExponential(2)+' con k = '+Math.max(k,1)+'; la cota general es 4^−k = '+Math.pow(0.25,Math.max(k,1)).toExponential(2));}
+  // lectura
+  let t;
+  if(primoReal){t='n = '+n+' es primo: ninguna base lo delata (0 testigos), y por eso un primo pasa las k rondas siempre. Con '+k+' rondas, la cota del error para un compuesto sería 4^−'+Math.max(k,1)+'.';}
+  else{t='n = '+n+' es compuesto ('+test+' testigos de '+total+' bases'+(liarsMR?'; aun así '+liarsMR+' mentirosos':'')+'). ';
+    if(liarsF===cop&&cop>0)t+='Con el test de Fermat los '+cop+' coprimos pasan: n es un número de Carmichael y el test de Fermat no sirve. ';
+    t+='Miller-Rabin sí lo delata con la fracción '+(total?(test/total*100).toFixed(1):0)+' % de las bases, mucho más que el 75 % garantizado.';}
+  sp.textContent=t;
+}
+$('#cr7l2-n').addEventListener('input',()=>{reinicia();pinta();});$('#cr7l2-a').addEventListener('input',pinta);
+function nuevo(n,a){$('#cr7l2-n').value=n;$('#cr7l2-a').value=a;reinicia();pinta();}
+$('#cr7l2-b561').addEventListener('click',()=>nuevo(561,2));
+$('#cr7l2-b2047').addEventListener('click',()=>nuevo(2047,2));
+$('#cr7l2-b7919').addEventListener('click',()=>nuevo(7919,2));
+$('#cr7l2-b3233').addEventListener('click',()=>nuevo(3233,2));
+$('#cr7l2-sig').addEventListener('click',()=>{const nv=$('#cr7l2-n').value.trim();if(!/^\d+$/.test(nv))return;const n=BigInt(nv);if(n<5n)return;
+  const b=2n+BigInt(Math.floor(rnd()*Number(n-3n>1000000000n?1000000000n:n-3n)))%(n-3n);
+  $('#cr7l2-a').value=b;const r=secuencia(b,n);aza.push({b:String(b),t:r.testigo||mcd(b,n)>1n});pinta();});
+$('#cr7l2-rs').addEventListener('click',()=>{reinicia();pinta();});
+reinicia();pinta();
+})();
+</script>
+<script>
+(function(){
+const raiz=document.querySelector('[id="07-lab-1"]');
+const $=s=>raiz.querySelector(s);
+const NS='http://www.w3.org/2000/svg';
+let maliciosa=false;
+function el(n,a,t){const e=document.createElementNS(NS,n);for(const x in a)e.setAttribute(x,a[x]);if(t!==undefined)e.textContent=t;return e;}
+function esPrimo(n){if(n<2n)return false;if(n<4n)return true;if(n%2n===0n)return false;for(let i=3n;i*i<=n;i+=2n)if(n%i===0n)return false;return true;}
+function mcd(a,b){while(b){[a,b]=[b,a%b];}return a;}
+function pot(b,x,n){let r=1n;b%=n;while(x>0n){if(x&1n)r=r*b%n;b=b*b%n;x>>=1n;}return r;}
+function inv(a,n){let[t,nt,r,nr]=[0n,1n,n,((a%n)+n)%n];while(nr){const q=r/nr;[t,nt]=[nt,t-q*nt];[r,nr]=[nr,r-q*nr];}return r===1n?((t%n)+n)%n:null;}
+function leer(id){const v=$(id).value.trim();return /^\d+$/.test(v)?BigInt(v):null;}
+function pinta(){
+  const p=leer('#cr7l1-p'),q=leer('#cr7l1-q'),e=leer('#cr7l1-e'),m=leer('#cr7l1-m');
+  const out=$('#cr7l1-out');out.textContent='';const sp=document.createElement('span');out.appendChild(sp);
+  const pasos=$('#cr7l1-pasos'),tabla=$('#cr7l1-tabla'),crt=$('#cr7l1-crt'),svg=$('#cr7l1-svg');
+  pasos.textContent='';tabla.textContent='';crt.textContent='';svg.textContent='';
+  function li(ul,t,c){const x=document.createElement('li');if(c)x.className=c;x.textContent=t;ul.appendChild(x);}
+  function falla(t){sp.textContent=t;li(pasos,'Corrige el dato marcado en la lectura.','m');}
+  if([p,q,e,m].some(v=>v===null)){return falla('Escribe números enteros no negativos en los cuatro campos.');}
+  if(!esPrimo(p)||!esPrimo(q)){return falla('p y q deben ser primos'+(!esPrimo(p)?': '+p+' no lo es':': '+q+' no lo es')+'.');}
+  if(p===q){return falla('p y q deben ser distintos: con p = q, n = p² se factoriza con una raíz cuadrada.');}
+  const n=p*q,phi=(p-1n)*(q-1n);
+  if(e<3n||e>=phi||mcd(e,phi)!==1n){return falla('e debe cumplir 1 < e < φ(n) = '+phi+' y mcd(e, φ(n)) = 1; con e = '+e+' el mcd es '+mcd(e,phi)+' y no existe d.');}
+  if(m>=n){return falla('m debe ser menor que n = '+n+': los mensajes más largos se parten en bloques o se usa un relleno.');}
+  const d=inv(e,phi);
+  li(pasos,'1. n = p·q = '+p+'·'+q+' = '+n+'   (público)','s');
+  li(pasos,'2. φ(n) = (p−1)(q−1) = '+(p-1n)+'·'+(q-1n)+' = '+phi+'   (secreto)');
+  li(pasos,'3. e = '+e+', mcd(e, φ(n)) = 1   (público)','s');
+  li(pasos,'4. d = e⁻¹ mod φ(n) = '+d+'   (secreto). Comprobación: e·d = '+(e*d)+' = '+((e*d-1n)/phi)+'·'+phi+' + 1');
+  li(pasos,'Clave pública: (n, e) = ('+n+', '+e+'). Clave privada: d = '+d,'s');
+  let c=pot(m,e,n);
+  // tabla cuadrar y multiplicar
+  const bits=e.toString(2);let acc=1n;
+  const th=document.createElement('tr');['bit','cuadrar','× m'].forEach(h=>{const t=document.createElement('th');t.textContent=h;th.appendChild(t);});tabla.appendChild(th);
+  for(const b of bits){
+    acc=acc*acc%n;const sq=acc;let mu='—';
+    if(b==='1'){acc=acc*m%n;mu=String(acc);}
+    const tr=document.createElement('tr');if(b==='1')tr.className='u';
+    [b,String(sq),mu].forEach(v=>{const td=document.createElement('td');td.textContent=v;tr.appendChild(td);});tabla.appendChild(tr);
+  }
+  const pura=m**e<n;
+  let c2=c;
+  if(maliciosa){c2=c*pot(2n,e,n)%n;}
+  const m2=pot(c2,d,n);
+  // CRT
+  const dp=d%(p-1n),dq=d%(q-1n),qi=inv(q,p);
+  const mp=pot(c2,dp,p),mq=pot(c2,dq,q);let h=(((qi*(mp-mq))%p)+p)%p;const mcrt=mq+h*q;
+  li(crt,'dp = d mod (p−1) = '+dp+',  dq = d mod (q−1) = '+dq,'s');
+  li(crt,'q⁻¹ mod p = '+qi);
+  li(crt,'mp = c^dp mod p = '+mp+',  mq = c^dq mod q = '+mq);
+  li(crt,'h = q⁻¹(mp − mq) mod p = '+h);
+  li(crt,'m = mq + h·q = '+mq+' + '+h+'·'+q+' = '+mcrt,'s');
+  li(crt,'Coincide con c^d mod n: '+(mcrt===m2?'sí':'NO'),mcrt===m2?'':'m');
+  // figura
+  const W=760;
+  [[10,'Alicia','a',['m = '+m,'cifra: c = m^e mod n']],[290,'','w',['','']],[560,'Beto','b',['p = '+p+', q = '+q,'d = '+d+' (secretos)']]].forEach(a=>{
+    svg.appendChild(el('rect',{x:a[0],y:8,width:190,height:62,rx:8,class:'cr7l1-caj '+a[2]}));
+    svg.appendChild(el('text',{x:a[0]+95,y:27,'text-anchor':'middle',class:'cr7l1-tx'},a[1]));
+    svg.appendChild(el('text',{x:a[0]+95,y:44,'text-anchor':'middle',class:'cr7l1-tm'},a[3][0]));
+    svg.appendChild(el('text',{x:a[0]+95,y:60,'text-anchor':'middle',class:'cr7l1-tm'},a[3][1]));
+  });
+  if(maliciosa){svg.appendChild(el('rect',{x:290,y:8,width:190,height:62,rx:8,class:'cr7l1-caj w','stroke-dasharray':'5 4'}));}
+  svg.appendChild(el('text',{x:380,y:27,'text-anchor':'middle',class:'cr7l1-tx'},maliciosa?'Malorie':'Eva'));
+  svg.appendChild(el('text',{x:380,y:44,'text-anchor':'middle',class:'cr7l1-tm'},maliciosa?'multiplica c por 2^e = '+pot(2n,e,n):'ve n = '+n+', e = '+e));
+  svg.appendChild(el('text',{x:380,y:60,'text-anchor':'middle',class:'cr7l1-tm'},maliciosa?'c\' = '+c2:'ve c = '+c));
+  svg.appendChild(el('text',{x:105,y:100,'text-anchor':'middle',class:'cr7l1-tm'},'clave pública de Beto: ('+n+', '+e+')'));
+  svg.appendChild(el('text',{x:660,y:100,'text-anchor':'middle',class:'cr7l1-tm'},'descifra: m = c^d mod n = '+m2));
+  svg.appendChild(el('line',{x1:200,y1:125,x2:556,y2:125,class:'cr7l1-fl'}));
+  svg.appendChild(el('polygon',{points:'556,125 546,120 546,130',fill:'var(--muted)'}));
+  svg.appendChild(el('text',{x:380,y:118,'text-anchor':'middle',class:'cr7l1-tx'},'c = '+(maliciosa?c2:c)));
+  svg.appendChild(el('text',{x:380,y:148,'text-anchor':'middle',class:'cr7l1-tm'},maliciosa?'(Alicia había enviado c = '+c+')':'el mensaje viaja cifrado, a la vista de todos'));
+  // lectura
+  let t='';
+  if(maliciosa)t='Malorie cambió el cifrado sin conocer d, y Beto descifra '+m2+' = '+((2n*m)%n)+' (el doble de '+m+', módulo n): el RSA de libro de texto es maleable, por eso hace falta un relleno que lo impida. ';
+  else t='Alicia cifra m = '+m+' en c = '+c+' y Beto recupera '+m2+(m2===m?' (correcto)':' (no coincide: revisa los valores)')+'. ';
+  if(!maliciosa&&pura)t+='Ojo: con e = '+e+' y m = '+m+', m^e = '+(m**e)+' es menor que n, así que nunca hubo módulo: Eva calcula la raíz e-ésima entera de c y recupera m sin d. ';
+  t+='Si Eva factoriza n = '+n+' (aquí le toma un instante), obtiene φ(n) y de ahí d: toda la seguridad real está en que n sea imposible de factorizar.';
+  sp.textContent=t;
+}
+function setv(p,q,e,m){$('#cr7l1-p').value=p;$('#cr7l1-q').value=q;$('#cr7l1-e').value=e;$('#cr7l1-m').value=m;maliciosa=false;pinta();}
+['p','q','e','m'].forEach(k=>$('#cr7l1-'+k).addEventListener('input',pinta));
+$('#cr7l1-cur').addEventListener('click',()=>setv(61,53,17,65));
+$('#cr7l1-peq').addEventListener('click',()=>setv(47,71,3,14));
+$('#cr7l1-mal').addEventListener('click',()=>{maliciosa=true;pinta();});
+$('#cr7l1-rs').addEventListener('click',()=>{maliciosa=false;pinta();});
+pinta();
+})();
+</script>
+<script>
+(function(){
+const raiz=document.querySelector('[id="07-lab-3"]');
+const $=s=>raiz.querySelector(s);
+const NS='http://www.w3.org/2000/svg';
+function el(n,a,t){const e=document.createElementNS(NS,n);for(const x in a)e.setAttribute(x,a[x]);if(t!==undefined)e.textContent=t;return e;}
+function mcd(a,b){while(b){const t=a%b;a=b;b=t;}return a;}
+function esPrimo(n){if(n%2===0)return false;for(let i=3;i*i<=n;i+=2)if(n%i===0)return false;return true;}
+const PRIMOS=[];for(let x=32769;x<65536;x+=2)if(esPrimo(x))PRIMOS.push(x);
+let sem;function rnd(){sem|=0;sem=sem+0x6D2B79F5|0;let t=Math.imul(sem^sem>>>15,1|sem);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;}
+function bind(id){const i=$('#'+id),o=$('#'+id+'-o');i.addEventListener('input',()=>{o.textContent=Number(i.value).toLocaleString('es');dibuja(null);});}
+let datos=null;
+function genera(){
+  sem=2026;const N=Number($('#cr7l3-n').value),M=Math.min(Number($('#cr7l3-p').value),PRIMOS.length);
+  // el generador pobre: baraja fija y toma los primeros M primos
+  const pool=PRIMOS.slice();for(let i=pool.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}
+  const g=pool.slice(0,M),mods=[];
+  for(let i=0;i<N;i++){let p=g[Math.floor(rnd()*M)],q=g[Math.floor(rnd()*M)];while(q===p)q=g[Math.floor(rnd()*M)];mods.push({n:p*q,p:Math.min(p,q),q:Math.max(p,q)});}
+  return mods;
+}
+function calcula(){
+  const mods=genera(),N=mods.length,caida=new Array(N).fill(0),hall=new Array(N).fill(null);
+  const t0=performance.now();let gcds=0;
+  for(let i=0;i<N;i++)for(let j=i+1;j<N;j++){gcds++;const g=mcd(mods[i].n,mods[j].n);
+    if(g>1){if(g===mods[i].n){caida[i]=Math.max(caida[i],2);caida[j]=Math.max(caida[j],2);}
+      else{caida[i]=Math.max(caida[i],1);caida[j]=Math.max(caida[j],1);if(!hall[i])hall[i]=g;if(!hall[j])hall[j]=g;}}}
+  const ms=performance.now()-t0;
+  datos={mods,caida,hall,gcds,ms};dibuja(datos);
+}
+function dibuja(d){
+  const svg=$('#cr7l3-svg'),tab=$('#cr7l3-tab'),out=$('#cr7l3-out');
+  if(d===null){datos=null;d=null;}
+  svg.textContent='';tab.textContent='';out.textContent='';const sp=document.createElement('span');out.appendChild(sp);
+  const N=Number($('#cr7l3-n').value);const cols=40,sz=Math.min(10.5,420/cols),filas=Math.ceil(N/cols);
+  svg.setAttribute('viewBox','0 0 440 '+Math.max(40,filas*sz+10));
+  for(let i=0;i<N;i++){const c=d?d.caida[i]:0;
+    svg.appendChild(el('circle',{cx:10+(i%cols)*sz+sz/2,cy:6+Math.floor(i/cols)*sz+sz/2,r:sz*0.38,fill:c===2?'var(--accent)':c===1?'var(--warm)':'var(--line)'}));}
+  if(!d){sp.textContent='Pulsa «Calcular» para comparar cada módulo con todos los demás: '+(N*(N-1)/2).toLocaleString('es')+' parejas.';return;}
+  const f1=d.caida.filter(x=>x===1).length,f2=d.caida.filter(x=>x===2).length;
+  const th=document.createElement('tr');['n público','p hallado','q = n / p'].forEach(h=>{const t=document.createElement('th');t.textContent=h;th.appendChild(t);});tab.appendChild(th);
+  let k=0;for(let i=0;i<d.mods.length&&k<6;i++){if(d.caida[i]===1){k++;const tr=document.createElement('tr');
+    [String(d.mods[i].n),String(d.hall[i]),String(d.mods[i].n/d.hall[i])].forEach((v,j)=>{const td=document.createElement('td');td.textContent=v;if(j===1)td.className='w';tr.appendChild(td);});tab.appendChild(tr);}}
+  if(!k){const tr=document.createElement('tr');const td=document.createElement('td');td.colSpan=3;td.textContent='Ninguna clave cayó por primo compartido.';tr.appendChild(td);tab.appendChild(tr);}
+  sp.textContent=(f1+f2)+' de '+d.mods.length+' claves ('+((f1+f2)/d.mods.length*100).toFixed(1)+' %) tienen un primo en común con otra: '+f1+' se factorizan con un solo MCD y '+f2+' son copias exactas de otra clave. Se hicieron '+d.gcds.toLocaleString('es')+' MCD en '+Math.round(d.ms)+' ms. Para cada clave caída, p = mcd(n, otra) y q = n / p, sin factorizar nada: así se rompieron claves reales en 2012. Sube el segundo deslizador y mira cómo cae la cuenta.';
+}
+bind('cr7l3-n');bind('cr7l3-p');
+$('#cr7l3-go').addEventListener('click',calcula);
+$('#cr7l3-rs').addEventListener('click',()=>{$('#cr7l3-n').value=1000;$('#cr7l3-p').value=1500;$('#cr7l3-n-o').textContent='1.000';$('#cr7l3-p-o').textContent='1.500';dibuja(null);});
+dibuja(null);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,927 @@
+<!doctype html>
+<html lang="es">
+<head>
+<!-- Google Tag Manager -->
+<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','GTM-KX76XF8R');</script>
+<!-- End Google Tag Manager -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TLS 1.3 · Criptografía · Criptografía</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Las primitivas criptográficas, su matemática y sus protocolos: seguridad demostrable, AES y sus modos, funciones hash y MAC, Diffie-Hellman, RSA, curvas elípticas, firmas, TLS 1.3, pruebas de conocimiento cero y criptografía poscuántica.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400;1,8..60,600&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.css" integrity="sha384-nB0miv6/jRmo5UMMR1wu3Gz6NLsoTkbqJghGIsx//Rlm+ZU03BU6SQNC66uf4l5+" crossorigin="anonymous" referrerpolicy="no-referrer">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.js" integrity="sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-KX76XF8R"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->
+<div class="wrap" data-page="tls-13">
+<header class="topbar"><a class="brand" href="index.html"><b>Criptografía</b></a><span class="eyebrow">Curso visual e interactivo · Computación</span><a class="al-sitio" href="https://aaramirez.github.io/">← Todos los cursos</a></header>
+<div class="layout">
+<nav class="toc" id="toc" aria-label="Ruta de aprendizaje"></nav>
+<main>
+<header class="page-head"><span class="num">CAPÍTULO 10 DE 12</span><h1>TLS 1.3 y la mensajería cifrada por dentro</h1><p class="lede">Hasta aquí Alicia tiene todas las piezas sueltas: un cifrado autenticado para el mensaje, un hash y un HMAC para vigilarlo, Diffie-Hellman para acordar una clave con alguien que nunca vio, una firma y un certificado para saber con quién habla. Este capítulo las ensambla en el protocolo que protege casi todo lo que abres en Internet. Sigues un apretón de manos mensaje por mensaje, calculas con tus manos las claves que se derivan de él, ves por qué robar la clave del servidor hoy no abre las conversaciones de ayer y desmontas el doble trinquete de Signal, que lleva esa misma idea hasta la mensajería entre personas.</p></header>
+<p class="aviso-curado" role="note">El material de Computación está en proceso de curado: puede tener errores.</p>
+<section><h2>Lo que TLS promete: confidencialidad, integridad y autenticación del servidor</h2><div class="prose"><p>Los capítulos anteriores dieron garantías de una en una. El <a href="04-modos-de-operacion.html">capítulo 4</a> hizo que el mensaje de Alicia, <code>Paga $100 a Beto</code>, viajara cifrado y con una etiqueta que delata cualquier cambio. El <a href="06-diffie-hellman.html">capítulo 6</a> y el <a href="08-curvas-elipticas.html">capítulo 8</a> le dieron una clave compartida con alguien a quien nunca vio, y el <a href="09-firmas-digitales.html">capítulo 9</a> le dio el modo de saber de quién es la clave pública que recibe. Este capítulo agrega la última garantía del hilo: que todo eso ocurra <b>solo, en un parpadeo y sin que Alicia tenga que saber nada de criptografía</b>. Eso es <b>TLS</b> (<i>Transport Layer Security</i>, seguridad de la capa de transporte), el protocolo que hay detrás del candado del navegador. La versión 1.3 es el <a href="https://www.rfc-editor.org/rfc/rfc8446" target="_blank" rel="noopener">RFC 8446</a> (agosto de 2018).</p></div><div class="analogia"><b>Imagínalo así</b><p>Piensa en una llamada a tu banco. Primero se presentan: tú verificas que de verdad es el banco (el servidor se identifica) y los dos acuerdan en voz baja una palabra clave que solo vale para esta llamada (el apretón de manos). Después hablan con esa palabra clave, y cada frase lleva una marca que delataría cualquier alteración (el registro). Al colgar, la palabra clave se olvida: no queda nada que alguien pueda robar mañana.</p></div><div class="prose"><p>TLS promete tres cosas, y conviene nombrarlas con cuidado porque no son más ni menos que esas:</p><ul><li><b>Confidencialidad</b> (<i>confidentiality</i>): Eva, que ve todos los bytes del cable, no aprende el contenido. Sí ve lo que no se cifra: las direcciones IP, el tamaño y el momento de cada registro y, en una conexión común, el nombre del servidor que el navegador escribe en claro en el primer mensaje (<b>SNI</b>, <i>Server Name Indication</i>).</li><li><b>Integridad</b> (<i>integrity</i>): Malorie no puede cambiar, quitar, repetir ni reordenar un registro sin que el receptor lo note.</li><li><b>Autenticación del servidor</b> (<i>server authentication</i>): el navegador sabe que habla con quien posee la clave privada del certificado de ese nombre. La del cliente es opcional y rara en la web.</li></ul><p>Por dentro son dos protocolos apilados. El <b>apretón de manos</b> (<i>handshake</i>) acuerda las claves y autentica al servidor; el <b>protocolo de registro</b> (<i>record protocol</i>) usa esas claves para proteger cada mensaje con un cifrado autenticado con datos asociados, un <b>AEAD</b> (<i>Authenticated Encryption with Associated Data</i>), que ya conoces del capítulo 4. TLS corre sobre un canal fiable de bytes, normalmente <b>TCP</b> (<i>Transmission Control Protocol</i>, protocolo de control de transmisión); <b>QUIC</b> lleva TLS 1.3 adentro y reemplaza al registro por sus propios paquetes (está en <a href="https://aaramirez.github.io/redes-de-computadoras/10-quic-y-http-por-debajo.html" target="_blank" rel="noopener">Redes de computadoras</a>).</p></div><figure class="fig fig-esquema" id="10-diagrama-1"><div class="lienzo"><svg viewBox="0 0 900 490" style="min-width:760px" role="img" aria-label="Dónde está cada pieza del curso dentro de TLS 1.3. De arriba abajo: la aplicación (HTTP, con el mensaje Paga $100 a Beto); el registro TLS, que protege cada mensaje con un cifrado autenticado AEAD (AES-GCM o ChaCha20-Poly1305, capítulo 4) y promete confidencialidad e integridad; el apretón de manos, hecho de cuatro piezas: acuerdo de claves efímero con X25519 (capítulos 6 y 8) que da secreto hacia adelante, firma del servidor en CertificateVerify (capítulos 7 y 9) y certificado X.509 con su cadena de confianza (capítulo 9), que dan la autenticación del servidor, y derivación con HKDF y verificación con HMAC en Finished (capítulo 5), que garantizan que nadie alteró el apretón; y debajo, TCP o QUIC." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f101-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f101-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker><marker id="f101-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f101-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f101-l" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--line)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">LAS PIEZAS DEL CURSO DENTRO DE TLS 1.3</text>
+<rect x="20" y="40" width="860" height="40" rx="6" class="caja"/>
+<text x="450" y="64" class="t t-s t-b" text-anchor="middle">Aplicación (HTTP): «Paga $100 a Beto»</text>
+<rect x="20" y="92" width="860" height="76" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="34" y="119" class="t t-s t-b" text-anchor="start">Registro TLS: protege cada mensaje con un cifrado autenticado (capítulo 4)</text>
+<text x="34" y="134" class="t t-s" text-anchor="start">AES-128-GCM, AES-256-GCM o ChaCha20-Poly1305; nonce = IV ⊕ número de secuencia</text>
+<text x="34" y="149" class="t t-s" text-anchor="start">Promete: confidencialidad e integridad de los datos</text>
+<rect x="20" y="180" width="860" height="242" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="34" y="202" class="t t-s t-b" text-anchor="start">Apretón de manos: acuerda las claves y autentica al servidor</text>
+<rect x="32" y="214" width="415" height="92" rx="6" class="caja"/>
+<text x="46" y="249" class="t t-s t-b" text-anchor="start">Acuerdo de claves efímero</text>
+<text x="46" y="264" class="t t-s" text-anchor="start">ECDHE con X25519 (capítulos 6 y 8)</text>
+<text x="46" y="279" class="t t-s" text-anchor="start">Promete: secreto hacia adelante</text>
+<rect x="453" y="214" width="415" height="92" rx="6" class="caja"/>
+<text x="467" y="249" class="t t-s t-b" text-anchor="start">Firma del servidor</text>
+<text x="467" y="264" class="t t-s" text-anchor="start">CertificateVerify: Ed25519, ECDSA, RSA-PSS</text>
+<text x="467" y="279" class="t t-s" text-anchor="start">Promete: habla con el dueño de la clave</text>
+<rect x="32" y="318" width="415" height="92" rx="6" class="caja"/>
+<text x="46" y="353" class="t t-s t-b" text-anchor="start">Certificado y cadena de confianza</text>
+<text x="46" y="368" class="t t-s" text-anchor="start">X.509 firmado por una autoridad (capítulo 9)</text>
+<text x="46" y="383" class="t t-s" text-anchor="start">Promete: de quién es esa clave pública</text>
+<rect x="453" y="318" width="415" height="92" rx="6" class="caja"/>
+<text x="467" y="353" class="t t-s t-b" text-anchor="start">Derivación de claves y Finished</text>
+<text x="467" y="368" class="t t-s" text-anchor="start">HKDF y HMAC sobre toda la conversación (cap. 5)</text>
+<text x="467" y="383" class="t t-s" text-anchor="start">Promete: nadie alteró el apretón</text>
+<rect x="20" y="434" width="860" height="40" rx="6" class="caja"/>
+<text x="450" y="458" class="t t-s t-b" text-anchor="middle">TCP (o QUIC, que lleva TLS 1.3 adentro)</text>
+</svg></div><figcaption><b>Las piezas del curso dentro de TLS 1.3.</b> Abajo, TCP; encima, el apretón de manos hecho de cuatro piezas (Diffie-Hellman efímero, firma del servidor, certificado y <b>HKDF</b>, <i>HMAC-based Key Derivation Function</i>, la derivación de claves, con <b>HMAC</b>, <i>Hash-based Message Authentication Code</i>, el código de autenticación con hash); encima, el registro, que protege cada mensaje con un AEAD; arriba, la aplicación y el mensaje de Alicia. Cada caja dice qué capítulo la explica y qué garantía aporta: ninguna pieza nueva, solo el orden en que se combinan.</figcaption></figure><div class="prose"><p>TLS 1.3 es el resultado de quitar. La versión 1.2, de 2008, aceptaba decenas de combinaciones de algoritmos y arrastraba opciones heredadas de los años noventa; casi todos los ataques de la década de 2010 se aprovecharon de una de ellas. La 1.3 dejó solo lo que resistió, cifró casi todo el apretón y lo redujo a <b>un viaje de ida y vuelta</b> (<i>round trip</i>, RTT). Antes de ver qué se quitó, mira el apretón entero.</p></div></section>
+<section><h2>El apretón de manos de TLS 1.3, mensaje por mensaje</h2><div class="prose"><p>El navegador abre la conexión TCP y manda el primer mensaje. Todo lo que sigue es lo que muestra la figura.</p></div><figure class="fig fig-flujo" id="10-diagrama-2"><div class="lienzo"><svg viewBox="0 0 900 600" style="min-width:760px" role="img" aria-label="El apretón de manos de TLS 1.3 de un viaje de ida y vuelta, mensaje por mensaje. Participantes: el navegador de Alicia y el servidor. 1: el navegador manda ClientHello con las versiones, los cifrados que acepta, su parte del intercambio X25519 y el nombre del servidor, todo en claro. 2: el servidor responde ServerHello con el cifrado elegido y su parte del intercambio, en claro; desde aquí los dos calculan el secreto compartido y todo lo siguiente viaja cifrado. 3: EncryptedExtensions. 4: Certificate. 5: CertificateVerify, la firma. 6: Finished del servidor. 7: Finished del navegador. 8: datos de aplicación, como Paga $100 a Beto. Eva solo ve en claro los mensajes 1 y 2; del 3 en adelante ve bytes que no entiende y sus tamaños." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f102-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f102-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker><marker id="f102-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f102-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f102-l" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--line)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">EL APRETÓN DE MANOS DE TLS 1.3, UN VIAJE DE IDA Y VUELTA</text>
+<rect x="15" y="38" width="210" height="30" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="120" y="58" class="t t-s t-b" text-anchor="middle">Navegador (de Alicia)</text>
+<rect x="435" y="38" width="210" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="540" y="58" class="t t-s t-b" text-anchor="middle">Servidor</text>
+<line x1="120" y1="72" x2="120" y2="560" class="vida"/>
+<line x1="540" y1="72" x2="540" y2="560" class="vida"/>
+<rect x="20" y="206" width="860" height="262" rx="8" style="fill:var(--accent-soft);stroke:none;opacity:.55"/>
+<text x="30" y="222" class="t t-xs t-b" text-anchor="start" style="fill:var(--accent)">CIFRADO con las claves de tráfico del apretón (derivadas del secreto compartido)</text>
+<text x="690" y="62" class="t t-xs t-b t-m" text-anchor="start">Qué ve Eva</text>
+<line x1="123" y1="100" x2="537" y2="100" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#f102-a)"/>
+<circle cx="142" cy="86" r="10" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="142" y="90" class="t t-s t-b" text-anchor="middle">1</text>
+<text x="330" y="95" class="t t-xs" text-anchor="middle">ClientHello</text>
+<text x="330" y="113" class="t t-xs t-m" text-anchor="middle">versiones, cifrados, key_share X25519 (A), nombre</text>
+<text x="690" y="104" class="t t-xs" text-anchor="start">en claro: todo legible</text>
+<line x1="537" y1="148" x2="123" y2="148" style="stroke:var(--good);stroke-width:1.8" marker-end="url(#f102-g)"/>
+<circle cx="518" cy="134" r="10" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="518" y="138" class="t t-s t-b" text-anchor="middle">2</text>
+<text x="330" y="143" class="t t-xs" text-anchor="middle">ServerHello</text>
+<text x="330" y="161" class="t t-xs t-m" text-anchor="middle">cifrado elegido, key_share X25519 (B)</text>
+<text x="690" y="152" class="t t-xs" text-anchor="start">en claro: todo legible</text>
+<line x1="537" y1="250" x2="123" y2="250" style="stroke:var(--good);stroke-width:1.8" marker-end="url(#f102-g)"/>
+<circle cx="518" cy="236" r="10" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="518" y="240" class="t t-s t-b" text-anchor="middle">3</text>
+<text x="330" y="245" class="t t-xs" text-anchor="middle">{EncryptedExtensions}</text>
+<text x="690" y="254" class="t t-xs" text-anchor="start" style="fill:var(--warm)">bytes cifrados y su tamaño</text>
+<line x1="537" y1="292" x2="123" y2="292" style="stroke:var(--good);stroke-width:1.8" marker-end="url(#f102-g)"/>
+<circle cx="518" cy="278" r="10" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="518" y="282" class="t t-s t-b" text-anchor="middle">4</text>
+<text x="330" y="287" class="t t-xs" text-anchor="middle">{Certificate}</text>
+<text x="330" y="305" class="t t-xs t-m" text-anchor="middle">cadena de certificados del servidor</text>
+<text x="690" y="296" class="t t-xs" text-anchor="start" style="fill:var(--warm)">bytes cifrados y su tamaño</text>
+<line x1="537" y1="334" x2="123" y2="334" style="stroke:var(--good);stroke-width:1.8" marker-end="url(#f102-g)"/>
+<circle cx="518" cy="320" r="10" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="518" y="324" class="t t-s t-b" text-anchor="middle">5</text>
+<text x="330" y="329" class="t t-xs" text-anchor="middle">{CertificateVerify}</text>
+<text x="330" y="347" class="t t-xs t-m" text-anchor="middle">firma sobre el hash de la conversación</text>
+<text x="690" y="338" class="t t-xs" text-anchor="start" style="fill:var(--warm)">bytes cifrados y su tamaño</text>
+<line x1="537" y1="376" x2="123" y2="376" style="stroke:var(--good);stroke-width:1.8" marker-end="url(#f102-g)"/>
+<circle cx="518" cy="362" r="10" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="518" y="366" class="t t-s t-b" text-anchor="middle">6</text>
+<text x="330" y="371" class="t t-xs" text-anchor="middle">{Finished}</text>
+<text x="330" y="389" class="t t-xs t-m" text-anchor="middle">HMAC de toda la conversación</text>
+<text x="690" y="380" class="t t-xs" text-anchor="start" style="fill:var(--warm)">bytes cifrados y su tamaño</text>
+<line x1="123" y1="424" x2="537" y2="424" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#f102-a)"/>
+<circle cx="142" cy="410" r="10" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="142" y="414" class="t t-s t-b" text-anchor="middle">7</text>
+<text x="330" y="419" class="t t-xs" text-anchor="middle">{Finished}</text>
+<text x="330" y="437" class="t t-xs t-m" text-anchor="middle">HMAC de toda la conversación</text>
+<text x="690" y="428" class="t t-xs" text-anchor="start" style="fill:var(--warm)">bytes cifrados y su tamaño</text>
+<line x1="123" y1="516" x2="537" y2="516" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#f102-a)"/>
+<circle cx="142" cy="502" r="10" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="142" y="506" class="t t-s t-b" text-anchor="middle">8</text>
+<text x="330" y="511" class="t t-xs" text-anchor="middle">[Datos de aplicación]</text>
+<text x="330" y="529" class="t t-xs t-m" text-anchor="middle">«Paga $100 a Beto», cifrado con AEAD</text>
+<text x="690" y="520" class="t t-xs" text-anchor="start" style="fill:var(--warm)">bytes cifrados y su tamaño</text>
+<line x1="537" y1="538" x2="123" y2="538" style="stroke:var(--good);stroke-width:1.8" marker-end="url(#f102-g)"/>
+<text x="330" y="549" class="t t-xs t-m" text-anchor="middle">también del servidor al navegador</text>
+<rect x="150" y="170" width="360" height="26" rx="6" class="caja"/>
+<text x="330" y="187" class="t t-s" text-anchor="middle">Los dos calculan g^ab y derivan las claves con HKDF</text>
+<text x="20" y="586" class="t t-s t-b" text-anchor="start" style="fill:var(--good)">Un solo viaje de ida y vuelta (1-RTT) antes de que el navegador mande datos. El mensaje 8 puede ir ya con el 7.</text>
+</svg></div><figcaption><b>Un viaje de ida y vuelta.</b> (1) <code>ClientHello</code>: versiones, cifrados que acepta, su mitad del intercambio de claves (<code>key_share</code>) y el nombre del servidor, todo en claro. (2) <code>ServerHello</code>: el cifrado elegido y la mitad del servidor, también en claro. Desde aquí los dos calculan el secreto compartido y todo lo siguiente viaja cifrado (banda azul): (3) <code>EncryptedExtensions</code>, (4) <code>Certificate</code>, (5) <code>CertificateVerify</code>, (6) <code>Finished</code> del servidor, (7) <code>Finished</code> del navegador. (8) Ya van datos de aplicación. La columna de la derecha dice qué ve Eva en cada mensaje.</figcaption></figure><div class="prose"><p>Los mensajes, uno por uno:</p><ol class="steps"><li><span><b><code>ClientHello</code></b>. El navegador manda 32 bytes aleatorios, la lista de <b>suites de cifrado</b> (<i>cipher suites</i>) que acepta, la lista de grupos para el intercambio de claves y, esta es la novedad, <b>ya adivina el grupo</b> y manda su mitad de Diffie-Hellman: un <b><code>key_share</code></b> con <span class="math">A = g^a</span> para X25519 (32 bytes). En TLS 1.2 había que esperar la respuesta para empezar el intercambio; adivinar ahorra un viaje. Si el servidor no acepta ese grupo, responde con un <code>HelloRetryRequest</code> y se paga un viaje más.</span></li><li><span><b><code>ServerHello</code></b>. El servidor elige un cifrado y manda su mitad, <span class="math">B = g^b</span>. Con <span class="math">A</span> y <span class="math">B</span> los dos calculan el mismo secreto <span class="math">g^{ab}</span> (capítulos 6 y 8) y, mezclándolo con el resumen de los dos mensajes vistos, derivan con HKDF las <b>claves del apretón</b> (siguiente sección). Desde este momento todo viaja cifrado.</span></li><li><span><b><code>EncryptedExtensions</code></b>: el resto de las extensiones (por ejemplo, el protocolo de aplicación, <code>h2</code> o <code>http/1.1</code>).</span></li><li><span><b><code>Certificate</code></b>: la cadena de certificados X.509 del servidor, que el navegador valida como en el capítulo 9: firmas, fechas, nombre (<code>subjectAltName</code>) y raíz de confianza.</span></li><li><span><b><code>CertificateVerify</code></b>: la <b>firma</b> del servidor sobre el resumen de <b>toda la conversación hasta aquí</b>, con la clave privada del certificado. Prueba que quien habla tiene esa clave y que firmó <i>esta</i> conversación, no otra: la firma incluye una cadena fija de contexto (<code>TLS 1.3, server CertificateVerify</code>) para que no sirva en otro protocolo.</span></li><li><span><b><code>Finished</code></b> del servidor: un HMAC (capítulo 5) del resumen de toda la conversación, calculado con una clave derivada. Confirma que el servidor vio exactamente los mismos mensajes que el navegador.</span></li><li><span><b><code>Finished</code></b> del navegador: lo mismo en sentido contrario.</span></li><li><span><b>Datos de aplicación</b>, cifrados con las claves de tráfico derivadas al final. El servidor puede mandar datos desde el mensaje 6; el navegador, justo después de su <code>Finished</code>.</span></li></ol><p>Dos detalles que sorprenden al verlo en la red. Primero, <b>un <code>Finished</code> es lo que detecta a Malorie</b>: si en cualquier punto alguien cambió un byte de un mensaje (por ejemplo, quitó de la lista el cifrado más fuerte para forzar uno débil, un <b>ataque de degradación</b>, <i>downgrade attack</i>), los dos lados tendrán resúmenes distintos, claves distintas y el apretón fallará: el laboratorio de abajo lo hace. Segundo, el apretón mide poco. Con certificados de Ed25519 y X25519, el <code>ClientHello</code> mide 219 bytes y el <code>ServerHello</code>, 122; el certificado, unos 380; <code>CertificateVerify</code>, 72. Lo verás tú mismo en la práctica.</p></div><div class="lab" id="10-lab-1"><div class="lab-title"><span class="tag">Laboratorio</span><h3>El apretón de manos de TLS 1.3 animado: cada mensaje, cada clave derivada y lo que Eva ve en cada momento</h3></div><p class="hint">Elige los números secretos del navegador (a) y del servidor (b) y avanza con «Paso». En cada mensaje verás qué viaja, qué ve Eva y, en la tabla, las claves que cada lado deriva de verdad con HKDF (los dos lados deben coincidir: el signo «=»). Con los valores por defecto el secreto compartido es 938, el del capítulo 6. Prueba dos cosas. Primero, activa a Malorie: si quita un cifrado de la lista del <code>ClientHello</code>, las claves difieren en cuanto se derivan y el navegador no puede abrir el primer registro; si cambia un bit del <code>Certificate</code> cifrado, la etiqueta no coincide. Segundo, termina el apretón con el acuerdo «con la clave fija del servidor» y pulsa «Años después»: Eva descifra el pago. Con el Diffie-Hellman efímero, el mismo robo no le sirve de nada; solo la fuerza bruta contra el grupo de juguete la rescata, y deja de ser posible con un grupo de tamaño real.</p><style>
+[id="10-lab-1"] .cr10l1-caja{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px;min-width:0}
+[id="10-lab-1"] .cr10l1-rot{font:700 .7rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin:0 0 6px}
+[id="10-lab-1"] .cr10l1-sv{overflow-x:auto;max-width:100%}
+[id="10-lab-1"] svg.cr10l1-svg{display:block;width:100%;min-width:640px;height:auto;font-family:var(--f-display)}
+[id="10-lab-1"] .cr10l1-part{fill:var(--card);stroke:var(--line);stroke-width:1.3}
+[id="10-lab-1"] .cr10l1-part.a{fill:var(--accent-soft);stroke:var(--accent)}
+[id="10-lab-1"] .cr10l1-part.g{fill:var(--good-soft);stroke:var(--good)}
+[id="10-lab-1"] .cr10l1-part.w{fill:var(--warm-soft);stroke:var(--warm);stroke-dasharray:4 3}
+[id="10-lab-1"] .cr10l1-tx{fill:var(--ink);font:600 12px var(--f-display)}
+[id="10-lab-1"] .cr10l1-ts{fill:var(--muted);font:500 10.5px var(--f-display)}
+[id="10-lab-1"] .cr10l1-vida{stroke:var(--line);stroke-width:1.3;stroke-dasharray:3 5}
+[id="10-lab-1"] .cr10l1-banda{fill:var(--accent-soft);opacity:.55}
+[id="10-lab-1"] .cr10l1-f{stroke:var(--accent);stroke-width:1.9;fill:none}
+[id="10-lab-1"] .cr10l1-f.g{stroke:var(--good)}
+[id="10-lab-1"] .cr10l1-f.w{stroke:var(--warm);stroke-dasharray:5 4}
+[id="10-lab-1"] .cr10l1-n{fill:var(--card);stroke:var(--ink);stroke-width:1.2}
+[id="10-lab-1"] .cr10l1-nt{fill:var(--ink);font:700 10.5px var(--f-display)}
+[id="10-lab-1"] .cr10l1-pan{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:12px;align-items:start;margin-top:12px}
+[id="10-lab-1"] .cr10l1-tbl{width:100%;font:500 .74rem var(--f-mono);border-collapse:collapse}
+[id="10-lab-1"] .cr10l1-tbl th,[id="10-lab-1"] .cr10l1-tbl td{padding:2px 5px;border-bottom:1px solid var(--line);text-align:left;overflow-wrap:anywhere;vertical-align:top}
+[id="10-lab-1"] .cr10l1-tbl th{font:700 .68rem var(--f-display);color:var(--muted)}
+[id="10-lab-1"] .cr10l1-tbl td.ok{color:var(--good);font-weight:700}
+[id="10-lab-1"] .cr10l1-tbl td.no{color:var(--warm);font-weight:700}
+[id="10-lab-1"] .cr10l1-lis{list-style:none;margin:0;padding:0;font:500 .78rem var(--f-display);display:grid;gap:4px}
+[id="10-lab-1"] .cr10l1-lis li{padding:3px 8px;border-radius:6px;background:var(--paper);overflow-wrap:anywhere}
+[id="10-lab-1"] .cr10l1-lis li code{font-size:.72rem}
+[id="10-lab-1"] .cr10l1-lis li.eva{background:var(--warm-soft)}
+[id="10-lab-1"] .cr10l1-lis li.bien{background:var(--good-soft)}
+[id="10-lab-1"] .cr10l1-lis li.no{color:var(--muted)}
+</style>
+<div class="opciones">
+  <label>Número secreto del navegador (a)
+    <input type="number" id="cr10l1-a" value="1234" min="2" max="2037" step="1">
+  </label>
+  <label>Número secreto del servidor (b)
+    <input type="number" id="cr10l1-b" value="567" min="2" max="2037" step="1">
+  </label>
+  <label>Cómo se acuerda la clave
+    <select id="cr10l1-modo">
+      <option value="ecdhe" selected>Diffie-Hellman efímero (TLS 1.3)</option>
+      <option value="est">Con la clave fija del servidor (sin secreto hacia adelante)</option>
+    </select>
+  </label>
+  <label>Malorie
+    <select id="cr10l1-mal">
+      <option value="no" selected>No interviene</option>
+      <option value="deg">Quita un cifrado de la lista del ClientHello</option>
+      <option value="bit">Cambia un bit del Certificate cifrado</option>
+    </select>
+  </label>
+</div>
+<div class="btns" role="group" aria-label="Control de los pasos">
+  <button type="button" class="primary" id="cr10l1-paso">Paso</button>
+  <button type="button" id="cr10l1-todo">Todos los pasos</button>
+  <button type="button" id="cr10l1-rs">Reiniciar</button>
+  <button type="button" id="cr10l1-anos">Años después: Eva roba la clave del servidor</button>
+  <button type="button" id="cr10l1-fb">Eva prueba todos los b posibles</button>
+</div>
+<div class="cr10l1-caja" style="margin-top:12px"><span class="cr10l1-rot">El apretón de manos, mensaje por mensaje</span><div class="cr10l1-sv"><svg id="cr10l1-svg" class="cr10l1-svg" viewBox="0 0 760 120" role="img" aria-label="Diagrama de secuencia del apretón de manos de TLS 1.3 entre el navegador y el servidor, con los mensajes que ya se enviaron"></svg></div></div>
+<div class="cr10l1-pan">
+  <div class="cr10l1-caja"><span class="cr10l1-rot">Claves derivadas (primeros 8 bytes)</span><table class="cr10l1-tbl" id="cr10l1-claves"></table></div>
+  <div class="cr10l1-caja"><span class="cr10l1-rot">Lo que ve Eva en el cable</span><ul class="cr10l1-lis" id="cr10l1-eva"></ul></div>
+</div>
+<div class="readout texto" id="cr10l1-out" aria-live="polite"><span>Cargando…</span></div>
+<p class="hint">Las derivaciones son las de verdad: SHA-256, HMAC y HKDF con las etiquetas de la RFC 8446 (comprobadas contra el vector de prueba de la RFC 8448). Lo que se simplifica: el grupo Diffie-Hellman es el de juguete del capítulo 6 (p = 2039, g = 7), los mensajes llevan texto en lugar de las estructuras binarias, la «firma» es un HMAC y el cifrado del registro es un flujo con etiqueta HMAC en lugar de AES-GCM. Con a = 1234 y b = 567 el secreto compartido es 938, el del capítulo 6.</p></div><div class="practica"><div class="practica-title"><span class="tag">En la terminal</span><h3>Levanta un servidor TLS 1.3 en tu computador, conéctate con <code>openssl s_client -msg</code> y lee los mensajes del apretón en el cable</h3></div><p>Vas a usar los certificados del capítulo 9 (<code>ca.crt</code>, <code>localhost.key</code>, <code>localhost.crt</code>, de la carpeta <code>cripto</code>), sin tocar ningún servidor ajeno. Necesitas OpenSSL 3.x: en Windows viene con Git for Windows (usa Git Bash o su ruta completa, <code>&amp; "C:\Program Files\Git\mingw64\bin\openssl.exe"</code>); en macOS, el del sistema es LibreSSL y le faltan opciones: <code>brew install openssl@3</code>. Abre <b>dos terminales</b> en la carpeta <code>cripto</code>. Si no tienes los certificados, créalos con los comandos del capítulo 9, que se repiten aquí (en Git Bash, antepón <code>MSYS_NO_PATHCONV=1</code> al <code>-subj</code>; en PowerShell van tal cual):</p><div class="cmds"><div class="cmd-panel" data-so="win mac linux"><div class="cmd-l"><code>openssl genpkey -algorithm ED25519 -out ca.key</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>openssl req -x509 -new -key ca.key -days 3650 -subj "/CN=Autoridad del curso" -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign,cRLSign" -out ca.crt</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>openssl genpkey -algorithm ED25519 -out localhost.key</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>openssl req -new -key localhost.key -subj "/CN=localhost" -out localhost.csr</code><button type="button" class="copiar">Copiar</button></div></div></div><p>El archivo de extensiones de la hoja (<code>localhost.ext</code>) y la firma del certificado:</p><div class="cmds"><div class="cmd-tabs" role="tablist" aria-label="Sistema operativo"><button type="button" role="tab" data-so="win">Windows</button><button type="button" role="tab" data-so="mac linux">macOS y Linux</button></div><div class="cmd-panel" role="tabpanel" data-so="win"><p class="cmd-nota">Windows (PowerShell)</p><div class="cmd-l"><code>Set-Content -Path localhost.ext -Value 'subjectAltName=DNS:localhost','basicConstraints=critical,CA:FALSE','extendedKeyUsage=serverAuth'</code><button type="button" class="copiar">Copiar</button></div></div><div class="cmd-panel" role="tabpanel" data-so="mac linux"><p class="cmd-nota">macOS y Linux (y Git Bash)</p><div class="cmd-l"><code>printf 'subjectAltName=DNS:localhost\nbasicConstraints=critical,CA:FALSE\nextendedKeyUsage=serverAuth\n' &gt; localhost.ext</code><button type="button" class="copiar">Copiar</button></div></div></div><div class="cmds"><div class="cmd-panel" data-so="win mac linux"><div class="cmd-l"><code>openssl x509 -req -in localhost.csr -CA ca.crt -CAkey ca.key -CAcreateserial -days 90 -extfile localhost.ext -out localhost.crt</code><button type="button" class="copiar">Copiar</button></div></div></div><p>En la <b>terminal 1</b>, el servidor, que solo acepta TLS 1.3 y el grupo X25519 y que, con <code>-www</code>, devuelve una página de estado con lo negociado (se cierra con Ctrl+C):</p><div class="cmds"><div class="cmd-panel" data-so="win mac linux"><div class="cmd-l"><code>openssl s_server -accept 4433 -cert localhost.crt -key localhost.key -tls1_3 -groups X25519 -www</code><button type="button" class="copiar">Copiar</button></div></div></div><p>En la <b>terminal 2</b>, el cliente, que muestra cada mensaje del apretón (<code>-msg</code>) y guarda los secretos de la sesión en un archivo (<code>-keylogfile</code>). Cuando termine el apretón, escribe <code>GET / HTTP/1.0</code>, dos veces Enter, y mira la página que devuelve el servidor; después <code>Q</code> y Enter para cerrar:</p><div class="cmds"><div class="cmd-panel" data-so="win mac linux"><div class="cmd-l"><code>openssl s_client -connect localhost:4433 -tls1_3 -groups X25519 -CAfile ca.crt -msg -keylogfile claves.log</code><button type="button" class="copiar">Copiar</button></div></div></div><p>Después repite el cliente <b>sin</b> <code>-groups X25519</code> (y el servidor sin él): OpenSSL 3.5 trae por defecto un intercambio híbrido con un algoritmo poscuántico, que verás en el capítulo 12. Como paso opcional, instala <a href="https://www.wireshark.org/" target="_blank" rel="noopener">Wireshark</a> (<a href="https://aaramirez.github.io/redes-de-computadoras/14-medir-la-red.html" target="_blank" rel="noopener">Redes de computadoras</a> explica cómo medir la red), captura la interfaz de bucle local (en Windows, «Adapter for loopback traffic capture») con el filtro <code>tcp port 4433</code>, repite la conexión y, en <i>Edit &gt; Preferences &gt; Protocols &gt; TLS</i>, apunta <i>(Pre)-Master-Secret log filename</i> a <code>claves.log</code>: sin él verás los registros opacos de Eva; con él, el apretón descifrado.</p><p><b>Qué observar:</b> las líneas <code>&gt;&gt;&gt;</code> son lo que manda el cliente y <code>&lt;&lt;&lt;</code>, lo que recibe. El <code>ClientHello</code> y el <code>ServerHello</code> van en claro: en el primero busca <code>00 2b 00 03 02 03 04</code> (la extensión <code>supported_versions</code>, que dice «1.3») y <code>00 33 00 26 00 24 00 1d 00 20</code> seguido de 32 bytes (el <code>key_share</code> con <span class="math">A</span> de X25519, <code>00 1d</code>). Lo demás también sale <b>con su nombre</b> (<code>EncryptedExtensions</code>, <code>Certificate</code>, <code>CertificateVerify</code>, <code>Finished</code>) porque <code>s_client</code> conoce las claves de su propia sesión y descifra cada registro; mira los <code>RecordHeader</code> que lo acompañan: desde <code>ChangeCipherSpec</code> (un resto de compatibilidad que no hace nada) cada registro viaja con la cabecera <code>17 03 03</code>, la de «datos de aplicación», porque el tipo verdadero (<code>Handshake</code>) va <b>dentro</b> del cifrado. Eva ve solo esas cabeceras, sin nombres: un observador no distingue el <code>Certificate</code> de un dato cualquiera, y esa vista se comprueba con Wireshark en el paso opcional. Fíjate en los tamaños (<code>length</code>): con X25519, un <code>ClientHello</code> de 219 bytes, un <code>ServerHello</code> de 122, un <code>Certificate</code> de 384 (con las extensiones del capítulo 9), un <code>CertificateVerify</code> de 72 y un <code>Finished</code> de 52; con el grupo híbrido por defecto, 1453 y 1210 en los dos primeros. En <code>claves.log</code> aparecen los nombres del calendario de la sección siguiente (<code>CLIENT_HANDSHAKE_TRAFFIC_SECRET</code>, <code>SERVER_TRAFFIC_SECRET_0</code>, …): son justo los secretos que Wireshark necesita para descifrar.</p></div></section>
+<section><h2>Secreto hacia adelante: claves efímeras</h2><div class="prose"><p>Hay una pregunta incómoda sobre cualquier protocolo cifrado: <b>¿qué pasa si alguien graba hoy el tráfico y años después consigue la clave del servidor?</b> Eva es paciente y el disco es barato. En el TLS de los años noventa y dos mil el navegador elegía una clave de sesión al azar, la cifraba con la clave pública RSA del servidor y la mandaba. Quien algún día obtuviera la clave privada del servidor (por una filtración, una orden judicial, un fallo de aleatoriedad como los del capítulo 7) podía abrir <b>todas</b> las grabaciones, de todas las conexiones, de todos los años.</p><p>El <b>secreto hacia adelante</b> (<i>forward secrecy</i>, también <i>perfect forward secrecy</i>, PFS) es la propiedad contraria: la compromisión de las claves de largo plazo no revela las sesiones pasadas. Se consigue con la idea del capítulo 6 usada de otra manera: en <b>cada</b> conexión, el navegador y el servidor eligen números <span class="math">a</span> y <span class="math">b</span> nuevos, intercambian <span class="math">g^a</span> y <span class="math">g^b</span> y calculan <span class="math">g^{ab}</span>; al cerrar la conexión <b>borran</b> <span class="math">a</span> y <span class="math">b</span>. La clave del servidor deja de proteger secretos y solo firma (el <code>CertificateVerify</code>, que prueba que habla con el dueño del certificado y que no hay un intermediario, como en el capítulo 6). Quien la robe después podrá hacerse pasar por el servidor de ahí en adelante, pero no tiene <span class="math">a</span> ni <span class="math">b</span> de ninguna sesión pasada y, para conseguirlos de <span class="math">g^a</span> y <span class="math">g^b</span> en un grupo de tamaño real, tendría que resolver un logaritmo discreto.</p></div><figure class="fig fig-comparacion" id="10-diagrama-3"><div class="lienzo"><svg viewBox="0 0 900 470" style="min-width:760px" role="img" aria-label="Secreto hacia adelante. A la izquierda, sin él (TLS 1.2 con intercambio de claves RSA): 1, el navegador cifra la clave de sesión con la clave pública RSA del servidor; 2, Eva graba todo el tráfico; 3, años después roban la clave privada del servidor; 4, Eva descifra la clave de sesión de cada grabación y lee todo. A la derecha, con él (ECDHE de TLS 1.3): 1, cada conexión usa números a y b nuevos que se borran al cerrarla; 2, la clave privada del servidor solo firma; 3, años después roban la clave privada; 4, Eva no puede reconstruir el secreto de cada sesión, así que no hay nada que descifrar." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f103-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f103-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker><marker id="f103-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f103-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f103-l" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--line)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">SECRETO HACIA ADELANTE: QUÉ PASA SI AÑOS DESPUÉS ROBAN LA CLAVE DEL SERVIDOR</text>
+<rect x="20" y="40" width="425" height="410" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<rect x="455" y="40" width="425" height="410" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="34" y="62" class="t t-s t-b" text-anchor="start" style="fill:var(--warm)">Sin secreto hacia adelante</text>
+<text x="34" y="78" class="t t-xs t-m" text-anchor="start">TLS 1.2 con la clave RSA del servidor</text>
+<text x="469" y="62" class="t t-s t-b" text-anchor="start" style="fill:var(--good)">Con secreto hacia adelante</text>
+<text x="469" y="78" class="t t-xs t-m" text-anchor="start">ECDHE: la elección de TLS 1.3</text>
+<rect x="60" y="96" width="370" height="62" rx="6" class="caja"/>
+<text x="245" y="123" class="t t-s" text-anchor="middle">Hoy: el navegador cifra la clave de sesión</text>
+<text x="245" y="139" class="t t-s" text-anchor="middle">con la clave pública RSA del servidor</text>
+<circle cx="42" cy="127" r="11" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="42" y="131" class="t t-s t-b" text-anchor="middle">1</text>
+<rect x="495" y="96" width="370" height="62" rx="6" class="caja"/>
+<text x="680" y="123" class="t t-s" text-anchor="middle">Cada conexión: Diffie-Hellman con a y b</text>
+<text x="680" y="139" class="t t-s" text-anchor="middle">nuevos; se borran al cerrar la conexión</text>
+<circle cx="477" cy="127" r="11" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="477" y="131" class="t t-s t-b" text-anchor="middle">1</text>
+<line x1="245" y1="160" x2="245" y2="182" style="stroke:var(--warm);stroke-width:1.8" marker-end="url(#f103-w)"/>
+<line x1="680" y1="160" x2="680" y2="182" style="stroke:var(--good);stroke-width:1.8" marker-end="url(#f103-g)"/>
+<rect x="60" y="184" width="370" height="62" rx="6" class="caja"/>
+<text x="245" y="211" class="t t-s" text-anchor="middle">Eva graba todo el tráfico cifrado</text>
+<text x="245" y="227" class="t t-s" text-anchor="middle">y lo guarda (no puede leerlo, todavía)</text>
+<circle cx="42" cy="215" r="11" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="42" y="219" class="t t-s t-b" text-anchor="middle">2</text>
+<rect x="495" y="184" width="370" height="62" rx="6" class="caja"/>
+<text x="680" y="211" class="t t-s" text-anchor="middle">La clave privada del servidor solo firma:</text>
+<text x="680" y="227" class="t t-s" text-anchor="middle">no protege ninguna clave de sesión</text>
+<circle cx="477" cy="215" r="11" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="477" y="219" class="t t-s t-b" text-anchor="middle">2</text>
+<line x1="245" y1="248" x2="245" y2="270" style="stroke:var(--warm);stroke-width:1.8" marker-end="url(#f103-w)"/>
+<line x1="680" y1="248" x2="680" y2="270" style="stroke:var(--good);stroke-width:1.8" marker-end="url(#f103-g)"/>
+<rect x="60" y="272" width="370" height="62" rx="6" class="caja"/>
+<text x="245" y="299" class="t t-s" text-anchor="middle">Años después: filtran o roban la clave</text>
+<text x="245" y="315" class="t t-s" text-anchor="middle">privada RSA del servidor</text>
+<circle cx="42" cy="303" r="11" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="42" y="307" class="t t-s t-b" text-anchor="middle">3</text>
+<rect x="495" y="272" width="370" height="62" rx="6" class="caja"/>
+<text x="680" y="299" class="t t-s" text-anchor="middle">Años después: filtran o roban la clave</text>
+<text x="680" y="315" class="t t-s" text-anchor="middle">privada del servidor</text>
+<circle cx="477" cy="303" r="11" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="477" y="307" class="t t-s t-b" text-anchor="middle">3</text>
+<line x1="245" y1="336" x2="245" y2="358" style="stroke:var(--warm);stroke-width:1.8" marker-end="url(#f103-w)"/>
+<line x1="680" y1="336" x2="680" y2="358" style="stroke:var(--good);stroke-width:1.8" marker-end="url(#f103-g)"/>
+<rect x="60" y="360" width="370" height="62" rx="6" class="caja"/>
+<text x="245" y="387" class="t t-s" text-anchor="middle">Eva descifra la clave de sesión de cada</text>
+<text x="245" y="403" class="t t-s" text-anchor="middle">grabación y lee todo, también «Paga $100 a Beto»</text>
+<circle cx="42" cy="391" r="11" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="42" y="395" class="t t-s t-b" text-anchor="middle">4</text>
+<rect x="495" y="360" width="370" height="62" rx="6" class="caja"/>
+<text x="680" y="387" class="t t-s" text-anchor="middle">Eva no puede reconstruir g^ab de nadie:</text>
+<text x="680" y="403" class="t t-s" text-anchor="middle">no hay nada que descifrar del pasado</text>
+<circle cx="477" cy="391" r="11" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="477" y="395" class="t t-s t-b" text-anchor="middle">4</text>
+<text x="34" y="444" class="t t-xs t-b" text-anchor="start" style="fill:var(--warm)">Todo el pasado queda al descubierto</text>
+<text x="469" y="444" class="t t-xs t-b" text-anchor="start" style="fill:var(--good)">El pasado queda a salvo (la suplantación futura es otro asunto)</text>
+</svg></div><figcaption><b>Qué pasa si años después roban la clave del servidor.</b> A la izquierda, sin secreto hacia adelante (clave de sesión cifrada con RSA): Eva graba, la clave privada se filtra y todo el pasado queda a la vista. A la derecha, con Diffie-Hellman efímero (el único camino de TLS 1.3): la clave privada solo firma, los números <span class="math">a</span> y <span class="math">b</span> de cada conexión se borraron y no hay nada del pasado que abrir.</figcaption></figure><div class="prose"><p>TLS 1.3 hace efímero <b>todo</b> el acuerdo de claves: quitó el RSA como transporte de la clave de sesión y el Diffie-Hellman con claves fijas, y solo quedan los intercambios efímeros sobre grupos con nombre (<code>secp256r1</code>, <code>x25519</code>, y los de campo finito <code>ffdhe2048</code> y superiores). El secreto hacia adelante, que en TLS 1.2 era una opción que había que elegir bien, pasó a ser la única forma. El grupo de juguete del laboratorio es justamente lo que <i>no</i> debe ser: con <span class="math">p = 2039</span>, la fuerza bruta de Eva resuelve el logaritmo discreto en cientos de intentos; con X25519 serían del orden de <span class="math">2^{126}</span> operaciones.</p><p>Hay un matiz honesto. El secreto hacia adelante protege las claves de <b>largo plazo</b>, no los secretos que el propio servidor guarda en memoria durante la sesión ni lo que se reanuda con claves que sí se conservan: las <b>llaves de tickets de sesión</b> (<i>session ticket keys</i>) con que el servidor cifra los tickets de reanudación, si no se rotan seguido, vuelven a abrir una puerta al pasado. La sección siguiente muestra un caso peor.</p></div></section>
+<section><h2>El calendario de claves con HKDF</h2><div class="prose"><p>Cuando los dos lados tienen <span class="math">g^{ab}</span> todavía no tienen <i>claves</i>: tienen un secreto bruto que hay que convertir en varias claves independientes, cada una con su propósito (una para cifrar lo que manda el navegador, otra para lo que manda el servidor, otra para el apretón, otra para los datos). Ese es el trabajo de <b>HKDF</b> (<a href="https://www.rfc-editor.org/rfc/rfc5869" target="_blank" rel="noopener">RFC 5869</a>), que ya viste en el capítulo 5. Tiene dos pasos: <code>Extract(sal, material)</code> concentra la entropía de un secreto en una clave uniforme, y <code>Expand(clave, etiqueta, largo)</code> saca de ella tantas claves independientes como haga falta, una por etiqueta. TLS 1.3 la usa con HMAC-SHA-256 o HMAC-SHA-384, según el cifrado elegido.</p><p>El <b>calendario de claves</b> (<i>key schedule</i>, sección 7.1 del RFC) es una escalera de tres <code>Extract</code>. Cada uno recibe un secreto nuevo y la <b>sal</b> del escalón anterior, y de cada escalón salen secretos de tráfico con la función <code>Derive-Secret(secreto, etiqueta, mensajes)</code>, que expande con una etiqueta y el <b>resumen de la conversación hasta ese punto</b> (<code>transcript hash</code>): por eso una conversación alterada da claves distintas.</p></div><figure class="fig fig-esquema" id="10-diagrama-4"><div class="lienzo"><svg viewBox="0 0 900 570" style="min-width:760px" role="img" aria-label="El calendario de claves de TLS 1.3 con HKDF. Una columna de tres escalones HKDF-Extract. Primero, con la clave previamente compartida (PSK) o 32 ceros y sal cero, se obtiene el Early Secret, del que salen la clave de comprobación y el secreto de tráfico del 0-RTT. Una derivación «derived» lo convierte en la sal del siguiente escalón, donde entra el secreto Diffie-Hellman g^ab y sale el Handshake Secret, del que salen los secretos de tráfico del apretón del cliente y del servidor. Otra derivación «derived» alimenta el último escalón, con 32 ceros, que da el Master Secret, del que salen los secretos de tráfico de aplicación, el secreto exportador y el de reanudación. Cada secreto de tráfico se expande en una clave AEAD y un IV." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f104-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f104-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker><marker id="f104-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f104-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f104-l" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--line)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">EL CALENDARIO DE CLAVES DE TLS 1.3: TRES ESCALONES DE HKDF</text>
+<rect x="20" y="50" width="170" height="40" rx="6" class="caja"/>
+<text x="105" y="66.5" class="t t-s" text-anchor="middle">PSK, o 32 ceros</text>
+<text x="105" y="81.5" class="t t-s" text-anchor="middle">si no hay reanudación</text>
+<line x1="192" y1="70" x2="268" y2="70" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#f104-m)"/>
+<rect x="270" y="50" width="170" height="40" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="355" y="66.5" class="t t-s t-b" text-anchor="middle">HKDF-Extract</text>
+<text x="355" y="81.5" class="t t-s" text-anchor="middle">sal = 0</text>
+<line x1="355" y1="91" x2="355" y2="108" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#f104-m)"/>
+<rect x="270" y="110" width="170" height="34" rx="6" class="caja"/>
+<text x="355" y="131" class="t t-s t-b" text-anchor="middle">Early Secret</text>
+<line x1="355" y1="145" x2="355" y2="160" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#f104-m)"/>
+<rect x="270" y="162" width="170" height="30" rx="6" class="caja"/>
+<text x="355" y="181" class="t t-s" text-anchor="middle">Derive-Secret(«derived», «»)</text>
+<line x1="355" y1="193" x2="355" y2="208" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#f104-m)"/>
+<rect x="20" y="210" width="170" height="40" rx="6" class="caja"/>
+<text x="105" y="226.5" class="t t-s" text-anchor="middle">(EC)DHE: g^ab</text>
+<text x="105" y="241.5" class="t t-s" text-anchor="middle">(32 bytes con X25519)</text>
+<line x1="192" y1="230" x2="268" y2="230" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#f104-m)"/>
+<rect x="270" y="210" width="170" height="40" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="355" y="226.5" class="t t-s t-b" text-anchor="middle">HKDF-Extract</text>
+<text x="355" y="241.5" class="t t-s" text-anchor="middle">sal = derived</text>
+<line x1="355" y1="251" x2="355" y2="268" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#f104-m)"/>
+<rect x="270" y="270" width="170" height="34" rx="6" class="caja"/>
+<text x="355" y="291" class="t t-s t-b" text-anchor="middle">Handshake Secret</text>
+<line x1="355" y1="305" x2="355" y2="320" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#f104-m)"/>
+<rect x="270" y="322" width="170" height="30" rx="6" class="caja"/>
+<text x="355" y="341" class="t t-s" text-anchor="middle">Derive-Secret(«derived», «»)</text>
+<line x1="355" y1="353" x2="355" y2="368" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#f104-m)"/>
+<rect x="20" y="370" width="170" height="40" rx="6" class="caja"/>
+<text x="105" y="386.5" class="t t-s" text-anchor="middle">32 ceros</text>
+<text x="105" y="401.5" class="t t-s" text-anchor="middle">(no entra nada nuevo)</text>
+<line x1="192" y1="390" x2="268" y2="390" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#f104-m)"/>
+<rect x="270" y="370" width="170" height="40" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="355" y="386.5" class="t t-s t-b" text-anchor="middle">HKDF-Extract</text>
+<text x="355" y="401.5" class="t t-s" text-anchor="middle">sal = derived</text>
+<line x1="355" y1="411" x2="355" y2="428" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#f104-m)"/>
+<rect x="270" y="430" width="170" height="34" rx="6" class="caja"/>
+<text x="355" y="451" class="t t-s t-b" text-anchor="middle">Master Secret</text>
+<line x1="440" y1="127" x2="500" y2="127" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#f104-a)"/>
+<rect x="500" y="98" width="380" height="58" rx="6" class="caja"/>
+<text x="512" y="116" class="t t-s t-b" text-anchor="start">Del Early Secret (solo con reanudación)</text>
+<text x="512" y="131" class="t t-s" text-anchor="start">binder_key: comprueba la PSK</text>
+<text x="512" y="146" class="t t-s" text-anchor="start">client_early_traffic_secret: datos 0-RTT</text>
+<line x1="440" y1="287" x2="500" y2="287" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#f104-a)"/>
+<rect x="500" y="252" width="380" height="70" rx="6" class="caja"/>
+<text x="512" y="268.5" class="t t-s t-b" text-anchor="start">Del Handshake Secret</text>
+<text x="512" y="283.5" class="t t-s" text-anchor="start">client_handshake_traffic_secret: cifra al cliente</text>
+<text x="512" y="298.5" class="t t-s" text-anchor="start">server_handshake_traffic_secret: cifra al servidor</text>
+<text x="512" y="313.5" class="t t-s" text-anchor="start">(de ahí salen las claves de Finished)</text>
+<line x1="440" y1="447" x2="500" y2="447" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#f104-a)"/>
+<rect x="500" y="402" width="380" height="94" rx="6" class="caja"/>
+<text x="512" y="430.5" class="t t-s t-b" text-anchor="start">Del Master Secret</text>
+<text x="512" y="445.5" class="t t-s" text-anchor="start">client/server_application_traffic_secret_0: datos</text>
+<text x="512" y="460.5" class="t t-s" text-anchor="start">exporter_master_secret: claves para otros usos</text>
+<text x="512" y="475.5" class="t t-s" text-anchor="start">resumption_master_secret: tickets de reanudación</text>
+<rect x="20" y="516" width="860" height="40" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="450" y="540" class="t t-s" text-anchor="middle">Cada secreto de tráfico → HKDF-Expand-Label(«key») = clave AEAD (16 o 32 bytes) y («iv») = IV (12 bytes)</text>
+</svg></div><figcaption><b>El calendario de claves de TLS 1.3.</b> Primer escalón: <code>Extract</code> con la clave previamente compartida (<i>pre-shared key</i>, PSK) o 32 ceros, que da el <i>Early Secret</i> (del que salen las claves del 0-RTT). Segundo: la sal es una derivación del anterior y entra <span class="math">g^{ab}</span>, que da el <i>Handshake Secret</i>, del que salen los secretos de tráfico del apretón de cada lado. Tercero: entran ceros, que da el <i>Master Secret</i>, del que salen los secretos de tráfico de aplicación, el secreto exportador y el de reanudación. Cada secreto de tráfico se expande en una clave AEAD y un IV.</figcaption></figure><div class="prose"><p>En palabras: primero se obtiene el <i>Early Secret</i> a partir de la clave compartida de antemano (si no hay reanudación, 32 ceros). Una derivación (<code>Derive-Secret(…, «derived», «»)</code>) lo convierte en la sal del segundo escalón, donde entra <span class="math">g^{ab}</span> y sale el <i>Handshake Secret</i>. De él, con el resumen de <code>ClientHello</code> y <code>ServerHello</code>, salen el <code>client_handshake_traffic_secret</code> y el <code>server_handshake_traffic_secret</code>: son los que cifran los mensajes 3 a 7. Otra derivación alimenta el tercer escalón y da el <i>Master Secret</i>, del que salen, con el resumen hasta el <code>Finished</code> del servidor, los secretos de tráfico de la aplicación. De cada <code>traffic_secret</code> se obtienen una clave AEAD (<code>HKDF-Expand-Label(secreto, «key», «», 16 o 32)</code>) y un <b>IV</b> (<i>initialization vector</i>, vector de inicialización) de 12 bytes (<code>«iv»</code>), y el <b>nonce</b> de cada registro es el IV combinado con XOR con el número de secuencia del registro: así el nonce jamás se repite, que era la condición del capítulo 4. Los <code>Finished</code> usan una clave más, <code>finished_key</code>, derivada del secreto de tráfico del apretón.</p><p>Nada de esto es ocultismo: el <a href="https://www.rfc-editor.org/rfc/rfc8448" target="_blank" rel="noopener">RFC 8448</a> publica un apretón completo con <b>todos</b> sus valores intermedios, y el laboratorio y los números de abajo salen de ahí. Con el secreto de ejemplo del RFC (32 bytes que empiezan por <code>8bd4054f…</code>), el escalón del <i>Handshake Secret</i> da <code>1dc826e9…beac</code>; el <code>server_handshake_traffic_secret</code> es <code>b67b7d69…ad38</code>, y de él salen la clave <code>3fce5160 09c21727 d0f2e4e8 6ee403bc</code> y el IV <code>5d313eb2 671276ee 13000b30</code>. Cualquier implementación que no dé esos mismos bytes con esas mismas entradas está mal. Esa es la lectura de fondo del calendario: es una <b>función determinista de los mensajes y de los secretos</b>, sin nada oculto; si los dos lados ven lo mismo, tienen lo mismo.</p></div></section>
+<section><h2>Reanudación y 0-RTT, y el riesgo de repetición</h2><div class="prose"><p>Un viaje de ida y vuelta es poco, pero todavía es un viaje. Para visitas repetidas, TLS 1.3 permite <b>reanudar</b> la sesión. Al final de un apretón completo, el servidor manda un <code>NewSessionTicket</code> (cifrado, dentro del registro): un ticket y una <b>clave previamente compartida</b> (PSK) derivada del secreto de reanudación. La próxima vez, el navegador presenta el ticket en el <code>ClientHello</code>, y los dos saltan la autenticación con certificados, porque ya se conocen: la PSK entra al primer escalón del calendario (el <i>Early Secret</i>) y todo lo demás se deriva igual. Mejor aún, con la PSK el navegador puede cifrar datos de aplicación <b>en el primer vuelo</b>, con una clave del <i>Early Secret</i>, sin esperar a nadie: eso es <b>0-RTT</b> (<i>zero round-trip time</i>, «cero viajes»), o <b>datos tempranos</b> (<i>early data</i>).</p><p>El costo del 0-RTT es de seguridad, y el RFC lo dice sin rodeos en su sección 8. Los datos del primer vuelo:</p><ul><li><b>No tienen secreto hacia adelante</b>: están cifrados solo con la PSK, y quien la consiga después los abre.</li><li><b>No están protegidos contra la repetición</b> (<i>replay</i>): el servidor no ha aportado nada aleatorio todavía, así que <b>cualquiera</b> que copie ese primer vuelo puede mandárselo otra vez, y el servidor, si no tiene defensa, lo procesará de nuevo.</li></ul></div><figure class="fig fig-flujo" id="10-diagrama-5"><div class="lienzo"><svg viewBox="0 0 900 560" style="min-width:760px" role="img" aria-label="Reanudación con 0-RTT y el ataque de repetición. Participantes: el navegador, Malorie y el servidor. 1: el navegador manda un ClientHello con la clave previamente compartida de un ticket y, sin esperar respuesta, datos de aplicación cifrados (POST /pagar, Paga $100 a Beto). 2: el servidor acepta y responde. 3: el navegador termina el apretón. 4: Malorie, que copió el primer vuelo, lo reenvía idéntico al servidor. 5: el servidor, sin defensa antirepetición, lo procesa otra vez y cobra un segundo pago de 100. Defensas: usar 0-RTT solo para peticiones que se pueden repetir sin daño, un solo uso por ticket y una ventana de tiempo corta." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f105-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f105-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker><marker id="f105-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f105-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f105-l" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--line)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">0-RTT: DATOS EN EL PRIMER VUELO, Y EL RIESGO DE QUE ALGUIEN LOS REPITA</text>
+<rect x="20" y="38" width="180" height="30" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="110" y="58" class="t t-s t-b" text-anchor="middle">Navegador</text>
+<rect x="345" y="38" width="150" height="30" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="420" y="58" class="t t-s t-b" text-anchor="middle">Malorie</text>
+<rect x="620" y="38" width="160" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="700" y="58" class="t t-s t-b" text-anchor="middle">Servidor</text>
+<line x1="110" y1="72" x2="110" y2="520" class="vida"/>
+<line x1="420" y1="72" x2="420" y2="520" class="vida"/>
+<line x1="700" y1="72" x2="700" y2="520" class="vida"/>
+<line x1="113" y1="112" x2="697" y2="112" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#f105-a)"/>
+<circle cx="132" cy="98" r="10" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="132" y="102" class="t t-s t-b" text-anchor="middle">1</text>
+<text x="405" y="107" class="t t-xs" text-anchor="middle">ClientHello (PSK del ticket, early_data)</text>
+<text x="405" y="125" class="t t-xs t-m" text-anchor="middle">+ {POST /pagar: Paga $100 a Beto}, cifrado con la clave 0-RTT</text>
+<text x="420" y="156" class="t t-xs t-b" text-anchor="middle" style="fill:var(--warm)">Malorie copia el primer vuelo</text>
+<line x1="697" y1="192" x2="113" y2="192" style="stroke:var(--good);stroke-width:1.8" marker-end="url(#f105-g)"/>
+<circle cx="678" cy="178" r="10" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="678" y="182" class="t t-s t-b" text-anchor="middle">2</text>
+<text x="405" y="187" class="t t-xs" text-anchor="middle">ServerHello, {Finished}</text>
+<text x="405" y="205" class="t t-xs t-m" text-anchor="middle">acepta la PSK y el 0-RTT</text>
+<line x1="113" y1="244" x2="697" y2="244" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#f105-a)"/>
+<circle cx="132" cy="230" r="10" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="132" y="234" class="t t-s t-b" text-anchor="middle">3</text>
+<text x="405" y="239" class="t t-xs" text-anchor="middle">{Finished} + [datos 1-RTT]</text>
+<rect x="20" y="268" width="860" height="22" rx="6" class="caja"/>
+<text x="450" y="284" class="t t-xs t-m" text-anchor="middle">más tarde, en otra conexión</text>
+<line x1="423" y1="330" x2="697" y2="330" style="stroke:var(--warm);stroke-width:1.8" marker-end="url(#f105-w)"/>
+<circle cx="442" cy="316" r="10" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="442" y="320" class="t t-s t-b" text-anchor="middle">4</text>
+<text x="560" y="325" class="t t-xs" text-anchor="middle">repite el primer vuelo, idéntico</text>
+<text x="560" y="343" class="t t-xs t-m" text-anchor="middle">el ticket sigue siendo válido</text>
+<rect x="560" y="372" width="240" height="52" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="680" y="394.5" class="t t-s t-b" text-anchor="middle">El servidor procesa otra vez</text>
+<text x="680" y="409.5" class="t t-s" text-anchor="middle">POST /pagar: segundo pago de $100</text>
+<text x="20" y="446" class="t t-xs t-b" text-anchor="start" style="fill:var(--warm)">El apretón de Malorie fallará (no tiene la clave), pero los datos 0-RTT ya se ejecutaron.</text>
+<rect x="20" y="458" width="860" height="82" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="34" y="480.5" class="t t-s t-b" text-anchor="start">Defensas (RFC 8446, sección 8)</text>
+<text x="34" y="495.5" class="t t-s" text-anchor="start">Mandar como 0-RTT solo lo que se puede repetir sin daño (un GET, no un pago).</text>
+<text x="34" y="510.5" class="t t-s" text-anchor="start">Aceptar cada ticket una sola vez, o dentro de una ventana corta, con un registro de tickets vistos.</text>
+<text x="34" y="525.5" class="t t-s" text-anchor="start">El estándar lo dice sin rodeos: el 0-RTT no tiene la protección contra repetición del resto del protocolo.</text>
+</svg></div><figcaption><b>El ataque de repetición del 0-RTT.</b> El navegador manda, en el primer vuelo, un <code>POST /pagar</code> con <code>Paga $100 a Beto</code>. Malorie copia ese vuelo y, más tarde, lo manda al servidor idéntico. El apretón de Malorie fallará (no tiene la clave de la sesión), pero los datos tempranos ya se ejecutaron: segundo pago. Abajo, las defensas que describe el RFC.</figcaption></figure><div class="prose"><p>Fíjate en que Malorie no necesita descifrar nada ni conocer ninguna clave: le basta copiar. Por eso el estándar manda tratar los datos tempranos como <b>repetibles</b>: solo debe enviarlos como 0-RTT una petición que se pueda repetir sin daño (un <code>GET</code>, no un pago), el servidor debe aceptar cada ticket una sola vez o dentro de una ventana corta (con un registro de tickets vistos, que en varios servidores a la vez es difícil de coordinar), y existe el código HTTP <code>425 Too Early</code> (<a href="https://www.rfc-editor.org/rfc/rfc8470" target="_blank" rel="noopener">RFC 8470</a>) para que un servidor diga «esto no lo ejecuto como dato temprano; repítelo después del apretón». El 0-RTT es el mejor ejemplo del capítulo de que <b>una optimización es una promesa de seguridad más débil</b>: es opcional, y por defecto muchas bibliotecas lo dejan apagado.</p></div><div class="ml"><b>En la práctica</b><p>Muchas redes de entrega de contenido (<b>CDN</b>, <i>content delivery network</i>) aceptan datos tempranos solo en peticiones de lectura y le avisan al servidor de origen con una cabecera (<code>Early-Data: 1</code>) para que él decida si las ejecuta. Un servicio de pagos, en cambio, no lo habilita: el 0-RTT se deja para lo que de todas formas se podría repetir.</p></div></section>
+<section><h2>Lo que TLS 1.3 quitó y los ataques que lo motivaron</h2><div class="prose"><p>TLS 1.3 es una lista de cosas <b>que ya no existen</b>. Cada una tiene un ataque con nombre detrás:</p><div class="tbl"><table><thead><tr><th>Quitó</th><th>Por qué</th><th>Ataque que lo motivó</th></tr></thead><tbody><tr><td>RSA para transportar la clave de sesión y Diffie-Hellman con claves fijas</td><td>No daban secreto hacia adelante; el RSA permitía oráculos de relleno</td><td>Bleichenbacher (1998) y su reaparición, ROBOT (2017); capítulo 7</td></tr><tr><td>Cifrados <b>CBC</b> (<i>Cipher Block Chaining</i>) con <b>MAC</b> (código de autenticación) aparte, y <b>RC4</b> (<i>Rivest Cipher 4</i>, un cifrado de flujo)</td><td>El orden «MAC y después cifrar» y el relleno abrían oráculos; RC4 tenía sesgos</td><td>BEAST (2011), Lucky 13 (2013), POODLE (2014); capítulo 4</td></tr><tr><td>Compresión de datos</td><td>Filtraba el tamaño del contenido secreto</td><td>CRIME (2012)</td></tr><tr><td>Renegociación</td><td>Permitía mezclar datos de dos apretones</td><td>Ataque de renegociación (2009)</td></tr><tr><td>Grupos Diffie-Hellman propuestos por el servidor</td><td>Podían ser débiles o estar trucados</td><td>Logjam (2015); capítulo 6</td></tr><tr><td>Suites y firmas con MD5 y SHA-1</td><td>Colisiones</td><td>MD5 (2004), SHAttered (2017); capítulo 5</td></tr><tr><td>El apretón en claro</td><td>Todo el certificado y las extensiones eran visibles</td><td>Vigilancia y degradación</td></tr></tbody></table></div><p>De las decenas de suites que ofrecía TLS 1.2 quedan <b>cinco</b>, todas AEAD (AES-128-GCM, AES-256-GCM, ChaCha20-Poly1305 y dos con <b>CCM</b>, <i>Counter with CBC-MAC</i>). Y hay una defensa nueva contra la degradación: si un servidor 1.3 negocia una versión anterior porque el cliente solo la ofrecía, escribe una secuencia fija al final de su <code>random</code> (<code>DOWNGRD</code>); un cliente 1.3 que la vea en una conexión que bajó de versión <b>aborta</b>. Así, el truco de POODLE (forzar a un cliente a bajar a <b>SSL</b> 3.0, <i>Secure Sockets Layer</i>, el nombre anterior de TLS, «porque falló la conexión») ya no funciona contra clientes modernos.</p><p>Tres de esos nombres merecen una línea cada uno.</p><ul><li><b>BEAST</b> (<i>Browser Exploit Against SSL/TLS</i>, Duong y Rizzo, 2011) explotaba que en TLS 1.0 el vector de inicialización de cada registro CBC era el último bloque cifrado del anterior, <b>predecible</b> para quien lo ve. Es el error de IV del capítulo 4, en un protocolo real. Lo arreglaron TLS 1.1 y sus IV explícitos y, hasta que todos migraron, una defensa en el navegador.</li><li><b>POODLE</b> (<i>Padding Oracle On Downgraded Legacy Encryption</i>, Möller, Duong y Kotowicz, 2014) es el oráculo de relleno de Vaudenay del capítulo 4 aplicado a SSL 3.0, cuyo relleno ni siquiera quedaba cubierto por el MAC. Se combinaba con la degradación a SSL 3.0.</li><li><b>Heartbleed</b> (CVE-2014-0160, abril de 2014) es de otra especie y conviene separarlo. No fue un defecto del protocolo sino un <b>error de memoria en una implementación</b>: la extensión <i>Heartbeat</i> de OpenSSL 1.0.1 confiaba en la longitud que anunciaba el que la enviaba y devolvía hasta 64 KiB de memoria del proceso, con claves privadas, cookies y contraseñas, sin dejar rastro. Ningún rediseño del protocolo lo evita; lo evitan las pruebas, los lenguajes con memoria segura y la rapidez para parchar (el <a href="https://aaramirez.github.io/seguridad-informatica/03-errores-de-memoria.html" target="_blank" rel="noopener">capítulo 3 de Seguridad informática</a> explica esa familia de errores). Por eso el secreto hacia adelante no ayuda frente a Heartbleed: la memoria del servidor <i>contenía</i> la clave de la sesión en curso.</li></ul></div><div class="caso"><b>Un caso real</b><p>En abril de 2014, Heartbleed obligó a miles de operadores de servidores web a reemitir sus certificados, cambiar sus claves privadas y pedirle a sus usuarios que cambiaran contraseñas, porque cualquiera que hubiera atendido tráfico con una versión afectada de OpenSSL podía haber perdido su clave privada sin dejar rastro. Mostró cuánto cuesta una clave de largo plazo comprometida y empujó a financiar proyectos de código abierto de uso masivo, como el propio OpenSSL; la revocación de certificados, que ya viste en el capítulo 9, resultó ser el eslabón flojo de la limpieza.</p></div></section>
+<section><h2>Mensajería de extremo a extremo: X3DH y el doble trinquete de Signal</h2><div class="prose"><p>TLS protege <b>un canal</b> entre un navegador y un servidor. Pero en una app de mensajería, el servidor no debería leer los mensajes: Alicia quiere mandar un mensaje a Beto <b>de extremo a extremo</b> (<i>end-to-end</i>), cifrado de modo que ni el servidor que lo reenvía pueda abrirlo. Hay dos problemas nuevos. Primero, <b>Beto puede no estar conectado</b> cuando Alicia empieza: no hay apretón de manos de ida y vuelta. Segundo, una conversación dura meses y miles de mensajes: ¿qué pasa si en algún momento le roban el teléfono a Alicia? El <b>protocolo Signal</b> (Marlinspike y Perrin, 2016, y el que usan Signal, WhatsApp y otras apps) resuelve el primero con <b>X3DH</b> y el segundo con el <b>doble trinquete</b> (<i>double ratchet</i>).</p><p><b>X3DH</b> (<i>Extended Triple Diffie-Hellman</i>) deja que Alicia acuerde una clave con Beto sin que Beto esté en línea. De antemano, Beto publica en el servidor un <b>paquete de llaves</b>: su llave de identidad <span class="math">IK_B</span> (larga duración), una <b>prellave firmada</b> <span class="math">SPK_B</span> (<i>signed prekey</i>, que cambia de vez en cuando y la firma <span class="math">IK_B</span>) y varias <b>prellaves de un solo uso</b> <span class="math">OPK_B</span> (<i>one-time prekeys</i>). Alicia pide el paquete, comprueba la firma y hace <b>cuatro</b> acuerdos de Diffie-Hellman (<b>DH</b>, el del capítulo 6), con una llave efímera suya, <span class="math">EK_A</span>, que crea en ese instante:</p><div class="math-display">DH_1 = DH(IK_A, SPK_B), \quad DH_2 = DH(EK_A, IK_B), \quad DH_3 = DH(EK_A, SPK_B), \quad DH_4 = DH(EK_A, OPK_B)</div><p>y la clave inicial es <span class="math">SK = KDF(DH_1 \parallel DH_2 \parallel DH_3 \parallel DH_4)</span>. Manda a Beto, por el servidor, <span class="math">IK_A</span>, <span class="math">EK_A</span>, cuál prellave usó y su primer mensaje cifrado con <span class="math">SK</span>. Cuando Beto se conecta, repite los cuatro cálculos con sus privadas y obtiene la misma clave. Cada uno aporta algo: <span class="math">DH_1</span> y <span class="math">DH_2</span> <b>autentican</b> a Alicia y a Beto (solo ellos tienen las privadas de sus llaves de identidad); <span class="math">DH_3</span> y <span class="math">DH_4</span> dan el <b>secreto hacia adelante</b> (las efímeras y la prellave de un solo uso se borran). Sin <span class="math">OPK_B</span> el protocolo funciona igual, con un poco menos de protección frente a la repetición.</p></div><figure class="fig fig-flujo" id="10-diagrama-6"><div class="lienzo"><svg viewBox="0 0 900 600" style="min-width:760px" role="img" aria-label="X3DH, el acuerdo inicial de claves de Signal. Participantes: Alicia, el servidor de Signal y Beto, que no está conectado. 1: Beto publica en el servidor su llave de identidad IK_B, una prellave firmada SPK_B y varias prellaves de un solo uso OPK_B. 2: Alicia pide el paquete de Beto. 3: Alicia comprueba la firma de la prellave y calcula cuatro Diffie-Hellman: DH1 entre su llave de identidad y la prellave firmada de Beto, DH2 entre su llave efímera y la llave de identidad de Beto, DH3 entre su efímera y la prellave firmada, DH4 entre su efímera y la prellave de un solo uso; la clave SK sale de una KDF sobre la concatenación. 4: Alicia manda a Beto, por el servidor, su llave de identidad, su efímera y el primer mensaje cifrado con SK. 5: Beto repite los cuatro cálculos y obtiene la misma SK." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f106-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f106-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker><marker id="f106-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f106-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f106-l" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--line)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">X3DH: ACORDAR UNA CLAVE CON ALGUIEN QUE NO ESTÁ CONECTADO</text>
+<rect x="45" y="38" width="170" height="30" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="130" y="58" class="t t-s t-b" text-anchor="middle">Alicia</text>
+<rect x="355" y="38" width="190" height="30" rx="6" class="caja"/>
+<text x="450" y="58" class="t t-s t-b" text-anchor="middle">Servidor de Signal</text>
+<rect x="695" y="38" width="170" height="30" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="780" y="58" class="t t-s t-b" text-anchor="middle">Beto (desconectado)</text>
+<line x1="130" y1="72" x2="130" y2="570" class="vida"/>
+<line x1="450" y1="72" x2="450" y2="570" class="vida"/>
+<line x1="780" y1="72" x2="780" y2="570" class="vida"/>
+<line x1="777" y1="112" x2="453" y2="112" style="stroke:var(--good);stroke-width:1.8" marker-end="url(#f106-g)"/>
+<circle cx="758" cy="98" r="10" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="758" y="102" class="t t-s t-b" text-anchor="middle">1</text>
+<text x="615" y="107" class="t t-xs" text-anchor="middle">publica sus llaves (de antemano)</text>
+<text x="615" y="125" class="t t-xs t-m" text-anchor="middle">IK_B, SPK_B con su firma, varias OPK_B</text>
+<line x1="133" y1="168" x2="447" y2="168" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#f106-a)"/>
+<circle cx="152" cy="154" r="10" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="152" y="158" class="t t-s t-b" text-anchor="middle">2</text>
+<text x="290" y="163" class="t t-xs" text-anchor="middle">pide el paquete de Beto</text>
+<line x1="447" y1="200" x2="133" y2="200" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#f106-m)"/>
+<text x="290" y="195" class="t t-xs" text-anchor="middle">IK_B, SPK_B, firma, una OPK_B</text>
+<rect x="20" y="226" width="420" height="120" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="34" y="260" class="t t-s t-mono" text-anchor="start">3. Alicia comprueba la firma de SPK_B y calcula:</text>
+<text x="34" y="275" class="t t-s t-mono" text-anchor="start">DH1 = DH(IK_A, SPK_B)   DH2 = DH(EK_A, IK_B)</text>
+<text x="34" y="290" class="t t-s t-mono" text-anchor="start">DH3 = DH(EK_A, SPK_B)   DH4 = DH(EK_A, OPK_B)</text>
+<text x="34" y="305" class="t t-s t-mono" text-anchor="start">SK = KDF(DH1 || DH2 || DH3 || DH4)</text>
+<text x="34" y="320" class="t t-s t-mono" text-anchor="start">EK_A es una llave efímera nueva, de un solo uso</text>
+<line x1="133" y1="398" x2="777" y2="398" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#f106-a)"/>
+<circle cx="152" cy="384" r="10" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="152" y="388" class="t t-s t-b" text-anchor="middle">4</text>
+<text x="455" y="393" class="t t-xs" text-anchor="middle">IK_A, EK_A, qué OPK usó, y el primer mensaje cifrado con SK</text>
+<text x="455" y="411" class="t t-xs t-m" text-anchor="middle">va por el servidor y espera a que Beto se conecte</text>
+<rect x="470" y="424" width="410" height="112" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="484" y="461.5" class="t t-s t-b" text-anchor="start">5. Beto se conecta y repite los cuatro Diffie-Hellman</text>
+<text x="484" y="476.5" class="t t-s" text-anchor="start">con sus llaves privadas y las públicas de Alicia:</text>
+<text x="484" y="491.5" class="t t-s" text-anchor="start">obtiene la misma SK y descifra el primer mensaje.</text>
+<text x="484" y="506.5" class="t t-s" text-anchor="start">Borra la OPK usada: no se reutiliza.</text>
+<text x="20" y="566" class="t t-xs t-m" text-anchor="start">DH1 y DH2 autentican a Alicia y a Beto; DH3 y DH4 aportan secreto hacia adelante (las efímeras y la OPK desaparecen).</text>
+</svg></div><figcaption><b>X3DH.</b> (1) Beto, de antemano, publica sus llaves en el servidor. (2) Alicia pide el paquete. (3) Alicia comprueba la firma de <span class="math">SPK_B</span> y calcula los cuatro Diffie-Hellman y la clave <span class="math">SK</span>. (4) Alicia manda sus llaves públicas y el primer mensaje, que el servidor guarda hasta que Beto se conecte. (5) Beto repite los cálculos y obtiene la misma <span class="math">SK</span>. El servidor solo distribuye llaves públicas: no puede leer nada.</figcaption></figure><div class="prose"><p>Pero una sola clave <span class="math">SK</span> para meses de mensajes sería frágil: quien la robe lee todo, antes y después. El <b>doble trinquete</b> (<a href="https://signal.org/docs/specifications/doubleratchet/" target="_blank" rel="noopener">Perrin y Marlinspike, 2016</a>) la convierte en una <b>corriente de claves nuevas</b>, con dos engranajes que giran en un solo sentido, como un trinquete mecánico (que gira libre en un sentido y se traba en el otro):</p><ul><li><b>Trinquete simétrico</b>: para cada mensaje, una función de derivación de claves (<b>KDF</b>, <i>Key Derivation Function</i>) transforma la <b>clave de cadena</b> <span class="math">CK_i</span> en la siguiente, <span class="math">CK_{i+1}</span>, y en la clave de un solo uso de ese mensaje, <span class="math">MK_i</span>. La clave anterior se <b>borra</b>. Como la KDF es una función de un solo sentido, quien robe <span class="math">CK_{i+1}</span> no puede reconstruir <span class="math">CK_i</span> ni <span class="math">MK_i</span>: eso es <b>secreto hacia adelante</b>, mensaje a mensaje (el de TLS lo daba por conexión; este lo da por mensaje).</li><li><b>Trinquete de Diffie-Hellman</b>: cada vez que cambia el sentido de la conversación, el que responde <b>estrena un par de llaves de Diffie-Hellman</b> y manda la pública en la cabecera. Los dos calculan un Diffie-Hellman nuevo y lo mezclan con la <b>clave raíz</b> <span class="math">RK</span>: <span class="math">RK', CK = KDF(RK, DH(a, B))</span>. Cada paso inyecta <b>aleatoriedad fresca</b> de la que el atacante no sabe nada.</li></ul></div><figure class="fig fig-esquema" id="10-diagrama-7"><div class="lienzo"><svg viewBox="0 0 900 610" style="min-width:760px" role="img" aria-label="El doble trinquete de Signal. Arriba, el trinquete simétrico: una cadena de claves CK1, CK2, CK3, CK4 donde cada una se transforma con una KDF en la siguiente y en la clave de un mensaje MK1 a MK4; la clave anterior se borra, así que no se puede volver atrás. En medio, el trinquete de Diffie-Hellman: cada vez que llega una clave pública de ratchet nueva de la otra parte, se calcula un Diffie-Hellman con la clave propia y la KDF de la raíz RK entrega una raíz nueva y una cadena nueva. Abajo, una conversación: Alicia manda dos mensajes, Beto responde y cada cambio de sentido estrena un par de llaves. Se obtiene secreto hacia adelante, por el borrado, y seguridad posterior al compromiso, por los Diffie-Hellman nuevos." xmlns="http://www.w3.org/2000/svg"><defs><marker id="f107-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="f107-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker><marker id="f107-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="f107-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="f107-l" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--line)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">EL DOBLE TRINQUETE: DOS ENGRANAJES QUE GIRAN EN UN SOLO SENTIDO</text>
+<text x="20" y="50" class="t t-s t-b" text-anchor="start">Trinquete simétrico: una cadena por mensaje</text>
+<rect x="30" y="64" width="120" height="36" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="90" y="86" class="t t-s t-b" text-anchor="middle">CK1</text>
+<line x1="90" y1="101" x2="90" y2="126" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#f107-m)"/>
+<rect x="30" y="128" width="120" height="36" rx="6" class="caja"/>
+<text x="90" y="150" class="t t-s t-b" text-anchor="middle">MK1</text>
+<text x="90" y="180" class="t t-xs t-m" text-anchor="middle">clave del mensaje 1</text>
+<line x1="152" y1="82" x2="243" y2="82" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#f107-m)"/>
+<text x="198" y="74" class="t t-xs t-b" text-anchor="middle">KDF</text>
+<rect x="245" y="64" width="120" height="36" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="305" y="86" class="t t-s t-b" text-anchor="middle">CK2</text>
+<line x1="305" y1="101" x2="305" y2="126" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#f107-m)"/>
+<rect x="245" y="128" width="120" height="36" rx="6" class="caja"/>
+<text x="305" y="150" class="t t-s t-b" text-anchor="middle">MK2</text>
+<text x="305" y="180" class="t t-xs t-m" text-anchor="middle">clave del mensaje 2</text>
+<line x1="367" y1="82" x2="458" y2="82" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#f107-m)"/>
+<text x="413" y="74" class="t t-xs t-b" text-anchor="middle">KDF</text>
+<rect x="460" y="64" width="120" height="36" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="520" y="86" class="t t-s t-b" text-anchor="middle">CK3</text>
+<line x1="520" y1="101" x2="520" y2="126" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#f107-m)"/>
+<rect x="460" y="128" width="120" height="36" rx="6" class="caja"/>
+<text x="520" y="150" class="t t-s t-b" text-anchor="middle">MK3</text>
+<text x="520" y="180" class="t t-xs t-m" text-anchor="middle">clave del mensaje 3</text>
+<line x1="582" y1="82" x2="673" y2="82" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#f107-m)"/>
+<text x="628" y="74" class="t t-xs t-b" text-anchor="middle">KDF</text>
+<rect x="675" y="64" width="120" height="36" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="735" y="86" class="t t-s t-b" text-anchor="middle">CK4</text>
+<line x1="735" y1="101" x2="735" y2="126" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#f107-m)"/>
+<rect x="675" y="128" width="120" height="36" rx="6" class="caja"/>
+<text x="735" y="150" class="t t-s t-b" text-anchor="middle">MK4</text>
+<text x="735" y="180" class="t t-xs t-m" text-anchor="middle">clave del mensaje 4</text>
+<text x="20" y="206" class="t t-xs t-m" text-anchor="start">Cada CK se borra apenas produce la siguiente y la MK: quien robe una CK hoy no puede reconstruir las de ayer.</text>
+<rect x="20" y="222" width="860" height="120" rx="6" class="caja"/>
+<text x="34" y="244" class="t t-s t-b" text-anchor="start">Trinquete de Diffie-Hellman: un paso cada vez que cambia el sentido de la conversación</text>
+<rect x="40" y="258" width="400" height="66" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="54" y="280" class="t t-s t-mono" text-anchor="start">RK_nueva, CK_nueva = KDF(RK, DH(a, B))</text>
+<text x="54" y="295" class="t t-s t-mono" text-anchor="start">a: mi llave privada de ratchet</text>
+<text x="54" y="310" class="t t-s t-mono" text-anchor="start">B: la pública de ratchet de la otra parte</text>
+<text x="470" y="282" class="t t-s" text-anchor="start">Quien responde estrena un par de llaves</text>
+<text x="470" y="300" class="t t-s" text-anchor="start">de ratchet. El atacante pasivo no las conoce:</text>
+<text x="470" y="318" class="t t-s" text-anchor="start">el secreto se renueva con aleatoriedad fresca.</text>
+<text x="20" y="366" class="t t-s t-b" text-anchor="start">Una conversación</text>
+<rect x="20" y="378" width="206" height="62" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="123" y="398" class="t t-s t-b" text-anchor="middle">Alicia → Beto</text>
+<text x="123" y="413" class="t t-s" text-anchor="middle">mensaje A1</text>
+<text x="123" y="428" class="t t-s" text-anchor="middle">ratchet A1</text>
+<rect x="238" y="378" width="206" height="62" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="341" y="398" class="t t-s t-b" text-anchor="middle">Alicia → Beto</text>
+<text x="341" y="413" class="t t-s" text-anchor="middle">mensaje A2</text>
+<text x="341" y="428" class="t t-s" text-anchor="middle">misma cadena</text>
+<rect x="456" y="378" width="206" height="62" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="559" y="398" class="t t-s t-b" text-anchor="middle">Beto → Alicia</text>
+<text x="559" y="413" class="t t-s" text-anchor="middle">mensaje B1</text>
+<text x="559" y="428" class="t t-s" text-anchor="middle">ratchet B1 (paso DH)</text>
+<rect x="674" y="378" width="206" height="62" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="777" y="398" class="t t-s t-b" text-anchor="middle">Alicia → Beto</text>
+<text x="777" y="413" class="t t-s" text-anchor="middle">mensaje A3</text>
+<text x="777" y="428" class="t t-s" text-anchor="middle">ratchet A2 (paso DH)</text>
+<rect x="20" y="458" width="425" height="118" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="34" y="506" class="t t-s t-b" text-anchor="start">Secreto hacia adelante</text>
+<text x="34" y="521" class="t t-s" text-anchor="start">Las claves de cadena y de mensaje se borran tras usarse.</text>
+<text x="34" y="536" class="t t-s" text-anchor="start">Robar el estado hoy no descifra los mensajes de ayer.</text>
+<rect x="455" y="458" width="425" height="118" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="469" y="498.5" class="t t-s t-b" text-anchor="start">Seguridad posterior al compromiso</text>
+<text x="469" y="513.5" class="t t-s" text-anchor="start">Con el siguiente paso DH (llaves de ratchet nuevas),</text>
+<text x="469" y="528.5" class="t t-s" text-anchor="start">el atacante pasivo que robó el estado pierde el hilo:</text>
+<text x="469" y="543.5" class="t t-s" text-anchor="start">la conversación se cura sola.</text>
+</svg></div><figcaption><b>El doble trinquete.</b> Arriba, el trinquete simétrico: la cadena <span class="math">CK_1 \to CK_2 \to \dots</span> produce una clave de mensaje <span class="math">MK_i</span> por mensaje y cada clave de cadena se borra al usarse. En medio, el trinquete de Diffie-Hellman: cada cambio de sentido estrena llaves y renueva la raíz. Abajo, una conversación: Alicia manda <span class="math">A_1</span> y <span class="math">A_2</span> en la misma cadena, Beto responde con <span class="math">B_1</span> (paso de DH) y Alicia contesta con <span class="math">A_3</span> (otro paso). Se obtienen dos propiedades: secreto hacia adelante y seguridad posterior al compromiso.</figcaption></figure><div class="prose"><p>La segunda propiedad es la que TLS no tiene y la que hace especial a Signal: la <b>seguridad posterior al compromiso</b> (<i>post-compromise security</i>, también <i>break-in recovery</i> o <i>self-healing</i>). Si Eva roba <b>todo el estado</b> de Alicia en un momento (las claves de cadena, las llaves privadas, la raíz), puede leer los mensajes siguientes <b>mientras no haya un paso de Diffie-Hellman completo</b>, porque calcula las cadenas con lo que robó. Pero en cuanto Alicia estrena un par de llaves nuevo, que Eva no conoce, y Beto responde con otro, la raíz se mezcla con un Diffie-Hellman que Eva no puede calcular y <b>pierde el hilo</b>: la conversación se cura sola, sin que nadie haga nada.</p></div><div class="lab" id="10-lab-2"><div class="lab-title"><span class="tag">Laboratorio</span><h3>El doble trinquete: envía y recibe mensajes y mira cómo cambian las claves; roba una y comprueba qué mensajes quedan expuestos</h3></div><p class="hint">Envía mensajes de Alicia y de Beto y mira cómo, en cada mensaje, la cadena de envío cambia y la clave del mensaje es distinta; en cada cambio de sentido aparece un ◆ y se renueva la raíz. Después elige a quién le roba el estado completo Eva y pulsa «Robar el estado ahora» (o usa el ejemplo). Desde ese momento, el laboratorio simula a Eva con el estado robado, calcula de verdad las claves que logra derivar y descifra lo que puede: los mensajes en rojo son legibles, los verdes ya no. Fíjate en tres cosas: los mensajes anteriores al robo nunca se abren (sus claves se borraron); los que siguen en la misma cadena, sí; y la conversación se cura en cuanto entra una llave de ratchet que Eva no puede calcular.</p><style>
+[id="10-lab-2"] .cr10l2-caja{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px;min-width:0}
+[id="10-lab-2"] .cr10l2-rot{font:700 .7rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin:0 0 6px}
+[id="10-lab-2"] .cr10l2-sv{overflow-x:auto;max-width:100%}
+[id="10-lab-2"] svg.cr10l2-svg{display:block;width:100%;min-width:640px;height:auto;font-family:var(--f-display)}
+[id="10-lab-2"] .cr10l2-pan{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;align-items:start;margin-top:12px}
+[id="10-lab-2"] .cr10l2-tbl{width:100%;font:500 .74rem var(--f-mono);border-collapse:collapse}
+[id="10-lab-2"] .cr10l2-tbl th,[id="10-lab-2"] .cr10l2-tbl td{padding:2px 5px;border-bottom:1px solid var(--line);text-align:left;overflow-wrap:anywhere;vertical-align:top}
+[id="10-lab-2"] .cr10l2-tbl th{font:700 .68rem var(--f-display);color:var(--muted)}
+[id="10-lab-2"] .cr10l2-tbl td.cam{background:var(--warm-soft);font-weight:700}
+[id="10-lab-2"] .cr10l2-tbl tr.abierto td.ev{background:var(--warm-soft);color:var(--ink);font-weight:700}
+[id="10-lab-2"] .cr10l2-tbl tr.prot td.ev{background:var(--good-soft);color:var(--ink)}
+[id="10-lab-2"] .cr10l2-tbl tr.ant td{color:var(--muted)}
+[id="10-lab-2"] .cr10l2-tbl td.A{color:var(--accent);font-weight:700}
+[id="10-lab-2"] .cr10l2-tbl td.B{color:var(--good);font-weight:700}
+[id="10-lab-2"] .cr10l2-pt{fill:var(--card);stroke:var(--muted);stroke-width:1.4}
+[id="10-lab-2"] .cr10l2-pt.A{stroke:var(--accent)}
+[id="10-lab-2"] .cr10l2-pt.B{stroke:var(--good)}
+[id="10-lab-2"] .cr10l2-pt.abierto{fill:var(--warm-soft);stroke:var(--warm)}
+[id="10-lab-2"] .cr10l2-pt.prot{fill:var(--good-soft)}
+[id="10-lab-2"] .cr10l2-tx{fill:var(--ink);font:600 11px var(--f-display)}
+[id="10-lab-2"] .cr10l2-ts{fill:var(--muted);font:500 9.5px var(--f-mono)}
+[id="10-lab-2"] .cr10l2-ln{stroke:var(--line);stroke-width:1.4;fill:none}
+[id="10-lab-2"] .cr10l2-rob{stroke:var(--warm);stroke-width:1.6;stroke-dasharray:5 4}
+</style>
+<div class="btns" role="group" aria-label="Enviar mensajes">
+  <button type="button" class="primary" id="cr10l2-a">Alicia envía</button>
+  <button type="button" class="primary" id="cr10l2-b">Beto envía</button>
+  <button type="button" id="cr10l2-rs">Reiniciar</button>
+</div>
+<div class="opciones" style="margin-top:10px">
+  <label>Eva roba el estado completo de
+    <select id="cr10l2-quien"><option value="A" selected>Alicia</option><option value="B">Beto</option></select>
+  </label>
+</div>
+<div class="btns" role="group" aria-label="Robo del estado" style="margin-top:6px">
+  <button type="button" id="cr10l2-rob">Robar el estado ahora</button>
+  <button type="button" id="cr10l2-ej">Ejemplo: A A B A B B A</button>
+</div>
+<div class="cr10l2-caja" style="margin-top:12px"><span class="cr10l2-rot">La conversación: cada punto es un mensaje, y su color dice si Eva puede leerlo</span><div class="cr10l2-sv"><svg id="cr10l2-svg" class="cr10l2-svg" viewBox="0 0 760 190" role="img" aria-label="Línea de tiempo de los mensajes entre Alicia y Beto; los puntos rojos son mensajes que Eva puede leer tras robar un estado y los verdes los que siguen protegidos"></svg></div></div>
+<div class="cr10l2-pan">
+  <div class="cr10l2-caja"><span class="cr10l2-rot">Estado de Alicia (en rojo, lo que acaba de cambiar)</span><table class="cr10l2-tbl" id="cr10l2-sa"></table></div>
+  <div class="cr10l2-caja"><span class="cr10l2-rot">Estado de Beto</span><table class="cr10l2-tbl" id="cr10l2-sb"></table></div>
+</div>
+<div class="cr10l2-caja" style="margin-top:12px"><span class="cr10l2-rot">Los mensajes y lo que Eva logra con el estado robado</span><div style="overflow-x:auto"><table class="cr10l2-tbl" id="cr10l2-log"></table></div></div>
+<div class="readout texto" id="cr10l2-out" aria-live="polite"><span>Cargando…</span></div>
+<p class="hint">Cada mensaje usa una clave nueva derivada por HMAC-SHA-256 (trinquete simétrico), y cada cambio de sentido estrena llaves de Diffie-Hellman de juguete (p = 2039, g = 7) que renuevan la raíz (trinquete de DH). Eva es pasiva: ve los mensajes cifrados y sus cabeceras, y desde el robo sigue la conversación con el estado que se llevó. Lo que lee o no lo calcula el laboratorio, no está dicho de antemano.</p></div><div class="prose"><p>Dos advertencias para no sobreestimarlo. La <b>autenticación</b> de X3DH solo es tan buena como la verificación de las llaves de identidad: si Alicia nunca compara el <b>número de seguridad</b> (<i>safety number</i>) con el de Beto, un servidor malicioso puede darle llaves falsas y hacer de intermediario, el ataque del capítulo 6 (en TLS, esa confianza la dan los certificados; aquí la da la persona). Y el protocolo no protege contra un teléfono comprometido ni contra quien la propia Alicia deje entrar. En 2023 Signal agregó una capa <b>poscuántica</b> a X3DH (<b>PQXDH</b>, que suma un acuerdo de claves poscuántico al lado de los cuatro Diffie-Hellman; el <a href="12-poscuantica.html">capítulo 12</a> explica por qué). Para <b>grupos</b> grandes, el estándar es <b>MLS</b> (<i>Messaging Layer Security</i>, <a href="https://www.rfc-editor.org/rfc/rfc9420" target="_blank" rel="noopener">RFC 9420</a>, 2023), que generaliza estas ideas a árboles de llaves.</p></div></section>
+<section><h2>La idea clave</h2><div class="prose"><p>Un protocolo seguro no es una primitiva nueva sino <b>primitivas seguras combinadas en un orden demostrado</b>: TLS 1.3 junta un Diffie-Hellman efímero, una firma, un certificado, un HKDF, un HMAC y un AEAD, y cada cambio de orden tiene su ataque. El secreto hacia adelante sale de borrar los números efímeros; la autenticación, de que la firma cubre toda la conversación; la integridad del apretón, de que el <code>Finished</code> la resume. Y <b>cambiar una pieza exige volver a demostrar</b>: se quitó RSA, CBC y la compresión, se cifró el certificado y se limitó el 0-RTT, y cada cambio salió de un ataque real. La mensajería lleva la misma idea al extremo: con dos trinquetes, las claves se renuevan en cada mensaje y la conversación se cura sola tras un robo.</p></div></section>
+<section><h2>Pruébate</h2><div class="quiz"><h3>Pruébate</h3><details><summary>¿Qué ve Eva en el apretón de TLS 1.3 y qué no?</summary><p>Ve en claro el <code>ClientHello</code> y el <code>ServerHello</code> (versión, cifrados, las mitades de Diffie-Hellman, el nombre del servidor) y, de lo demás, solo bytes cifrados con su tamaño y su momento: no ve el certificado ni el contenido. Tampoco ve el tipo de cada registro: todos llegan como «datos de aplicación».</p></details><details><summary>¿Por qué cambiar un solo byte del <code>ClientHello</code> hace fallar el apretón aunque Malorie no conozca ninguna clave?</summary><p>Porque las claves se derivan con el resumen de la conversación: con un mensaje distinto, el navegador y el servidor derivan claves distintas y no pueden abrir el primer registro cifrado (y, si lo hicieran, el <code>Finished</code> de uno no coincidiría con el cálculo del otro).</p></details><details><summary>¿En qué se diferencia que la clave del servidor «firme» en TLS 1.3 de que «cifre» en el RSA de TLS 1.2, y por qué eso da secreto hacia adelante?</summary><p>Antes la clave del servidor cifraba la clave de sesión: quien la robara abría todas las grabaciones. Ahora solo firma el <code>CertificateVerify</code>; las claves de sesión salen de números <span class="math">a</span> y <span class="math">b</span> efímeros que se borran, así que robarla después no revela ninguna sesión pasada.</p></details><details><summary>¿Por qué el 0-RTT no tiene protección contra la repetición y qué se hace?</summary><p>Porque el primer vuelo solo depende de la PSK y de lo que manda el cliente: el servidor no ha aportado nada aleatorio, y un vuelo copiado es idéntico al original. Se manda solo lo que se puede repetir sin daño, se acepta cada ticket una vez o dentro de una ventana corta y el servidor puede responder <code>425 Too Early</code>.</p></details><details><summary>Las cuatro llaves de X3DH, ¿qué dos propiedades dan y quién las aporta?</summary><p><span class="math">DH_1</span> y <span class="math">DH_2</span>, las de identidad, autentican a los dos; <span class="math">DH_3</span> y <span class="math">DH_4</span>, con la efímera y la prellave de un solo uso, dan el secreto hacia adelante, porque esas llaves se borran.</p></details><details><summary>En el doble trinquete, ¿qué hace falta para que Eva, que robó el estado de Alicia, deje de leer?</summary><p>Que haya un paso de Diffie-Hellman completo con llaves de ratchet nuevas que Eva no conoce: cuando Alicia estrena un par y Beto responde, la raíz se mezcla con un secreto que Eva no puede calcular y pierde el hilo.</p></details></div></section>
+<section><h2>Para investigar</h2><div class="investiga"><h3>Para investigar</h3><p class="hint">Estas preguntas no se responden en el capítulo: búscalas por tu cuenta.</p><ol><li>¿Qué es la extensión <i>Encrypted Client Hello</i> (ECH) y qué problema del nombre del servidor en claro resuelve?<small>Pista: busca «Encrypted Client Hello» y «ECH RFC» y mira quién publica sus llaves y dónde.</small></li><li>¿Qué cajas intermedias rompían las primeras pruebas de TLS 1.3 y qué es GREASE, la técnica que se inventó para que los protocolos no se «osifiquen» (<i>ossification</i>)?<small>Pista: busca «TLS 1.3 middlebox compatibility mode», «protocol ossification» y «GREASE <a href="https://www.rfc-editor.org/rfc/rfc8701" target="_blank" rel="noopener">RFC 8701</a>».</small></li><li>¿Cómo comparten y rotan las llaves de tickets las réplicas de un servicio detrás de un balanceador sin perder el secreto hacia adelante?<small>Pista: busca «session ticket key rotation load balancer forward secrecy».</small></li><li>¿Qué problema de la mensajería en grupo no resuelve el doble trinquete de dos personas y cómo lo aborda MLS con árboles de llaves?<small>Pista: busca «Messaging Layer Security TreeKEM».</small></li><li>¿Cómo logra la transparencia de claves (<i>key transparency</i>) que un servidor de mensajería no pueda dar llaves falsas sin que nadie lo note, y en qué se parece a la transparencia de certificados del capítulo 9?<small>Pista: busca «key transparency auditable key directory».</small></li><li>¿Qué hace <code>KeyUpdate</code> en TLS 1.3 y por qué hay un límite de registros por clave con AES-GCM?<small>Pista: busca la sección 5.5 del <a href="https://www.rfc-editor.org/rfc/rfc8446" target="_blank" rel="noopener">RFC 8446</a>, «limits on key usage».</small></li></ol></div></section>
+<section><h2>Para saber más</h2><div class="vids"><span>Para saber más</span><a class="vid" href="https://www.rfc-editor.org/rfc/rfc8446" target="_blank" rel="noopener">RFC 8446: The Transport Layer Security (TLS) Protocol Version 1.3 <small>el estándar completo, en inglés; las secciones 2, 4 y 7.1 son este capítulo</small></a><a class="vid" href="https://www.rfc-editor.org/rfc/rfc8448" target="_blank" rel="noopener">RFC 8448: Example Handshake Traces for TLS 1.3 <small>un apretón completo con todos los valores intermedios, ideal para comprobar tu cálculo</small></a><a class="vid" href="https://tls13.xargs.org/" target="_blank" rel="noopener">The Illustrated TLS 1.3 Connection <small>cada byte de un apretón explicado, en inglés</small></a><a class="vid" href="https://www.rfc-editor.org/rfc/rfc5869" target="_blank" rel="noopener">RFC 5869: HMAC-based Extract-and-Expand Key Derivation Function (HKDF) <small>la función de derivación que usa el calendario</small></a><a class="vid" href="https://signal.org/docs/specifications/x3dh/" target="_blank" rel="noopener">The X3DH Key Agreement Protocol <small>la especificación de Signal, en inglés</small></a><a class="vid" href="https://signal.org/docs/specifications/doubleratchet/" target="_blank" rel="noopener">The Double Ratchet Algorithm <small>la especificación del doble trinquete, en inglés</small></a><a class="vid" href="https://signal.org/blog/pqxdh/" target="_blank" rel="noopener">Quantum Resistance and the Signal Protocol <small>el anuncio de PQXDH, en inglés</small></a><a class="vid" href="https://www.rfc-editor.org/rfc/rfc9420" target="_blank" rel="noopener">RFC 9420: The Messaging Layer Security (MLS) Protocol <small>cifrado de extremo a extremo para grupos</small></a></div></section>
+<label class="got"><input type="checkbox" id="got"> Lo tengo claro</label>
+<nav class="pager" id="pager" aria-label="Capítulo anterior y siguiente"></nav>
+</main>
+</div>
+<footer><span>Generado, editado y curado por <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">Alexander A. Ramírez M.</a></span><span>El contenido se comparte bajo la licencia <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es" target="_blank" rel="noopener">CC BY-SA 4.0, Atribución/Reconocimiento-CompartirIgual 4.0 Internacional</a>.</span><span>© 2002–<span data-anio>2026</span> Alexander A. Ramírez M. · <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://github.com/aaramirez" target="_blank" rel="noopener">GitHub</a></span><script>document.querySelectorAll('[data-anio]').forEach(function (e) { e.textContent = new Date().getFullYear(); });</script></footer>
+</div>
+<script src="assets/lab.js"></script>
+<script>
+(function(){
+const raiz=document.querySelector('[id="10-lab-1"]');
+const $=s=>raiz.querySelector(s);
+const NS='http://www.w3.org/2000/svg';
+/* SHA-256, HMAC y HKDF (sin dependencias) */
+const K=[0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+function sha256(m){
+  const H=[0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+  const l=m.length,n=((l+9+63)>>6)<<6,b=new Uint8Array(n);b.set(m);b[l]=0x80;
+  const dv=new DataView(b.buffer);dv.setUint32(n-8,Math.floor(l/0x20000000));dv.setUint32(n-4,(l<<3)>>>0);
+  const w=new Uint32Array(64);
+  for(let o=0;o<n;o+=64){
+    for(let i=0;i<16;i++)w[i]=dv.getUint32(o+i*4);
+    for(let i=16;i<64;i++){const a=w[i-15],c=w[i-2];
+      const s0=((a>>>7)|(a<<25))^((a>>>18)|(a<<14))^(a>>>3),s1=((c>>>17)|(c<<15))^((c>>>19)|(c<<13))^(c>>>10);
+      w[i]=(w[i-16]+s0+w[i-7]+s1)|0;}
+    let a=H[0],b2=H[1],c=H[2],d=H[3],e=H[4],f=H[5],g=H[6],h=H[7];
+    for(let i=0;i<64;i++){
+      const S1=((e>>>6)|(e<<26))^((e>>>11)|(e<<21))^((e>>>25)|(e<<7)),ch=(e&f)^(~e&g);
+      const t1=(h+S1+ch+K[i]+w[i])|0;
+      const S0=((a>>>2)|(a<<30))^((a>>>13)|(a<<19))^((a>>>22)|(a<<10)),mj=(a&b2)^(a&c)^(b2&c);
+      const t2=(S0+mj)|0;
+      h=g;g=f;f=e;e=(d+t1)|0;d=c;c=b2;b2=a;a=(t1+t2)|0;}
+    H[0]=(H[0]+a)|0;H[1]=(H[1]+b2)|0;H[2]=(H[2]+c)|0;H[3]=(H[3]+d)|0;H[4]=(H[4]+e)|0;H[5]=(H[5]+f)|0;H[6]=(H[6]+g)|0;H[7]=(H[7]+h)|0;}
+  const out=new Uint8Array(32),ov=new DataView(out.buffer);for(let i=0;i<8;i++)ov.setUint32(i*4,H[i]);return out;
+}
+function cat(){let n=0;for(const x of arguments)n+=x.length;const o=new Uint8Array(n);let p=0;for(const x of arguments){o.set(x,p);p+=x.length;}return o;}
+function hmac(key,msg){
+  if(key.length>64)key=sha256(key);
+  const k=new Uint8Array(64);k.set(key);
+  const ip=k.map(x=>x^0x36),op=k.map(x=>x^0x5c);
+  return sha256(cat(op,sha256(cat(ip,msg))));
+}
+const enc=s=>new TextEncoder().encode(s);
+const hex=u=>Array.from(u,x=>x.toString(16).padStart(2,'0')).join('');
+const h8=u=>hex(u.slice(0,8));
+function extract(salt,ikm){return hmac(salt,ikm);}
+function expand(prk,info,L){let t=new Uint8Array(0),o=new Uint8Array(0);for(let i=1;o.length<L;i++){t=hmac(prk,cat(t,info,Uint8Array.of(i)));o=cat(o,t);}return o.slice(0,L);}
+function expandLabel(secret,label,ctx,L){
+  const lb=enc('tls13 '+label);
+  return expand(secret,cat(Uint8Array.of(L>>8,L&255),Uint8Array.of(lb.length),lb,Uint8Array.of(ctx.length),ctx),L);
+}
+const deriveSecret=(s,label,th)=>expandLabel(s,label,th,32);
+const xor=(a,b)=>a.map((x,i)=>x^b[i%b.length]);
+/* Diffie-Hellman de juguete */
+const P=2039,G=7;
+function mp(b,e,m){let r=1;b%=m;while(e>0){if(e&1)r=r*b%m;b=b*b%m;e=Math.floor(e/2);}return r;}
+function be32(n){const o=new Uint8Array(32);o[30]=n>>8;o[31]=n&255;return o;}
+const Z32=new Uint8Array(32),VACIO=new Uint8Array(0),H0=sha256(VACIO);
+function msg(tipo,cuerpo){const b=enc(cuerpo);return cat(Uint8Array.of(tipo,0,b.length>>8,b.length&255),b);}
+/* registro de juguete: flujo + etiqueta HMAC (en TLS real, AEAD) */
+function sello(clave,seq,pt){const ks=expand(clave,enc('flujo'+seq),pt.length);const ct=xor(pt,ks);return {ct:ct,tag:hmac(clave,cat(enc('seq'+seq),ct)).slice(0,8)};}
+function abre(clave,seq,r){const t=hmac(clave,cat(enc('seq'+seq),r.ct)).slice(0,8);if(hex(t)!==hex(r.tag))return null;return xor(r.ct,expand(clave,enc('flujo'+seq),r.ct.length));}
+function claves(secreto,T1){
+  const early=extract(Z32,Z32),d1=deriveSecret(early,'derived',H0),hs=extract(d1,secreto);
+  const th1=sha256(T1);
+  const chs=deriveSecret(hs,'c hs traffic',th1),shs=deriveSecret(hs,'s hs traffic',th1);
+  const d2=deriveSecret(hs,'derived',H0),ms=extract(d2,Z32);
+  return {hs:hs,chs:chs,shs:shs,ms:ms,
+    kc:expandLabel(chs,'key',VACIO,16),ks:expandLabel(shs,'key',VACIO,16),
+    fc:expandLabel(chs,'finished',VACIO,32),fs:expandLabel(shs,'finished',VACIO,32)};
+}
+function app(ms,Tfin){const th=sha256(Tfin);return {cap:deriveSecret(ms,'c ap traffic',th),sap:deriveSecret(ms,'s ap traffic',th)};}
+const DATO=enc('Paga $100 a Beto');
+const KFIRMA=sha256(enc('clave-de-firma-del-servidor')),KFIJA=sha256(enc('clave-larga-del-servidor'));
+const SUITES='TLS_AES_128_GCM_SHA256,TLS_CHACHA20_POLY1305_SHA256';
+function calc(a,b,modo,mal){
+  const A=mp(G,a,P),B=mp(G,b,P);
+  const cr=sha256(enc('aleatorio-navegador|'+a)),sr=sha256(enc('aleatorio-servidor|'+b));
+  const pms=sha256(enc('premaster|'+a)),pmsEnc=xor(pms,KFIJA);
+  const kx=modo==='ecdhe'?'key_share=X25519:'+A:'clave_cifrada='+hex(pmsEnc).slice(0,16)+'…';
+  const CHc=msg(1,'rnd='+hex(cr).slice(0,16)+';suites='+SUITES+';'+kx);
+  const CHs=mal==='deg'?msg(1,'rnd='+hex(cr).slice(0,16)+';suites=TLS_CHACHA20_POLY1305_SHA256;'+kx):CHc;
+  const SH=msg(2,'rnd='+hex(sr).slice(0,16)+';suite=TLS_AES_128_GCM_SHA256;'+(modo==='ecdhe'?'key_share=X25519:'+B:'sin key_share'));
+  const EE=msg(8,'alpn=h2'),CERT=msg(11,'CN=localhost;firma_pub='+hex(sha256(enc('firma'))).slice(0,16));
+  const secC=modo==='ecdhe'?be32(mp(B,a,P)):pms;
+  const secS=modo==='ecdhe'?be32(mp(A,b,P)):xor(pmsEnc,KFIJA);
+  const T1c=cat(CHc,SH),T1s=cat(CHs,SH);
+  const kC=claves(secC,T1c),kS=claves(secS,T1s);
+  const CV=msg(15,'firma_de_juguete='+hex(hmac(KFIRMA,sha256(cat(T1s,EE,CERT)))).slice(0,32));
+  const TcV=cat(T1c,EE,CERT,CV),TsV=cat(T1s,EE,CERT,CV);
+  const FS=msg(20,hex(hmac(kS.fs,sha256(TsV))).slice(0,32));
+  const TcF=cat(TcV,FS),TsF=cat(TsV,FS);
+  const FC=msg(20,hex(hmac(kC.fc,sha256(TcF))).slice(0,32));
+  const apC=app(kC.ms,TcF),apS=app(kS.ms,TsF);
+  const rEE=sello(kS.ks,0,EE);let rCERT=sello(kS.ks,1,CERT);
+  if(mal==='bit'){const c2=rCERT.ct.slice();c2[3]^=1;rCERT={ct:c2,tag:rCERT.tag};}
+  const rCV=sello(kS.ks,2,CV),rFS=sello(kS.ks,3,FS);
+  const rFC=sello(kC.kc,0,FC);
+  const rDAT=sello(expandLabel(apC.cap,'key',VACIO,16),0,DATO);
+  return {A:A,B:B,secC:secC,secS:secS,kC:kC,kS:kS,apC:apC,apS:apS,CHc:CHc,CHs:CHs,SH:SH,EE:EE,CERT:CERT,CV:CV,FS:FS,FC:FC,
+    rEE:rEE,rCERT:rCERT,rCV:rCV,rFS:rFS,rFC:rFC,rDAT:rDAT,T1c:T1c,TcF:TcF,pmsEnc:pmsEnc,modo:modo,mal:mal};
+}
+let D,k=0,fin='',extra=[];
+const X={N:100,E:380,S:660};
+function plan(){
+  const m=D.mal,P2=[];
+  const add=(de,a,t,s,kc,ev)=>P2.push({de:de,a:a,t:t,s:s,k:kc,ev:ev});
+  add('N','S','ClientHello',D.modo==='ecdhe'?'versión, cifrados, A = 7^a mod 2039 = '+D.A:'versión, cifrados, clave de sesión cifrada con la del servidor','',
+    'En claro: la lista de cifrados'+(D.modo==='ecdhe'?' y A = '+D.A:' y la clave de sesión, cifrada con la clave fija del servidor')+(m==='deg'?'. Malorie borra un cifrado de la lista.':'.'));
+  add('S','N','ServerHello',D.modo==='ecdhe'?'cifrado elegido, B = 7^b mod 2039 = '+D.B:'cifrado elegido','g',
+    'En claro: el cifrado elegido'+(D.modo==='ecdhe'?' y B = '+D.B:'')+'. Desde aquí cada lado deriva las claves del apretón.');
+  const reg=(r,nom,seq)=>'Cifrado: '+nom+', '+r.ct.length+' bytes + etiqueta; empieza por '+hex(r.ct.slice(0,6))+'…';
+  add('S','N','{EncryptedExtensions}','cifrado con la clave del servidor del apretón','g',reg(D.rEE,'EncryptedExtensions'));
+  add('S','N','{Certificate}','cadena de certificados'+(m==='bit'?' (Malorie cambia un bit)':''),(m==='bit'?'w':'g'),reg(D.rCERT,'Certificate'));
+  add('S','N','{CertificateVerify}','firma de juguete sobre el resumen de la conversación','g',reg(D.rCV,'CertificateVerify'));
+  add('S','N','{Finished}','HMAC de toda la conversación hasta aquí','g',reg(D.rFS,'Finished'));
+  add('N','S','{Finished}','HMAC con la clave del navegador','',reg(D.rFC,'Finished'));
+  add('N','S','[Datos de aplicación]','«Paga $100 a Beto», cifrado','',reg(D.rDAT,'datos de aplicación'));
+  // ¿falla algo?
+  let corte=-1,motivo='';
+  if(m==='deg'){corte=2;motivo='deg';}
+  else if(m==='bit'){corte=3;motivo='bit';}
+  return {P:P2,corte:corte,motivo:motivo};
+}
+function el(n,a,t){const e=document.createElementNS(NS,n);for(const x in a)e.setAttribute(x,a[x]);if(t!==undefined)e.textContent=t;return e;}
+function pinta(){
+  const svg=$('#cr10l1-svg');svg.textContent='';
+  const pl=PL;const total=pl.P.length;
+  const lim0=pl.corte>=0?pl.corte+1:total;
+  const H=90+lim0*46+(pl.corte>=0?20:0);svg.setAttribute('viewBox','0 0 760 '+H);
+  const mal=D.mal!=='no';
+  const nom={N:['Navegador','de Alicia','a'],E:['Eva / Malorie',mal?'Malorie interviene':'Eva escucha','w'],S:['Servidor','','g']};
+  if(k>=3)svg.appendChild(el('rect',{x:10,y:84+2*46-14,width:740,height:Math.max(1,Math.min(k,7)-2)*46+4,rx:8,class:'cr10l1-banda'}));
+  ['N','E','S'].forEach(c=>{
+    svg.appendChild(el('rect',{x:X[c]-82,y:8,width:164,height:44,rx:8,class:'cr10l1-part '+nom[c][2]}));
+    svg.appendChild(el('text',{x:X[c],y:28,'text-anchor':'middle',class:'cr10l1-tx'},nom[c][0]));
+    svg.appendChild(el('text',{x:X[c],y:43,'text-anchor':'middle',class:'cr10l1-ts'},nom[c][1]));
+    svg.appendChild(el('line',{x1:X[c],y1:54,x2:X[c],y2:H-8,class:'cr10l1-vida'}));
+  });
+  const shown=Math.min(k,fin==='abort'?pl.corte+1:total);
+  for(let i=0;i<shown;i++){
+    const p=pl.P[i];const y=84+i*46;
+    const dir=X[p.a]>X[p.de]?1:-1;
+    const cls='cr10l1-f '+(p.k==='g'?'g':p.k==='w'?'w':'');
+    svg.appendChild(el('line',{x1:X[p.de]+3*dir,y1:y+8,x2:X[p.a]-6*dir,y2:y+8,class:cls}));
+    svg.appendChild(el('polygon',{points:(X[p.a]-dir)+','+(y+8)+' '+(X[p.a]-dir*9)+','+(y+3)+' '+(X[p.a]-dir*9)+','+(y+13),fill:p.k==='g'?'var(--good)':p.k==='w'?'var(--warm)':'var(--accent)'}));
+    svg.appendChild(el('text',{x:(X[p.de]+X[p.a])/2,y:y-3,'text-anchor':'middle',class:'cr10l1-tx'},p.t));
+    svg.appendChild(el('text',{x:(X[p.de]+X[p.a])/2,y:y+24,'text-anchor':'middle',class:'cr10l1-ts'},p.s.length>74?p.s.slice(0,72)+'…':p.s));
+    svg.appendChild(el('circle',{cx:X[p.de]+17*dir,cy:y+8,r:9,class:'cr10l1-n'}));
+    svg.appendChild(el('text',{x:X[p.de]+17*dir,y:y+12,'text-anchor':'middle',class:'cr10l1-nt'},String(i+1)));
+  }
+  if(fin==='abort'&&shown>0){
+    const y=84+(shown-1)*46;
+    svg.appendChild(el('text',{x:X.N+8,y:y+38,class:'cr10l1-tx',fill:'var(--warm)',style:'fill:var(--warm)'},'✘ el navegador no puede abrir el registro: aborta (bad_record_mac)'));
+  }
+  // claves
+  const t=$('#cr10l1-claves');t.textContent='';
+  const hdr=document.createElement('tr');['Valor','Navegador','Servidor',''].forEach(x=>{const th=document.createElement('th');th.textContent=x;hdr.appendChild(th);});t.appendChild(hdr);
+  const fila=(n,a,b)=>{const tr=document.createElement('tr');const c0=document.createElement('td');c0.textContent=n;const c1=document.createElement('td');c1.textContent=a;const c2=document.createElement('td');c2.textContent=b;const c3=document.createElement('td');const ig=a===b;c3.textContent=ig?'=':'≠';c3.className=ig?'ok':'no';tr.append(c0,c1,c2,c3);t.appendChild(tr);};
+  if(k>=2){
+    const sc=u=>D.modo==='ecdhe'?'g^ab = '+(u[30]*256+u[31]):h8(u);
+    fila(D.modo==='ecdhe'?'secreto DH':'clave de sesión',sc(D.secC),sc(D.secS));
+    fila('handshake secret',h8(D.kC.hs),h8(D.kS.hs));
+    fila('c hs traffic',h8(D.kC.chs),h8(D.kS.chs));
+    fila('s hs traffic',h8(D.kC.shs),h8(D.kS.shs));
+  }
+  if(k>=6&&fin!=='abort'){
+    fila('client ap traffic',h8(D.apC.cap),h8(D.apS.cap));
+    fila('server ap traffic',h8(D.apC.sap),h8(D.apS.sap));
+  }
+  if(k<2){const tr=document.createElement('tr');const td=document.createElement('td');td.colSpan=4;td.textContent='Todavía no hay claves: se derivan al llegar el ServerHello.';tr.appendChild(td);t.appendChild(tr);}
+  // eva
+  const ev=$('#cr10l1-eva');ev.textContent='';
+  for(let i=0;i<shown;i++){const li=document.createElement('li');li.textContent=(i+1)+'. '+pl.P[i].ev;ev.appendChild(li);}
+  extra.forEach(x=>{const li=document.createElement('li');li.className=x.c;li.textContent=x.t;ev.appendChild(li);});
+  if(!shown&&!extra.length){const li=document.createElement('li');li.className='no';li.textContent='Pulsa «Paso».';ev.appendChild(li);}
+  // lectura
+  const out=$('#cr10l1-out');out.textContent='';const sp=document.createElement('span');
+  const bien=D.mal==='no';
+  if(fin==='abort')sp.textContent=D.mal==='deg'
+    ?'Malorie quitó un cifrado de la lista, algo en apariencia inofensivo. Pero el servidor y el navegador calcularon el resumen de la conversación con listas distintas, y por eso derivaron claves distintas (mira la columna «≠»): el navegador no logra abrir el primer registro cifrado. Cualquier cambio en el apretón, por pequeño que sea, se paga con un apretón fallido.'
+    :'Malorie cambió un bit de un registro cifrado. La etiqueta de autenticación ya no coincide y el navegador descarta el registro y cierra la conexión. Cifrar sin autenticar habría dejado pasar el cambio (capítulo 4).';
+  else if(k<total)sp.textContent='Paso '+k+' de '+total+'. '+(k===0?'Elige cómo se acuerda la clave y si interviene Malorie, y avanza.':(k===1?'El navegador mandó A en claro y todavía no hay claves.':k===2?'Con el ServerHello los dos lados calculan g^ab, lo mezclan con HKDF y derivan las claves del apretón: desde el mensaje 3, Eva solo ve bytes cifrados y sus tamaños.':'Cada mensaje cifrado viaja con una etiqueta; Eva ve su tamaño y bytes que no puede interpretar.'));
+  else sp.textContent='El apretón terminó en un viaje de ida y vuelta. Los dos lados tienen las mismas claves de aplicación (columna «=») y el pago viaja cifrado. Pulsa «Años después» para ver qué puede hacer Eva si guardó la grabación y ahora roba la clave del servidor.';
+  out.appendChild(sp);
+  $('#cr10l1-paso').disabled=k>=(pl.corte>=0?pl.corte+1:total);
+}
+function nuevo(){
+  let a=parseInt($('#cr10l1-a').value,10),b=parseInt($('#cr10l1-b').value,10);
+  if(!(a>=2&&a<=2037))a=1234;if(!(b>=2&&b<=2037))b=567;
+  D=calc(a,b,$('#cr10l1-modo').value,$('#cr10l1-mal').value);PL=plan();k=0;fin='';extra=[];pinta();
+}
+let PL;
+function avanza(n){
+  const lim=PL.corte>=0?PL.corte+1:PL.P.length;
+  k=Math.min(k+n,lim);
+  if(PL.corte>=0&&k>=lim)fin='abort';
+  pinta();
+}
+function ascii(u){return Array.from(u,x=>x>=32&&x<127?String.fromCharCode(x):'·').join('');}
+function descifraEva(secreto){
+  const kk=claves(secreto,D.T1c);
+  const ap=app(kk.ms,D.TcF);
+  const k0=expandLabel(ap.cap,'key',VACIO,16);
+  const r=D.rDAT;
+  return ascii(xor(r.ct,expand(k0,enc('flujo0'),r.ct.length)));
+}
+$('#cr10l1-paso').addEventListener('click',()=>avanza(1));
+$('#cr10l1-todo').addEventListener('click',()=>avanza(99));
+$('#cr10l1-rs').addEventListener('click',nuevo);
+['cr10l1-a','cr10l1-b','cr10l1-modo','cr10l1-mal'].forEach(i=>$('#'+i).addEventListener('change',nuevo));
+$('#cr10l1-anos').addEventListener('click',()=>{
+  if(k<PL.P.length||fin==='abort'){const out=$('#cr10l1-out');out.textContent='';const s=document.createElement('span');s.textContent='Primero termina el apretón sin que Malorie lo rompa: usa «Todos los pasos».';out.appendChild(s);return;}
+  extra=[];
+  if(D.modo==='est'){
+    const pms=xor(D.pmsEnc,KFIJA);
+    extra.push({c:'eva',t:'Eva guardó la grabación. Años después roba la clave fija del servidor.'});
+    extra.push({c:'eva',t:'Con ella abre la clave de sesión cifrada del ClientHello, deriva las mismas claves y descifra el pago: «'+descifraEva(pms)+'».'});
+
+  }else{
+    extra.push({c:'bien',t:'Eva guardó la grabación y ahora roba la clave de firma del servidor.'});
+    extra.push({c:'bien',t:'Esa clave solo firma: no sirve para derivar el secreto. Si lo intenta con ella como si fuera g^ab, el «descifrado» es basura: «'+descifraEva(sha256(enc('clave-de-firma-del-servidor')))+'».'});
+
+  }
+  pinta();
+  const out=$('#cr10l1-out');
+  if(D.modo==='est'){out.textContent='';const s=document.createElement('span');s.textContent='Sin secreto hacia adelante, la clave fija del servidor protege todas las conexiones grabadas: Eva lee el pago años después.';out.appendChild(s);}
+  else{out.textContent='';const s=document.createElement('span');s.textContent='Con Diffie-Hellman efímero, a y b se borraron al cerrar la conexión: la clave del servidor no abre el pasado. Eva solo conserva A, B y los bytes cifrados.';out.appendChild(s);}
+});
+$('#cr10l1-fb').addEventListener('click',()=>{
+  if(k<PL.P.length||fin==='abort'){const out=$('#cr10l1-out');out.textContent='';const s=document.createElement('span');s.textContent='Primero termina el apretón sin que Malorie lo rompa: usa «Todos los pasos».';out.appendChild(s);return;}
+  extra=[];
+  const out=$('#cr10l1-out');out.textContent='';const s=document.createElement('span');
+  if(D.modo==='est'){extra.push({c:'no',t:'No hay nada que probar: aquí no hay Diffie-Hellman.'});s.textContent='En este modo no hay Diffie-Hellman que atacar: con la clave fija del servidor basta.';}
+  else{
+    let e=0,B=D.B;for(let x=1;x<P;x++){e++;if(mp(G,x,P)===B){break;}}
+    const sec=be32(mp(D.A,e,P));
+    extra.push({c:'eva',t:'Eva prueba g^x = '+B+' para x = 1, 2, 3… y lo encuentra en '+e+' intentos (x = b = '+e+'). Con b calcula A^b, deriva las claves y descifra: «'+descifraEva(sec)+'».'});
+    s.textContent='En el grupo de juguete (p = 2039) el logaritmo discreto cae en '+e+' intentos y Eva recupera el secreto. Con X25519 harían falta del orden de 2^126 pasos: por eso el tamaño del grupo importa (capítulo 6).';
+  }
+  out.appendChild(s);pinta();
+  const out2=$('#cr10l1-out');out2.textContent='';out2.appendChild(s);
+});
+nuevo();
+})();
+</script>
+<script>
+(function(){
+const raiz=document.querySelector('[id="10-lab-2"]');
+const $=s=>raiz.querySelector(s);
+const NS='http://www.w3.org/2000/svg';
+const K=[0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+function sha256(m){
+  const H=[0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+  const l=m.length,n=((l+9+63)>>6)<<6,b=new Uint8Array(n);b.set(m);b[l]=0x80;
+  const dv=new DataView(b.buffer);dv.setUint32(n-8,Math.floor(l/0x20000000));dv.setUint32(n-4,(l<<3)>>>0);
+  const w=new Uint32Array(64);
+  for(let o=0;o<n;o+=64){
+    for(let i=0;i<16;i++)w[i]=dv.getUint32(o+i*4);
+    for(let i=16;i<64;i++){const a=w[i-15],c=w[i-2];
+      const s0=((a>>>7)|(a<<25))^((a>>>18)|(a<<14))^(a>>>3),s1=((c>>>17)|(c<<15))^((c>>>19)|(c<<13))^(c>>>10);
+      w[i]=(w[i-16]+s0+w[i-7]+s1)|0;}
+    let a=H[0],b2=H[1],c=H[2],d=H[3],e=H[4],f=H[5],g=H[6],h=H[7];
+    for(let i=0;i<64;i++){
+      const S1=((e>>>6)|(e<<26))^((e>>>11)|(e<<21))^((e>>>25)|(e<<7)),ch=(e&f)^(~e&g);
+      const t1=(h+S1+ch+K[i]+w[i])|0;
+      const S0=((a>>>2)|(a<<30))^((a>>>13)|(a<<19))^((a>>>22)|(a<<10)),mj=(a&b2)^(a&c)^(b2&c);
+      const t2=(S0+mj)|0;
+      h=g;g=f;f=e;e=(d+t1)|0;d=c;c=b2;b2=a;a=(t1+t2)|0;}
+    H[0]=(H[0]+a)|0;H[1]=(H[1]+b2)|0;H[2]=(H[2]+c)|0;H[3]=(H[3]+d)|0;H[4]=(H[4]+e)|0;H[5]=(H[5]+f)|0;H[6]=(H[6]+g)|0;H[7]=(H[7]+h)|0;}
+  const out=new Uint8Array(32),ov=new DataView(out.buffer);for(let i=0;i<8;i++)ov.setUint32(i*4,H[i]);return out;
+}
+function cat(){let n=0;for(const x of arguments)n+=x.length;const o=new Uint8Array(n);let p=0;for(const x of arguments){o.set(x,p);p+=x.length;}return o;}
+function hmac(key,msg){
+  if(key.length>64)key=sha256(key);
+  const k=new Uint8Array(64);k.set(key);
+  const ip=k.map(x=>x^0x36),op=k.map(x=>x^0x5c);
+  return sha256(cat(op,sha256(cat(ip,msg))));
+}
+const enc=s=>new TextEncoder().encode(s);
+const hex=u=>Array.from(u,x=>x.toString(16).padStart(2,'0')).join('');
+const h8=u=>u?hex(u.slice(0,4)):'—';
+function expand(prk,info,L){let t=new Uint8Array(0),o=new Uint8Array(0);for(let i=1;o.length<L;i++){t=hmac(prk,cat(t,info,Uint8Array.of(i)));o=cat(o,t);}return o.slice(0,L);}
+const xor=(a,b)=>a.map((x,i)=>x^b[i%b.length]);
+const P=2039,G=7;
+function mp(b,e,m){let r=1;b%=m;while(e>0){if(e&1)r=r*b%m;b=b*b%m;e=Math.floor(e/2);}return r;}
+function be32(n){const o=new Uint8Array(32);o[30]=n>>8;o[31]=n&255;return o;}
+function newKey(label){const r=sha256(enc(label));const priv=2+(((r[0]<<8)|r[1])%2036);return {priv:priv,pub:mp(G,priv,P)};}
+function dh(priv,pub){return be32(mp(pub,priv,P));}
+function kdfRK(rk,d){const o=expand(hmac(rk,d),enc('trinquete-raiz'),64);return [o.slice(0,32),o.slice(32)];}
+function kdfCK(ck){return [hmac(ck,Uint8Array.of(2)),hmac(ck,Uint8Array.of(1))];}
+function copia(s){return {RK:s.RK,DHs:s.DHs&&{priv:s.DHs.priv,pub:s.DHs.pub},DHr:s.DHr,CKs:s.CKs,CKr:s.CKr,Ns:s.Ns,Nr:s.Nr,PN:s.PN,cnt:s.cnt};}
+function cifra(mk,pt){return xor(pt,expand(mk,enc('flujo'),pt.length));}
+const TA=['Paga $100 a Beto','¿Lo recibiste?','Gracias','Hasta mañana','Buenas noches','Nos vemos'];
+const TB=['Recibido','Hecho','Confirmado','De nada','Ya está','Perfecto'];
+let A,B,ev,robo,estAnt,nA,nB;
+function inicia(){
+  const SK=sha256(enc('sk-de-x3dh'));
+  const b0=newKey('B|0'),a0=newKey('A|0');
+  B={RK:SK,DHs:b0,DHr:null,CKs:null,CKr:null,Ns:0,Nr:0,PN:0,cnt:0};
+  const r=kdfRK(SK,dh(a0.priv,b0.pub));
+  A={RK:r[0],DHs:a0,DHr:b0.pub,CKs:r[1],CKr:null,Ns:0,Nr:0,PN:0,cnt:0};
+  ev=[];robo=null;nA=0;nB=0;estAnt=null;
+}
+function gira(s,pubNueva,prefijo){
+  s.PN=s.Ns;s.Ns=0;s.Nr=0;s.DHr=pubNueva;
+  let r=kdfRK(s.RK,dh(s.DHs.priv,s.DHr));s.RK=r[0];s.CKr=r[1];
+  s.cnt++;s.DHs=newKey(prefijo+'|'+s.cnt);
+  r=kdfRK(s.RK,dh(s.DHs.priv,s.DHr));s.RK=r[0];s.CKs=r[1];
+}
+function envia(de){
+  const s=de==='A'?A:B,o=de==='A'?B:A;
+  const pt=enc(de==='A'?TA[nA++%TA.length]:TB[nB++%TB.length]);
+  const r=kdfCK(s.CKs);s.CKs=r[0];const mk=r[1];
+  const hdr={dh:s.DHs.pub,pn:s.PN,n:s.Ns};s.Ns++;
+  const ct=cifra(mk,pt);
+  // el receptor
+  let giro=false;
+  if(hdr.dh!==o.DHr){gira(o,hdr.dh,de==='A'?'B':'A');giro=true;}
+  const r2=kdfCK(o.CKr);o.CKr=r2[0];o.Nr++;
+  const ok=hex(r2[1])===hex(mk);
+  ev.push({de:de,hdr:hdr,ct:ct,mk:mk,pt:pt,giro:giro,ok:ok});
+}
+function analiza(){
+  // devuelve, para cada mensaje posterior al robo, si Eva lo lee
+  if(!robo)return {};
+  const C=copia(robo.est),q=robo.quien;
+  let rotado=false,perdido=false;const res={};
+  for(let i=robo.idx;i<ev.length;i++){
+    const e=ev[i];
+    if(perdido){res[i]={abierto:false};continue;}
+    if(e.de===q){
+      if(C.DHs&&e.hdr.dh===C.DHs.pub){const r=kdfCK(C.CKs);C.CKs=r[0];res[i]={abierto:hex(r[1])===hex(e.mk),mk:r[1]};}
+      else{perdido=true;res[i]={abierto:false};}
+    }else{
+      if(e.hdr.dh===C.DHr){const r=kdfCK(C.CKr);C.CKr=r[0];res[i]={abierto:hex(r[1])===hex(e.mk),mk:r[1]};}
+      else if(!rotado){
+        rotado=true;C.DHr=e.hdr.dh;const r0=kdfRK(C.RK,dh(C.DHs.priv,C.DHr));C.RK=r0[0];C.CKr=r0[1];C.DHs=null;
+        const r=kdfCK(C.CKr);C.CKr=r[0];res[i]={abierto:hex(r[1])===hex(e.mk),mk:r[1]};
+      }else{perdido=true;res[i]={abierto:false};}
+    }
+  }
+  return res;
+}
+function el(n,a,t){const e=document.createElementNS(NS,n);for(const x in a)e.setAttribute(x,a[x]);if(t!==undefined)e.textContent=t;return e;}
+function tabla(id,s,ant){
+  const t=$(id);t.textContent='';
+  const filas=[['raíz RK',h8(s.RK)],['llave de ratchet (pública)',String(s.DHs.pub)],['cadena de envío CKs',h8(s.CKs)],['cadena de recepción CKr',h8(s.CKr)],['enviados / recibidos',s.Ns+' / '+s.Nr]];
+  filas.forEach((f,i)=>{const tr=document.createElement('tr');const a=document.createElement('td');a.textContent=f[0];const b=document.createElement('td');b.textContent=f[1];
+    if(ant&&ant[i]!==f[1])b.className='cam';tr.append(a,b);t.appendChild(tr);});
+  return filas.map(f=>f[1]);
+}
+function pinta(){
+  const an=analiza();
+  const n=ev.length;
+  // SVG
+  const svg=$('#cr10l2-svg');svg.textContent='';
+  const paso=Math.max(46,Math.min(70,700/Math.max(n,1)));
+  const W=Math.max(760,70+n*paso);svg.setAttribute('viewBox','0 0 '+W+' 190');svg.style.minWidth=Math.max(640,W)+'px';
+  const yA=50,yB=130;
+  svg.appendChild(el('text',{x:8,y:yA-26,class:'cr10l2-tx'},'Alicia'));svg.appendChild(el('text',{x:8,y:yB+38,class:'cr10l2-tx'},'Beto'));
+  svg.appendChild(el('line',{x1:8,y1:yA,x2:W-8,y2:yA,class:'cr10l2-ln'}));svg.appendChild(el('line',{x1:8,y1:yB,x2:W-8,y2:yB,class:'cr10l2-ln'}));
+  ev.forEach((e,i)=>{
+    const x=50+i*paso,y=e.de==='A'?yA:yB;
+    if(i>0){const p=ev[i-1],xp=50+(i-1)*paso,yp=p.de==='A'?yA:yB;if(p.de!==e.de)svg.appendChild(el('line',{x1:xp,y1:yp,x2:x,y2:y,class:'cr10l2-ln',style:'stroke-dasharray:3 4'}));}
+    let cls='cr10l2-pt '+e.de;
+    if(robo&&i>=robo.idx)cls+=an[i]&&an[i].abierto?' abierto':' prot';
+    if(e.giro)svg.appendChild(el('rect',{x:x-8,y:y-8,width:16,height:16,class:cls,transform:'rotate(45 '+x+' '+y+')'}));
+    else svg.appendChild(el('circle',{cx:x,cy:y,r:8,class:cls}));
+    svg.appendChild(el('text',{x:x,y:y+3.5,'text-anchor':'middle',class:'cr10l2-tx',style:'font-size:9px'},String(i+1)));
+    svg.appendChild(el('text',{x:x,y:e.de==='A'?y-14:y+22,'text-anchor':'middle',class:'cr10l2-ts'},h8(e.mk).slice(0,4)));
+  });
+  if(robo){const x=50+robo.idx*paso-paso/2;svg.appendChild(el('line',{x1:x,y1:20,x2:x,y2:170,class:'cr10l2-rob'}));svg.appendChild(el('text',{x:x+4,y:176,class:'cr10l2-tx',style:'fill:var(--warm)'},'robo del estado de '+(robo.quien==='A'?'Alicia':'Beto')));}
+  svg.appendChild(el('text',{x:W-8,y:186,'text-anchor':'end',class:'cr10l2-ts'},'◆ = el receptor estrenó llaves de ratchet (paso de DH)'));
+  // estados
+  const ea=tabla('#cr10l2-sa',A,estAnt&&estAnt.a),eb=tabla('#cr10l2-sb',B,estAnt&&estAnt.b);
+  estAnt={a:ea,b:eb};
+  // log
+  const t=$('#cr10l2-log');t.textContent='';
+  const hr=document.createElement('tr');['#','De','Ratchet','n','Clave MK','Eva'].forEach(x=>{const th=document.createElement('th');th.textContent=x;hr.appendChild(th);});t.appendChild(hr);
+  let abiertos=0,prot=0,primeroProt=-1;
+  ev.forEach((e,i)=>{
+    const tr=document.createElement('tr');
+    let txt='',c='';
+    if(!robo)txt='no ve nada útil: sin el estado, la clave de cada mensaje es inaccesible';
+    else if(i<robo.idx){txt='anterior al robo: su clave ya se borró';c='ant';}
+    else if(an[i]&&an[i].abierto){const mk=an[i].mk;txt='LEE: «'+new TextDecoder().decode(xor(e.ct,expand(mk,enc('flujo'),e.ct.length)))+'»';c='abierto';abiertos++;}
+    else{txt='protegido: no puede derivar su clave';c='prot';prot++;if(primeroProt<0)primeroProt=i;}
+    tr.className=c;
+    const vals=[String(i+1),e.de==='A'?'Alicia':'Beto',e.hdr.dh+(e.giro?' ◆':''),e.hdr.n+(e.hdr.pn?' (ant. '+e.hdr.pn+')':''),h8(e.mk),txt];
+    vals.forEach((v,j)=>{const td=document.createElement('td');td.textContent=v;if(j===1)td.className=e.de;if(j===5)td.className+=' ev';tr.appendChild(td);});
+    t.appendChild(tr);
+  });
+  // lectura
+  const out=$('#cr10l2-out');out.textContent='';const sp=document.createElement('span');
+  if(!n)sp.textContent='Pulsa «Alicia envía». Beto solo puede responder después de recibir el primer mensaje de Alicia.';
+  else if(!robo)sp.textContent=n+(n===1?' mensaje enviado':' mensajes enviados')+'. Cada mensaje usó una clave distinta y el receptor obtuvo la misma. Cuando cambia el sentido de la conversación, aparece un ◆: se estrenó un par de llaves de Diffie-Hellman y la raíz RK se renovó. Roba el estado de alguien y sigue enviando.';
+  else{
+    const post=ev.length-robo.idx;
+    if(post===0)sp.textContent='Eva se llevó el estado de '+(robo.quien==='A'?'Alicia':'Beto')+' tras el mensaje '+robo.idx+'. Envía más mensajes y mira cuáles puede leer. Los anteriores ya están a salvo: sus claves se borraron.';
+    else sp.textContent='Desde el robo hay '+post+(post===1?' mensaje':' mensajes')+': Eva lee '+abiertos+' y '+prot+(prot===1?' queda protegido':' quedan protegidos')+(primeroProt>=0?'. La conversación se curó en el mensaje '+(primeroProt+1)+', cuando entró una llave de ratchet que Eva no podía calcular.':'. Mientras nadie estrene llaves nuevas (los mensajes del mismo sentido), el estado robado basta para seguir leyendo; no la curó todavía ningún paso de DH completo.');
+  }
+  out.appendChild(sp);
+  $('#cr10l2-b').disabled=!(ev.length&&ev.some(e=>e.de==='A'));
+  $('#cr10l2-rob').disabled=!n||!!robo;
+}
+$('#cr10l2-a').addEventListener('click',()=>{envia('A');pinta();});
+$('#cr10l2-b').addEventListener('click',()=>{if(ev.some(e=>e.de==='A')){envia('B');pinta();}});
+$('#cr10l2-rs').addEventListener('click',()=>{inicia();pinta();});
+$('#cr10l2-rob').addEventListener('click',()=>{if(!ev.length||robo)return;const q=$('#cr10l2-quien').value;robo={quien:q,idx:ev.length,est:copia(q==='A'?A:B)};pinta();});
+$('#cr10l2-ej').addEventListener('click',()=>{inicia();'AABABBA'.split('').forEach((x,i)=>{if(i===3){const q=$('#cr10l2-quien').value;robo={quien:q,idx:ev.length,est:copia(q==='A'?A:B)};}envia(x);});pinta();});
+inicia();pinta();
+})();
+</script>
+</body>
+</html>

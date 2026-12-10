@@ -1,0 +1,838 @@
+<!doctype html>
+<html lang="es">
+<head>
+<!-- Google Tag Manager -->
+<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','GTM-KX76XF8R');</script>
+<!-- End Google Tag Manager -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hash y MAC · Criptografía · Criptografía</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Las primitivas criptográficas, su matemática y sus protocolos: seguridad demostrable, AES y sus modos, funciones hash y MAC, Diffie-Hellman, RSA, curvas elípticas, firmas, TLS 1.3, pruebas de conocimiento cero y criptografía poscuántica.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400;1,8..60,600&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.css" integrity="sha384-nB0miv6/jRmo5UMMR1wu3Gz6NLsoTkbqJghGIsx//Rlm+ZU03BU6SQNC66uf4l5+" crossorigin="anonymous" referrerpolicy="no-referrer">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.js" integrity="sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-KX76XF8R"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->
+<div class="wrap" data-page="hash-y-mac">
+<header class="topbar"><a class="brand" href="index.html"><b>Criptografía</b></a><span class="eyebrow">Curso visual e interactivo · Computación</span><a class="al-sitio" href="https://aaramirez.github.io/">← Todos los cursos</a></header>
+<div class="layout">
+<nav class="toc" id="toc" aria-label="Ruta de aprendizaje"></nav>
+<main>
+<header class="page-head"><span class="num">CAPÍTULO 05 DE 12</span><h1>Funciones hash, MAC y derivación de claves</h1><p class="lede">En el capítulo 4 el mensaje de Alicia ya viaja cifrado, pero Malorie lo cambia sin que Beto se entere: cifrar no autentica. Este capítulo construye la pieza que falta debajo de la etiqueta de un cifrado autenticado: una huella corta de cualquier dato (la función hash), un modo de usarla con una clave para que solo Alicia y Beto puedan producirla (el MAC y HMAC), cómo sacar varias claves de un secreto (HKDF) y cómo estirar una contraseña (Argon2). Al final, la garantía que se le agrega al mensaje es la integridad: Beto sabe que nadie lo tocó.</p></header>
+<p class="aviso-curado" role="note">El material de Computación está en proceso de curado: puede tener errores.</p>
+<section><h2>Resistencia a preimagen, a segunda preimagen y a colisiones</h2><div class="prose"><p>Una <b>función hash criptográfica</b> (<i>cryptographic hash function</i>) toma datos de cualquier largo y devuelve una huella de largo fijo, el <b>resumen</b> o <i>hash</i> (<i>digest</i>): 256 bits en SHA-256 (<i>Secure Hash Algorithm</i>, algoritmo de hash seguro), sin importar si la entrada es un mensaje de 16 bytes o una película. Sin clave, sin secretos y determinista: la misma entrada da siempre la misma huella. La huella del mensaje de Alicia es</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">SHA-256("Paga $100 a Beto") = da37c23462336902c3e8d83c187d19dc9a8aa28c731b20e2c8c51a07e7849135</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div></div><div class="analogia"><b>Imagínalo así</b><p>Una huella dactilar identifica a una persona sin contener a la persona: es corta, se calcula en un segundo y, por razones prácticas, no hay dos iguales. Pero no se puede reconstruir un rostro a partir de ella, y es muy difícil encontrar a otra persona con la misma huella. Eso mismo se le pide a un hash, con la salvedad de que aquí hablamos de «difícil» en un sentido computacional preciso.</p></div><div class="prose"><p>Para que sirva de huella tiene que cumplir tres propiedades, cada una con su costo de ataque. Con una función <span class="math">H</span> de <span class="math">n</span> bits de salida:</p><ul><li><b>Resistencia a la preimagen</b> (<i>preimage resistance</i>): dada una huella <span class="math">h</span>, es difícil hallar algún mensaje <span class="math">m</span> con <span class="math">H(m) = h</span>. Probar mensajes al azar cuesta del orden de <span class="math">2^n</span>.</li><li><b>Resistencia a la segunda preimagen</b> (<i>second-preimage resistance</i>): dado un mensaje <span class="math">m</span>, es difícil hallar otro <span class="math">m' \neq m</span> con <span class="math">H(m') = H(m)</span>. También del orden de <span class="math">2^n</span>.</li><li><b>Resistencia a colisiones</b> (<i>collision resistance</i>): es difícil hallar <b>cualquier</b> par <span class="math">m \neq m'</span> con la misma huella. Cuesta del orden de <span class="math">2^{n/2}</span>, por la paradoja de la sección siguiente.</li></ul></div><figure class="fig fig-comparacion" id="05-diagrama-1"><div class="lienzo"><svg viewBox="0 0 900 440" style="min-width:760px" role="img" aria-label="Las tres resistencias de una función hash H de n bits. Preimagen: dada una huella h, hallar un mensaje m con H(m) = h, cuesta unos 2 elevado a n intentos. Segunda preimagen: dado un mensaje m, hallar otro m prima distinto con la misma huella, también 2 elevado a n. Colisión: hallar cualquier par de mensajes distintos con la misma huella, solo 2 elevado a n medios, por la paradoja del cumpleaños. Para SHA-256, n es 256: 2 elevado a 256 y 2 elevado a 128." xmlns="http://www.w3.org/2000/svg"><defs><marker id="h5-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="h5-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="h5-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="h5-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">TRES PREGUNTAS SOBRE UNA HUELLA, TRES COSTOS DISTINTOS</text>
+<rect x="25" y="44" width="270" height="306" rx="6" class="caja"/>
+<text x="160" y="70" class="t t-s t-b" text-anchor="middle">PREIMAGEN</text>
+<text x="160" y="88" class="t t-xs t-m" text-anchor="middle">dada la huella, hallar un mensaje</text>
+<rect x="45" y="262" width="230" height="56" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="160" y="286" class="t t-s t-b" text-anchor="middle">costo genérico: 2ⁿ</text>
+<text x="160" y="306" class="t t-s" text-anchor="middle">SHA-256: 2²⁵⁶</text>
+<rect x="315" y="44" width="270" height="306" rx="6" class="caja"/>
+<text x="450" y="70" class="t t-s t-b" text-anchor="middle">SEGUNDA PREIMAGEN</text>
+<text x="450" y="88" class="t t-xs t-m" text-anchor="middle">dado un mensaje, hallar otro igual de huella</text>
+<rect x="335" y="262" width="230" height="56" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="450" y="286" class="t t-s t-b" text-anchor="middle">costo genérico: 2ⁿ</text>
+<text x="450" y="306" class="t t-s" text-anchor="middle">SHA-256: 2²⁵⁶</text>
+<rect x="605" y="44" width="270" height="306" rx="6" class="caja"/>
+<text x="740" y="70" class="t t-s t-b" text-anchor="middle">COLISIÓN</text>
+<text x="740" y="88" class="t t-xs t-m" text-anchor="middle">hallar cualquier par con la misma huella</text>
+<rect x="625" y="262" width="230" height="56" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="740" y="286" class="t t-s t-b" text-anchor="middle">costo genérico: 2ⁿ/²</text>
+<text x="740" y="306" class="t t-s" text-anchor="middle">SHA-256: 2¹²⁸</text>
+<rect x="50" y="120" width="50" height="32" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="75.0" y="140.0" class="t t-s t-b" text-anchor="middle">?</text>
+<line x1="100" y1="136" x2="130" y2="136" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#h5-m)"/>
+<rect x="130" y="120" width="36" height="32" rx="6" class="caja" style="fill:var(--card);stroke:var(--muted);stroke-width:1.5"/>
+<text x="148.0" y="140.0" class="t t-s t-b" text-anchor="middle">H</text>
+<line x1="166" y1="136" x2="194" y2="136" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#h5-m)"/>
+<rect x="194" y="120" width="76" height="32" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="232.0" y="140.0" class="t t-s t-b" text-anchor="middle">h</text>
+<text x="160" y="184" class="t t-s t-m" text-anchor="middle">h se conoce; m se busca</text>
+<text x="160" y="226" class="t t-s t-m" text-anchor="middle">hay que probar mensajes</text>
+<text x="160" y="242" class="t t-s t-m" text-anchor="middle">hasta que alguno acierte</text>
+<rect x="340" y="114" width="50" height="30" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="365.0" y="133.0" class="t t-s t-b" text-anchor="middle">m</text>
+<line x1="390" y1="129" x2="420" y2="129" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#h5-m)"/>
+<rect x="420" y="114" width="36" height="30" rx="6" class="caja" style="fill:var(--card);stroke:var(--muted);stroke-width:1.5"/>
+<text x="438.0" y="133.0" class="t t-s t-b" text-anchor="middle">H</text>
+<line x1="456" y1="129" x2="484" y2="129" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#h5-m)"/>
+<rect x="484" y="114" width="76" height="30" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="522.0" y="133.0" class="t t-s t-b" text-anchor="middle">H(m)</text>
+<rect x="340" y="158" width="50" height="30" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="365.0" y="177.0" class="t t-s t-b" text-anchor="middle">m′</text>
+<line x1="390" y1="173" x2="420" y2="173" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#h5-m)"/>
+<rect x="420" y="158" width="36" height="30" rx="6" class="caja" style="fill:var(--card);stroke:var(--muted);stroke-width:1.5"/>
+<text x="438.0" y="177.0" class="t t-s t-b" text-anchor="middle">H</text>
+<line x1="456" y1="173" x2="484" y2="173" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#h5-m)"/>
+<rect x="484" y="158" width="76" height="30" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="522.0" y="177.0" class="t t-s t-b" text-anchor="middle">H(m)</text>
+<text x="450" y="214" class="t t-s t-m" text-anchor="middle">m se conoce; m′ ≠ m se busca</text>
+<text x="450" y="244" class="t t-s t-m" text-anchor="middle">parte de un mensaje fijo</text>
+<rect x="630" y="114" width="50" height="30" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="655.0" y="133.0" class="t t-s t-b" text-anchor="middle">m₁</text>
+<rect x="630" y="158" width="50" height="30" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="655.0" y="177.0" class="t t-s t-b" text-anchor="middle">m₂</text>
+<line x1="680" y1="129" x2="710" y2="129" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#h5-m)"/>
+<line x1="680" y1="173" x2="710" y2="173" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#h5-m)"/>
+<rect x="710" y="114" width="36" height="30" rx="6" class="caja" style="fill:var(--card);stroke:var(--muted);stroke-width:1.5"/>
+<text x="728.0" y="133.0" class="t t-s t-b" text-anchor="middle">H</text>
+<rect x="710" y="158" width="36" height="30" rx="6" class="caja" style="fill:var(--card);stroke:var(--muted);stroke-width:1.5"/>
+<text x="728.0" y="177.0" class="t t-s t-b" text-anchor="middle">H</text>
+<line x1="746" y1="129" x2="774" y2="144" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#h5-m)"/>
+<line x1="746" y1="173" x2="774" y2="158" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#h5-m)"/>
+<rect x="774" y="136" width="76" height="30" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="812.0" y="155.0" class="t t-s t-b" text-anchor="middle">iguales</text>
+<text x="740" y="214" class="t t-s t-m" text-anchor="middle">las dos entradas se eligen</text>
+<text x="740" y="230" class="t t-s t-m" text-anchor="middle">(el atacante tiene libertad)</text>
+<text x="740" y="246" class="t t-s t-m" text-anchor="middle">paradoja del cumpleaños</text>
+<rect x="40" y="368" width="820" height="52" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="450" y="390" class="t t-s" text-anchor="middle">La colisión es la más fácil de las tres: un hash de n bits da solo n/2 bits de seguridad contra colisiones.</text>
+<text x="450" y="408" class="t t-s t-m" text-anchor="middle">Por eso SHA-256 (n = 256) se usa para firmas y certificados: 2¹²⁸ está fuera de alcance.</text>
+</svg></div><figcaption><b>Tres preguntas sobre una huella.</b> En la preimagen el atacante conoce solo <span class="math">h</span> y busca el mensaje; en la segunda preimagen conoce un mensaje y busca otro con su misma huella; en la colisión es él quien elige los dos. Cada pregunta tiene su costo genérico: <span class="math">2^n</span>, <span class="math">2^n</span> y <span class="math">2^{n/2}</span>, que para SHA-256 son <span class="math">2^{256}</span>, <span class="math">2^{256}</span> y <span class="math">2^{128}</span>.</figcaption></figure><div class="prose"><p>Las tres no son independientes: una función resistente a colisiones es resistente a segunda preimagen (si pudieras hallar <span class="math">m'</span> para un <span class="math">m</span> dado, tendrías una colisión). Lo contrario no vale, y por eso la colisión es la propiedad que primero cae cuando una función envejece. Las huellas sirven para comprobar que un archivo descargado es el que publicó su autor, para identificar contenido sin compararlo byte a byte, para los compromisos del capítulo 11, y como paso previo a una firma digital: no se firma el documento entero, se firma su huella (<a href="09-firmas-digitales.html">capítulo 9</a>). Un hash <b>no</b> es un cifrado (no hay llave ni forma de volver) y tampoco es una forma segura de guardar contraseñas, como se verá en la sección 7.</p><p>No hay que confundir un hash criptográfico con el de una tabla hash, el de <code>dict</code> en Python o el de <code>HashMap</code> en Java: aquellos solo reparten claves en cubetas y no resisten a un adversario (<a href="https://aaramirez.github.io/algoritmos/05-tablas-hash.html" target="_blank" rel="noopener">Tablas hash, en Algoritmos</a>). Con los criptográficos se cuenta además una propiedad que no está en la lista: el <b>efecto avalancha</b> (<i>avalanche effect</i>), que cambiar un solo bit de la entrada cambia, en promedio, la mitad de los bits de la salida. Cambia <code>Paga $100 a Beto</code> por <code>Paga $900 a Beto</code> y la huella pasa de <code>da37c234…</code> a <code>78a20854…</code>: 57 de los 64 dígitos hexadecimales son distintos, y 114 de los 256 bits.</p></div><div class="practica"><div class="practica-title"><span class="tag">En la terminal</span><h3>Calcula el hash de un archivo, cambia un carácter y vuelve a calcularlo</h3></div><p>Vas a calcular el SHA-256 del mensaje de Alicia en un archivo, con la herramienta que trae tu sistema. Trabaja en la carpeta <code>cripto</code>. Si <code>mensaje.txt</code> no existe, créalo sin salto de línea final (si tiene un salto, la huella no será la del capítulo):</p><div class="cmds"><div class="cmd-tabs" role="tablist" aria-label="Sistema operativo"><button type="button" role="tab" data-so="win">Windows</button><button type="button" role="tab" data-so="mac">macOS</button><button type="button" role="tab" data-so="linux">Linux</button></div><div class="cmd-panel" role="tabpanel" data-so="win"><p class="cmd-nota">Windows (PowerShell)</p><div class="cmd-l"><code>Set-Location $HOME\cripto</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>Set-Content -NoNewline -Encoding ascii -Path mensaje.txt -Value 'Paga $100 a Beto'</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>Get-FileHash mensaje.txt -Algorithm SHA256</code><button type="button" class="copiar">Copiar</button></div></div><div class="cmd-panel" role="tabpanel" data-so="mac"><div class="cmd-l"><code>cd ~/cripto</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>printf 'Paga $100 a Beto' &gt; mensaje.txt</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>shasum -a 256 mensaje.txt</code><button type="button" class="copiar">Copiar</button></div></div><div class="cmd-panel" role="tabpanel" data-so="linux"><div class="cmd-l"><code>cd ~/cripto</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>printf 'Paga $100 a Beto' &gt; mensaje.txt</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>sha256sum mensaje.txt</code><button type="button" class="copiar">Copiar</button></div></div></div><p>Ahora cambia un carácter, el <code>1</code> por un <code>9</code>, y calcula de nuevo:</p><div class="cmds"><div class="cmd-tabs" role="tablist" aria-label="Sistema operativo"><button type="button" role="tab" data-so="win">Windows</button><button type="button" role="tab" data-so="mac">macOS</button><button type="button" role="tab" data-so="linux">Linux</button></div><div class="cmd-panel" role="tabpanel" data-so="win"><p class="cmd-nota">Windows (PowerShell)</p><div class="cmd-l"><code>Set-Content -NoNewline -Encoding ascii -Path mensaje900.txt -Value 'Paga $900 a Beto'</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>Get-FileHash mensaje900.txt -Algorithm SHA256</code><button type="button" class="copiar">Copiar</button></div></div><div class="cmd-panel" role="tabpanel" data-so="mac"><div class="cmd-l"><code>printf 'Paga $900 a Beto' &gt; mensaje900.txt</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>shasum -a 256 mensaje900.txt</code><button type="button" class="copiar">Copiar</button></div></div><div class="cmd-panel" role="tabpanel" data-so="linux"><div class="cmd-l"><code>printf 'Paga $900 a Beto' &gt; mensaje900.txt</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>sha256sum mensaje900.txt</code><button type="button" class="copiar">Copiar</button></div></div></div><p><b>Qué observar:</b> la primera huella es</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">da37c23462336902c3e8d83c187d19dc9a8aa28c731b20e2c8c51a07e7849135</span>
+<span class="ln">78a2085405f85919e4ae56dc0b2e0d72243fa36d5a6b4fe3a7403b49c7de562c</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>(en Windows, en mayúsculas; la segunda línea es la del archivo con <code>$900</code>). Compara las dos a ojo: no queda ningún trozo reconocible, aunque la entrada cambió en un solo carácter, y de los 64 dígitos hexadecimales cambian 57. Si tu primera huella no coincide, revisa que el archivo mida 16 bytes.</p></div></section>
+<section><h2>La paradoja del cumpleaños y el límite de 2ⁿ/²</h2><div class="prose"><p>¿Cuántas personas hacen falta en una sala para que haya, con probabilidad mayor que un medio, dos con el mismo cumpleaños? No 183: <b>23</b>. Hay <span class="math">\binom{23}{2} = 253</span> parejas, y cada una tiene una probabilidad de <span class="math">1/365</span> de coincidir. Con <span class="math">k</span> valores al azar entre <span class="math">N</span> posibles, la probabilidad de que haya al menos una coincidencia es aproximadamente</p><div class="math-display">P(k) \approx 1 - e^{-k^2/(2N)}.</div><p>Es del 50 % cuando <span class="math">k \approx 1{,}18\sqrt{N}</span>, y la espera típica hasta la primera coincidencia es unas <span class="math">1{,}25\sqrt{N}</span> intentos. La clave es que el número de pares crece como <span class="math">k^2</span>. Para un hash de <span class="math">n</span> bits, <span class="math">N = 2^n</span>, y el atacante guarda las huellas que va viendo en una tabla y se detiene en la primera repetida: una <b>colisión</b> (<i>collision</i>) cuesta unos <span class="math">2^{n/2}</span> intentos, no <span class="math">2^n</span>. Por eso un hash de 128 bits solo ofrece 64 bits de seguridad contra colisiones, y SHA-256 ofrece 128. Es el límite genérico: ninguna función puede resistir mejor, y las que caen antes lo hacen porque tienen una debilidad de diseño.</p><p>El mismo cálculo explica ataques que no tienen nada que ver con hashes. En 2016, el ataque <i>Sweet32</i> (Bhargavan y Leurent) aprovechó que un cifrado de bloque de 64 bits en <b>CBC</b> (<i>Cipher Block Chaining</i>, encadenamiento de bloques; capítulo 4) repite un bloque de cifrado después de unos <span class="math">2^{32}</span> bloques, es decir, unos 32 GiB en la misma conexión (en la práctica, el ataque necesitó capturar unos 785 GB de tráfico), y recuperó una cookie de sesión de <b>HTTPS</b> (<i>HTTP Secure</i>, HTTP sobre una conexión cifrada).</p></div><div class="lab" id="05-lab-1"><div class="lab-title"><span class="tag">Laboratorio</span><h3>La paradoja del cumpleaños: recorta el hash a 8, 16 y 24 bits y busca colisiones; compara los intentos con √N</h3></div><p class="hint">El laboratorio calcula de verdad el SHA-256 de mensajes <code>Paga $k a Beto</code> con <span class="math">k</span> creciente, se queda con los primeros 8, 12, 16, 20, 24 o 28 bits y se detiene en la primera huella repetida. Con 16 bits, la primera búsqueda termina en el intento 237, con <code>Paga $1 a Beto</code> y <code>Paga $236 a Beto</code>. Repite veinte búsquedas por cada tamaño y compara la media con <span class="math">\sqrt{N}</span>: con 8 bits son unos 23 intentos (teoría: 20), con 16 bits unos 330 (teoría: 321) y con 24 bits unos 4.885 (teoría: 5.134). Mira en la gráfica logarítmica cómo la colisión crece con la mitad de los bits que una preimagen.</p><style>
+[id="05-lab-1"] .cr5l1-caja{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px;min-width:0;margin-top:12px}
+[id="05-lab-1"] .cr5l1-rot{font:700 .7rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin:0 0 6px}
+[id="05-lab-1"] .cr5l1-pan{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start}
+[id="05-lab-1"] .cr5l1-pan>div{flex:1 1 300px;min-width:0}
+[id="05-lab-1"] .cr5l1-tbl{border-collapse:collapse;font:500 .76rem var(--f-mono);width:100%}
+[id="05-lab-1"] .cr5l1-tbl th,[id="05-lab-1"] .cr5l1-tbl td{border:1px solid var(--line);padding:3px 5px;text-align:right}
+[id="05-lab-1"] .cr5l1-tbl th{font:600 .66rem var(--f-display);color:var(--muted);background:var(--paper)}
+[id="05-lab-1"] .cr5l1-tbl tr.act td{background:var(--accent-soft)}
+[id="05-lab-1"] .cr5l1-col{font:500 .84rem var(--f-mono);overflow-wrap:anywhere;margin:2px 0}
+[id="05-lab-1"] .cr5l1-col b{color:var(--warm)}
+[id="05-lab-1"] svg{width:100%;height:auto;display:block;max-width:560px}
+</style>
+<div class="opciones">
+  <label>Bits que se conservan del SHA-256: <output id="cr5l1-bo">16</output>
+    <select id="cr5l1-bits"><option>8</option><option>12</option><option selected>16</option><option>20</option><option>24</option><option>28</option></select>
+  </label>
+</div>
+<div class="btns" role="group" aria-label="Búsqueda de colisiones">
+  <button type="button" class="primary" id="cr5l1-uno">Buscar una colisión</button>
+  <button type="button" id="cr5l1-veinte">Repetir 20 veces</button>
+  <button type="button" id="cr5l1-rs">Reiniciar</button>
+</div>
+<div class="cr5l1-caja"><span class="cr5l1-rot">La última colisión: dos mensajes distintos con la misma huella recortada</span>
+  <p class="cr5l1-col" id="cr5l1-c1">Pulsa «Buscar una colisión».</p>
+  <p class="cr5l1-col" id="cr5l1-c2"></p>
+  <p class="cr5l1-col" id="cr5l1-c3"></p>
+</div>
+<div class="cr5l1-pan">
+  <div class="cr5l1-caja"><span class="cr5l1-rot">Intentos medidos y lo que predice la teoría</span>
+    <table class="cr5l1-tbl" id="cr5l1-tbl" aria-label="Intentos hasta la primera colisión por tamaño de hash"></table></div>
+  <div class="cr5l1-caja"><span class="cr5l1-rot">Escala logarítmica: bits de trabajo según el tamaño del hash</span>
+    <svg id="cr5l1-svg" viewBox="0 0 520 250" role="img" aria-label="Gráfica del logaritmo en base 2 de los intentos contra los bits del hash: la colisión sigue la recta de n medio, la preimagen la recta de n"></svg></div>
+</div>
+<div class="readout texto" id="cr5l1-out" aria-live="polite"><span>Cargando…</span></div>
+<p class="hint">Cada intento calcula el SHA-256 de un mensaje «Paga $k a Beto» con un k distinto y se queda con los primeros <i>n</i> bits. Se guarda una tabla con las huellas vistas; el primer intento cuya huella ya está en la tabla es la colisión. Cada búsqueda de un mismo tamaño empieza en un rango de k distinto (semilla fija: la primera búsqueda con 16 bits da siempre lo mismo, y las veinte primeras dan siempre la misma media). La teoría dice que la espera típica es de unas 1,25 veces la raíz de 2<sup><i>n</i></sup>; encontrar un mensaje con una huella dada de antemano (una preimagen) cuesta 2<sup><i>n</i></sup>.</p></div><div class="prose"><p>Mira qué pasa con un tamaño real. Con 8 bits, la colisión llega a los 20 intentos; con 24 bits, a los 5.000; con 32 bits, a los 80.000 y con 64 bits ya son <span class="math">2^{32}</span>, cuatro mil millones, al alcance de un computador común. Un hash de 128 bits es insuficiente hoy; uno de 160 bits (<b>SHA-1</b>, <i>Secure Hash Algorithm 1</i>, de 1995) tiene un límite genérico de <span class="math">2^{80}</span> que ya es caro; y uno de 256 bits tiene <span class="math">2^{128}</span>, fuera de alcance. El atacante de verdad no necesita memoria: hay variantes de búsqueda de ciclos (Pollard, y van Oorschot y Wiener para hacerlas en paralelo) que logran el mismo <span class="math">2^{n/2}</span> sin guardar la tabla.</p></div></section>
+<section><h2>Merkle-Damgård, SHA-256 y el ataque de extensión de longitud</h2><div class="prose"><p>¿Cómo se construye una función que acepta una entrada de cualquier largo? Ralph Merkle e Ivan Damgård demostraron, de forma independiente (1989), una receta que usan <b>MD5</b> (<i>Message-Digest Algorithm 5</i>), SHA-1 y SHA-2. Se parte de una <b>función de compresión</b> (<i>compression function</i>) <span class="math">f</span> que toma un estado y un bloque de longitud fija y devuelve un estado del mismo tamaño. El mensaje se rellena con un <code>1</code>, ceros y su propia longitud, se parte en bloques y se encadena desde un valor inicial constante, el <b>IV</b> (<i>initialization vector</i>, vector de inicialización):</p><div class="math-display">h_0 = IV, \qquad h_i = f(h_{i-1}, M_i), \qquad H(M) = h_k.</div></div><figure class="fig fig-flujo" id="05-diagrama-2"><div class="lienzo"><svg viewBox="0 0 900 420" style="min-width:760px" role="img" aria-label="Construcción de Merkle y Damgård, la de MD5, SHA-1 y SHA-256. El mensaje se parte en bloques de 512 bits y se le agrega un relleno que termina con su longitud. Un estado de 256 bits empieza en un valor fijo IV y se actualiza con una función de compresión f por cada bloque: h1 = f(IV, M1), h2 = f(h1, M2), h3 = f(h2, M3). La salida del hash es el último estado, y por eso quien conoce el hash conoce el estado interno completo." xmlns="http://www.w3.org/2000/svg"><defs><marker id="md5-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="md5-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="md5-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="md5-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">MERKLE-DAMGÅRD: EL HASH ES EL ESTADO INTERNO DESPUÉS DEL ÚLTIMO BLOQUE</text>
+<rect x="30" y="160" width="90" height="40" rx="6" class="caja"/>
+<text x="75.0" y="177.5" class="t t-s t-b" text-anchor="middle">IV</text>
+<text x="75.0" y="190.5" class="t t-s t-b" text-anchor="middle">(fijo)</text>
+<rect x="160" y="60" width="120" height="44" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="220.0" y="79.0" class="t t-s t-b" text-anchor="middle">M₁</text>
+<text x="220.0" y="93.0" class="t t-s t-b" text-anchor="middle">bloque de 512 bits</text>
+<line x1="220" y1="104" x2="220" y2="152" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#md5-a)"/>
+<rect x="180" y="152" width="80" height="56" rx="6" class="caja" style="fill:var(--card);stroke:var(--muted);stroke-width:1.5"/>
+<text x="220.0" y="184.0" class="t t-s t-b" text-anchor="middle">f</text>
+<rect x="360" y="60" width="120" height="44" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="420.0" y="79.0" class="t t-s t-b" text-anchor="middle">M₂</text>
+<text x="420.0" y="93.0" class="t t-s t-b" text-anchor="middle">bloque de 512 bits</text>
+<line x1="420" y1="104" x2="420" y2="152" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#md5-a)"/>
+<rect x="380" y="152" width="80" height="56" rx="6" class="caja" style="fill:var(--card);stroke:var(--muted);stroke-width:1.5"/>
+<text x="420.0" y="184.0" class="t t-s t-b" text-anchor="middle">f</text>
+<rect x="540" y="60" width="160" height="44" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="620.0" y="79.0" class="t t-s t-b" text-anchor="middle">M₃ + 1 000… + longitud</text>
+<text x="620.0" y="93.0" class="t t-s t-b" text-anchor="middle">último bloque (con relleno)</text>
+<line x1="620" y1="104" x2="620" y2="152" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#md5-a)"/>
+<rect x="580" y="152" width="80" height="56" rx="6" class="caja" style="fill:var(--card);stroke:var(--muted);stroke-width:1.5"/>
+<text x="620.0" y="184.0" class="t t-s t-b" text-anchor="middle">f</text>
+<line x1="120" y1="180" x2="180" y2="180" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#md5-m)"/>
+<line x1="260" y1="180" x2="380" y2="180" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#md5-m)"/>
+<line x1="460" y1="180" x2="580" y2="180" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#md5-m)"/>
+<text x="320" y="172" class="t t-s t-b" text-anchor="middle">h₁</text>
+<text x="520" y="172" class="t t-s t-b" text-anchor="middle">h₂</text>
+<line x1="660" y1="180" x2="720" y2="180" style="stroke:var(--warm);stroke-width:1.8" marker-end="url(#md5-w)"/>
+<rect x="720" y="152" width="140" height="56" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="790.0" y="177.0" class="t t-s t-b" text-anchor="middle">hash = h₃</text>
+<text x="790.0" y="191.0" class="t t-s t-b" text-anchor="middle">(256 bits)</text>
+<text x="75" y="150" class="t t-xs t-m" text-anchor="middle">h₀</text>
+<rect x="40" y="234" width="820" height="64" rx="6" class="caja"/>
+<text x="450" y="258" class="t t-s" text-anchor="middle">En SHA-256: estado de 256 bits (ocho palabras de 32 bits), bloques de 512 bits y 64 rondas dentro de f.</text>
+<text x="450" y="278" class="t t-s" text-anchor="middle">El relleno agrega un bit 1, ceros y la longitud del mensaje en 64 bits. El hash es el estado: quien lo conoce puede seguir calculando desde ahí.</text>
+<rect x="40" y="314" width="820" height="76" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="450" y="338" class="t t-s" text-anchor="middle">Si f resiste colisiones, H también (Merkle y Damgård, 1989): la construcción hereda esa propiedad.</text>
+<text x="450" y="358" class="t t-s" text-anchor="middle">Pero también hereda la extensión de longitud (sección 3). SHA-512/256, SHA-384 y SHA-3 no la sufren:</text>
+<text x="450" y="378" class="t t-s" text-anchor="middle">las dos primeras porque no revelan todo el estado, y SHA-3 porque su construcción es otra.</text>
+</svg></div><figcaption><b>Merkle-Damgård.</b> El estado empieza en un valor constante (el IV), cada bloque del mensaje pasa por la función de compresión <span class="math">f</span> junto con el estado anterior, y la salida del hash es el último estado. El último bloque lleva el relleno y la longitud del mensaje. La construcción hereda la resistencia a colisiones de <span class="math">f</span>, y también hereda un defecto: el hash es el estado completo.</figcaption></figure><div class="prose"><p>SHA-256 (de la familia SHA-2, que diseñó la <b>NSA</b>, <i>National Security Agency</i>, la agencia de seguridad de EE. UU., y se estandarizó en 2002; hoy en la norma <b>FIPS</b> <a href="https://csrc.nist.gov/pubs/fips/180-4/upd1/final" target="_blank" rel="noopener">180-4</a>, <i>Federal Information Processing Standards</i>, del <b>NIST</b>, <i>National Institute of Standards and Technology</i>, el instituto de estándares de EE. UU.) usa un estado de ocho palabras de 32 bits, bloques de 512 bits y 64 rondas por bloque. En cada ronda mezcla el estado con sumas módulo <span class="math">2^{32}</span>, rotaciones y dos funciones booleanas (la de elección <span class="math">Ch</span> y la de mayoría <span class="math">Maj</span>), y con una constante distinta por ronda. Las constantes no son arbitrarias: son las partes fraccionarias de las raíces cúbicas de los primeros 64 primos, y el estado inicial, las de las raíces cuadradas de los primeros ocho. Son los llamados «números sin nada bajo la manga» (<i>nothing-up-my-sleeve numbers</i>): constantes elegidas de modo que nadie pueda sospechar que escondían una puerta trasera. Es la misma idea que se retoma con las curvas elípticas en el capítulo 8.</p><p>El defecto está en la última línea de la receta: como <span class="math">H(M) = h_k</span> es el estado completo, quien conoce la huella de un mensaje puede <b>seguir calculando</b> desde ella, como si el mensaje original hubiera continuado. Esto es la <b>extensión de longitud</b> (<i>length extension</i>). Imagina que Alicia y Beto, sin saber más, autentican su mensaje con una etiqueta ingenua: <span class="math">T = \text{SHA-256}(K \mathbin{+} m)</span>, la huella de la llave pegada al mensaje. Eva interviene:</p><ol class="steps"><li><span>Toma <span class="math">m</span> y <span class="math">T</span> (los dos viajan en claro).</span></li><li><span>Prueba una longitud para la llave y calcula el relleno que SHA-256 le puso a <span class="math">K \mathbin{+} m</span> (depende solo de la longitud total).</span></li><li><span>Usa <span class="math">T</span> como <b>estado inicial</b> del hash, procesa los datos nuevos que quiera agregar y obtiene <span class="math">T'</span>.</span></li><li><span>Envía a Beto el mensaje <span class="math">m \,\|\, \text{relleno} \,\|\, \text{datos nuevos}</span> con la etiqueta <span class="math">T'</span>. Beto calcula <span class="math">\text{SHA-256}(K \,\|\, \ldots)</span> con la llave de verdad y obtiene exactamente <span class="math">T'</span>.</span></li></ol><p>Eva nunca supo la llave. Si el mensaje original era <code>Paga $100 a Beto</code>, el falsificado es <code>Paga $100 a Beto</code>, un relleno ilegible y <code> y $900 a Eva</code>. Con el relleno en medio, muchos formatos lo ignoran o lo toleran, y el sistema de Beto ve un pago más. No es teoría: en 2009, Duong y Rizzo falsificaron firmas de la <b>API</b> (<i>Application Programming Interface</i>, interfaz de programación) de Flickr, que usaba exactamente <code>hash(secreto + parámetros)</code>.</p></div><figure class="fig fig-flujo" id="05-diagrama-3"><div class="lienzo"><svg viewBox="0 0 900 520" style="min-width:760px" role="img" aria-label="Ataque de extensión de longitud contra SHA-256(clave concatenada con mensaje). Alicia envía a Beto el mensaje Paga 100 a Beto y la etiqueta T, el hash de la clave y el mensaje. Eva intercepta y, sin conocer la clave, usa T como estado inicial del hash, adivina la longitud de la clave para calcular el relleno que el hash aplicó, y agrega datos nuevos: obtiene un mensaje más largo y una etiqueta nueva T prima. Beto la verifica con la clave y la acepta. Con HMAC el ataque no funciona." xmlns="http://www.w3.org/2000/svg"><defs><marker id="le5-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="le5-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="le5-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="le5-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">EXTENSIÓN DE LONGITUD: EVA AGREGA DATOS Y CALCULA UNA ETIQUETA VÁLIDA SIN LA CLAVE</text>
+<rect x="35.0" y="40" width="170" height="44" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="120.0" y="58.5" class="t t-s t-b" text-anchor="middle">Alicia</text>
+<text x="120.0" y="73.5" class="t t-s t-b" text-anchor="middle">tiene la clave K</text>
+<line x1="120" y1="84" x2="120" y2="506" class="vida"/>
+<rect x="365.0" y="40" width="170" height="44" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="450.0" y="58.5" class="t t-s t-b" text-anchor="middle">Eva</text>
+<text x="450.0" y="73.5" class="t t-s t-b" text-anchor="middle">(sin la clave)</text>
+<line x1="450" y1="84" x2="450" y2="506" class="vida"/>
+<rect x="695.0" y="40" width="170" height="44" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="780.0" y="58.5" class="t t-s t-b" text-anchor="middle">Beto</text>
+<text x="780.0" y="73.5" class="t t-s t-b" text-anchor="middle">tiene la clave K</text>
+<line x1="780" y1="84" x2="780" y2="506" class="vida"/>
+<line x1="120" y1="128" x2="450" y2="128" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#le5-a)"/>
+<text x="285" y="120" class="t t-s" text-anchor="middle" style="fill:var(--accent)">① m y T = SHA-256(K + m)</text>
+<line x1="450" y1="150" x2="780" y2="150" style="stroke:var(--accent);stroke-width:1.8" stroke-dasharray="5 4" marker-end="url(#le5-a)"/>
+<text x="615" y="142" class="t t-xs t-m" text-anchor="middle">(la copia sigue hacia Beto)</text>
+<rect x="290" y="176" width="320" height="66" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="450.0" y="197.0" class="t t-s" text-anchor="middle">② Eva toma T como estado inicial del hash,</text>
+<text x="450.0" y="213.0" class="t t-s" text-anchor="middle">adivina la longitud de la clave y calcula</text>
+<text x="450.0" y="229.0" class="t t-s" text-anchor="middle">el relleno que SHA-256 aplicó a K + m</text>
+<rect x="290" y="256" width="320" height="50" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="450.0" y="277.0" class="t t-s" text-anchor="middle">③ continúa el hash con los datos nuevos</text>
+<text x="450.0" y="293.0" class="t t-s" text-anchor="middle">y obtiene una etiqueta T′</text>
+<line x1="450" y1="330" x2="780" y2="330" style="stroke:var(--warm);stroke-width:1.8" marker-end="url(#le5-w)"/>
+<text x="615" y="322" class="t t-s" text-anchor="middle" style="fill:var(--warm)">④ m + relleno + datos nuevos, y T′</text>
+<rect x="600" y="346" width="270" height="62" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="735.0" y="373.5" class="t t-xs" text-anchor="middle">⑤ Beto calcula SHA-256(K + m + relleno + datos)</text>
+<text x="735.0" y="388.5" class="t t-xs" text-anchor="middle">y obtiene exactamente T′: acepta</text>
+<rect x="40" y="428" width="820" height="76" rx="6" class="caja"/>
+<text x="450" y="452" class="t t-s" text-anchor="middle">El relleno de SHA-256 queda en medio del mensaje falsificado y suele ser ilegible, pero muchos formatos lo toleran</text>
+<text x="450" y="472" class="t t-s" text-anchor="middle">(parámetros de una URL, instrucciones una por línea). La longitud de la clave se prueba una a una.</text>
+<text x="450" y="492" class="t t-s" text-anchor="middle">Con HMAC no hay estado que continuar: ver la sección 6.</text>
+</svg></div><figcaption><b>Extensión de longitud contra SHA-256(clave + mensaje).</b> Alicia envía <span class="math">m</span> y <span class="math">T</span>; Eva usa <span class="math">T</span> como estado inicial del hash, calcula el relleno para su longitud de clave supuesta y agrega datos; Beto, con la llave verdadera, calcula la misma etiqueta <span class="math">T'</span> y acepta. La llave nunca estuvo expuesta.</figcaption></figure><div class="lab" id="05-lab-2"><div class="lab-title"><span class="tag">Laboratorio</span><h3>Extensión de longitud: agrega datos a un mensaje autenticado con <code>SHA-256(clave + mensaje)</code> sin conocer la clave, y mira por qué HMAC no cae</h3></div><p class="hint">Alicia autentica <code>Paga $100 a Beto</code> con la etiqueta ingenua (<code>fa10f68b…</code>). Eva intenta una longitud de clave con el deslizador y escribe lo que quiere agregar (por defecto, <code> y $900 a Eva</code>); el laboratorio calcula el relleno, retoma el SHA-256 desde la etiqueta y le pregunta a Beto si acepta. Mueve el deslizador hasta el 22, la longitud verdadera de <code>clave-de-alicia-y-beto</code>, o pulsa «Probar todas las longitudes». Después cambia a HMAC y repite: ninguna longitud funciona.</p><style>
+[id="05-lab-2"] .cr5l2-caja{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px;min-width:0;margin-top:12px}
+[id="05-lab-2"] .cr5l2-rot{font:700 .7rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin:0 0 6px}
+[id="05-lab-2"] .cr5l2-lin{font:500 .8rem var(--f-mono);overflow-wrap:anywhere;margin:4px 0}
+[id="05-lab-2"] .cr5l2-lin b{font-weight:700}
+[id="05-lab-2"] .cr5l2-a{background:var(--accent-soft);padding:0 3px;border-radius:3px}
+[id="05-lab-2"] .cr5l2-g{background:var(--warm-soft);padding:0 3px;border-radius:3px;color:var(--ink)}
+[id="05-lab-2"] .cr5l2-e{background:var(--good-soft);padding:0 3px;border-radius:3px}
+[id="05-lab-2"] .cr5l2-v{font:700 .9rem var(--f-mono);margin:6px 0 0}
+[id="05-lab-2"] .cr5l2-v.ok{color:var(--warm)}
+[id="05-lab-2"] .cr5l2-v.no{color:var(--good)}
+[id="05-lab-2"] .cr5l2-in{font:500 .85rem var(--f-mono);box-sizing:border-box;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink);width:100%}
+</style>
+<div class="btns" role="group" aria-label="Cómo autentica Alicia">
+  <button type="button" id="cr5l2-m-naive" class="primary" aria-pressed="true">Etiqueta = SHA-256(clave + mensaje)</button>
+  <button type="button" id="cr5l2-m-hmac" aria-pressed="false">Etiqueta = HMAC-SHA256(clave, mensaje)</button>
+</div>
+<div class="opciones">
+  <label>Longitud supuesta de la clave, en bytes: <output id="cr5l2-lo">10</output>
+    <input type="range" id="cr5l2-len" min="1" max="64" value="10">
+  </label>
+  <label>Lo que Eva agrega al final
+    <input class="cr5l2-in" id="cr5l2-ext" value=" y $900 a Eva" spellcheck="false" autocomplete="off">
+  </label>
+</div>
+<div class="btns" role="group" aria-label="Acciones de Eva">
+  <button type="button" id="cr5l2-todas">Probar todas las longitudes de 1 a 64</button>
+</div>
+<div class="cr5l2-caja"><span class="cr5l2-rot">Lo que Eva ve pasar de Alicia a Beto (la clave no viaja)</span>
+  <p class="cr5l2-lin">mensaje: <span class="cr5l2-a">Paga $100 a Beto</span></p>
+  <p class="cr5l2-lin" id="cr5l2-tag"></p>
+</div>
+<div class="cr5l2-caja"><span class="cr5l2-rot">Lo que Eva fabrica sin conocer la clave</span>
+  <p class="cr5l2-lin" id="cr5l2-fm"></p>
+  <p class="cr5l2-lin" id="cr5l2-fh"></p>
+  <p class="cr5l2-lin" id="cr5l2-ft"></p>
+  <p class="cr5l2-lin" id="cr5l2-bt"></p>
+  <p class="cr5l2-v" id="cr5l2-ver" aria-live="polite"></p>
+</div>
+<div class="readout texto" id="cr5l2-out" aria-live="polite"><span>Cargando…</span></div>
+<p class="hint">La clave de Alicia y Beto es <code>clave-de-alicia-y-beto</code> (22 bytes; Eva no la conoce). Eva retoma el cálculo del SHA-256 desde la etiqueta: el estado interno final del hash es la etiqueta misma, así que puede seguir procesando datos nuevos como si el mensaje original hubiera tenido, por dentro, el relleno de SHA-256 en medio. Lo único que no conoce es la longitud de la clave, que decide cuántos bytes de relleno hay: por eso se prueba cada longitud. Con HMAC la etiqueta es el resultado de un segundo hash externo con otra clave derivada, y ese truco no sirve.</p></div><div class="prose"><p>La defensa más corta es no hacerlo: no se autentica con <span class="math">H(K \mathbin{+} m)</span>. Se puede usar HMAC (sección 6), una variante de SHA-2 que no entregue todo el estado (SHA-512/256 y SHA-384 truncan la salida, y el atacante no sabe el resto del estado), o una función con otra construcción, como la de la sección siguiente.</p></div></section>
+<section><h2>La construcción de esponja: SHA-3</h2><div class="prose"><p>Entre 2004 y 2005 cayeron MD5 y SHA-1 (sección siguiente), y el NIST decidió no esperar a que cayera SHA-2: convocó en 2007 un concurso abierto para una función nueva con un diseño distinto. Ganó en octubre de 2012 <b>Keccak</b>, de Guido Bertoni, Joan Daemen, Michaël Peeters y Gilles Van Assche (Daemen es también uno de los autores de <b>AES</b>, <i>Advanced Encryption Standard</i>, estándar de cifrado avanzado; capítulo 3), y se estandarizó como SHA-3 en <a href="https://csrc.nist.gov/pubs/fips/202/final" target="_blank" rel="noopener">FIPS 202</a> (2015).</p><p>La <b>esponja</b> (<i>sponge construction</i>) mantiene un estado grande de 1600 bits, dividido en dos partes: la <b>tasa</b> (<i>rate</i>) <span class="math">r</span> y la <b>capacidad</b> (<i>capacity</i>) <span class="math">c</span>. En la fase de <b>absorción</b>, cada bloque del mensaje se combina con <b>XOR</b> (<i>exclusive or</i>, o exclusivo) <b>solo con la parte <span class="math">r</span></b>, y después se aplica una permutación fija de todo el estado (Keccak-<span class="math">f</span>, 24 rondas). En la de <b>exprimido</b> (<i>squeezing</i>) se lee la parte <span class="math">r</span> como salida, y si hace falta más, se vuelve a aplicar la permutación.</p></div><figure class="fig fig-flujo" id="05-diagrama-4"><div class="lienzo"><svg viewBox="0 0 900 440" style="min-width:760px" role="img" aria-label="Construcción de esponja de SHA-3. El estado de 1600 bits se divide en una parte exterior de tasa r y una interior de capacidad c. Fase de absorción: cada bloque de mensaje P0, P1, P2 se combina con XOR solo con la parte r, y luego se aplica la permutación Keccak-f a todo el estado. Fase de exprimido: se lee la parte r como salida Z0 y, si hace falta más salida, se vuelve a aplicar la permutación. La parte c no se toca nunca desde fuera. En SHA3-256, r vale 1088 y c vale 512." xmlns="http://www.w3.org/2000/svg"><defs><marker id="sp5-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="sp5-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="sp5-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="sp5-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">LA ESPONJA: ABSORBE EL MENSAJE POR r, EXPRIME LA SALIDA DE r, Y GUARDA c COMO RESERVA</text>
+<rect x="50" y="100" width="70" height="40" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="85.0" y="124.0" class="t t-s t-b" text-anchor="middle">r</text>
+<rect x="50" y="140" width="70" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="85.0" y="164.0" class="t t-s t-b" text-anchor="middle">c</text>
+<rect x="240" y="100" width="70" height="40" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="275.0" y="124.0" class="t t-s t-b" text-anchor="middle">r</text>
+<rect x="240" y="140" width="70" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="275.0" y="164.0" class="t t-s t-b" text-anchor="middle">c</text>
+<rect x="430" y="100" width="70" height="40" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="465.0" y="124.0" class="t t-s t-b" text-anchor="middle">r</text>
+<rect x="430" y="140" width="70" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="465.0" y="164.0" class="t t-s t-b" text-anchor="middle">c</text>
+<rect x="620" y="100" width="70" height="40" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="655.0" y="124.0" class="t t-s t-b" text-anchor="middle">r</text>
+<rect x="620" y="140" width="70" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="655.0" y="164.0" class="t t-s t-b" text-anchor="middle">c</text>
+<text x="85" y="92" class="t t-xs t-m" text-anchor="middle">estado</text>
+<rect x="117" y="34" width="56" height="28" rx="6" class="caja"/>
+<text x="145.0" y="52.0" class="t t-s t-b" text-anchor="middle">P₀</text>
+<line x1="145" y1="62" x2="145" y2="109" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#sp5-m)"/>
+<line x1="120" y1="120" x2="135" y2="120" style="stroke:var(--accent);stroke-width:1.8"/>
+<circle cx="145" cy="120" r="10" class="caja"/>
+<line x1="138" y1="120" x2="152" y2="120" style="stroke:var(--muted);stroke-width:1.6"/>
+<line x1="145" y1="113" x2="145" y2="127" style="stroke:var(--muted);stroke-width:1.6"/>
+<line x1="155" y1="120" x2="165" y2="120" style="stroke:var(--accent);stroke-width:1.8"/>
+<line x1="120" y1="160" x2="165" y2="160" style="stroke:var(--warm);stroke-width:1.8"/>
+<rect x="165" y="100" width="50" height="80" rx="6" class="caja" style="fill:var(--card);stroke:var(--muted);stroke-width:1.5"/>
+<text x="190.0" y="144.0" class="t t-s t-b" text-anchor="middle">f</text>
+<line x1="215" y1="140" x2="240" y2="140" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#sp5-m)"/>
+<rect x="307" y="34" width="56" height="28" rx="6" class="caja"/>
+<text x="335.0" y="52.0" class="t t-s t-b" text-anchor="middle">P₁</text>
+<line x1="335" y1="62" x2="335" y2="109" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#sp5-m)"/>
+<line x1="310" y1="120" x2="325" y2="120" style="stroke:var(--accent);stroke-width:1.8"/>
+<circle cx="335" cy="120" r="10" class="caja"/>
+<line x1="328" y1="120" x2="342" y2="120" style="stroke:var(--muted);stroke-width:1.6"/>
+<line x1="335" y1="113" x2="335" y2="127" style="stroke:var(--muted);stroke-width:1.6"/>
+<line x1="345" y1="120" x2="355" y2="120" style="stroke:var(--accent);stroke-width:1.8"/>
+<line x1="310" y1="160" x2="355" y2="160" style="stroke:var(--warm);stroke-width:1.8"/>
+<rect x="355" y="100" width="50" height="80" rx="6" class="caja" style="fill:var(--card);stroke:var(--muted);stroke-width:1.5"/>
+<text x="380.0" y="144.0" class="t t-s t-b" text-anchor="middle">f</text>
+<line x1="405" y1="140" x2="430" y2="140" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#sp5-m)"/>
+<rect x="497" y="34" width="56" height="28" rx="6" class="caja"/>
+<text x="525.0" y="52.0" class="t t-s t-b" text-anchor="middle">P₂</text>
+<line x1="525" y1="62" x2="525" y2="109" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#sp5-m)"/>
+<line x1="500" y1="120" x2="515" y2="120" style="stroke:var(--accent);stroke-width:1.8"/>
+<circle cx="525" cy="120" r="10" class="caja"/>
+<line x1="518" y1="120" x2="532" y2="120" style="stroke:var(--muted);stroke-width:1.6"/>
+<line x1="525" y1="113" x2="525" y2="127" style="stroke:var(--muted);stroke-width:1.6"/>
+<line x1="535" y1="120" x2="545" y2="120" style="stroke:var(--accent);stroke-width:1.8"/>
+<line x1="500" y1="160" x2="545" y2="160" style="stroke:var(--warm);stroke-width:1.8"/>
+<rect x="545" y="100" width="50" height="80" rx="6" class="caja" style="fill:var(--card);stroke:var(--muted);stroke-width:1.5"/>
+<text x="570.0" y="144.0" class="t t-s t-b" text-anchor="middle">f</text>
+<line x1="595" y1="140" x2="620" y2="140" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#sp5-m)"/>
+<line x1="690" y1="120" x2="730" y2="120" style="stroke:var(--good);stroke-width:1.8" marker-end="url(#sp5-g)"/>
+<rect x="730" y="102" width="70" height="36" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="765.0" y="124.0" class="t t-s t-b" text-anchor="middle">Z₀</text>
+<text x="765" y="158" class="t t-xs t-m" text-anchor="middle">salida: r bits</text>
+<line x1="50" y1="212" x2="600" y2="212" style="stroke:var(--accent);stroke-width:2"/>
+<text x="50" y="230" class="t t-xs t-b" text-anchor="start" style="fill:var(--accent)">ABSORCIÓN: el mensaje entra solo por r</text>
+<line x1="620" y1="212" x2="860" y2="212" style="stroke:var(--good);stroke-width:2"/>
+<text x="620" y="230" class="t t-xs t-b" text-anchor="start" style="fill:var(--good)">EXPRIMIDO: la salida sale solo de r</text>
+<rect x="40" y="252" width="820" height="64" rx="6" class="caja"/>
+<text x="450" y="276" class="t t-s" text-anchor="middle">SHA3-256: r = 1088 bits, c = 512 bits, estado de 1600 bits y 24 rondas de Keccak-f. La capacidad c nunca se toca desde fuera,</text>
+<text x="450" y="296" class="t t-s" text-anchor="middle">y por eso no hay extensión de longitud. Con más salida se aplica f otra vez y se lee r de nuevo (SHAKE128 y SHAKE256).</text>
+<rect x="40" y="332" width="820" height="76" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="450" y="356" class="t t-s" text-anchor="middle">Keccak ganó el concurso del NIST en 2012 (Bertoni, Daemen, Peeters y Van Assche) y es el estándar FIPS 202 de 2015.</text>
+<text x="450" y="376" class="t t-s" text-anchor="middle">No reemplaza a SHA-2, que sigue sin romperse: es una alternativa con un diseño distinto, por si algún día cae SHA-2.</text>
+<text x="450" y="396" class="t t-s" text-anchor="middle">SHA3-256 da 128 bits de seguridad contra colisiones (el límite es la salida) y 256 contra preimagen.</text>
+</svg></div><figcaption><b>La esponja de SHA-3.</b> El mensaje se mezcla con la parte exterior <span class="math">r</span> del estado y se aplica la permutación <span class="math">f</span> después de cada bloque; luego la salida se lee de <span class="math">r</span>. La parte interior <span class="math">c</span> nunca se toca desde fuera, y de ahí sale la seguridad. En SHA3-256, <span class="math">r = 1088</span> y <span class="math">c = 512</span>.</figcaption></figure><div class="prose"><p>El truco está en la capacidad: el atacante ve y controla solo <span class="math">r</span>, nunca <span class="math">c</span>. Aunque conozca el hash (parte de <span class="math">r</span>), le falta <span class="math">c</span> para continuar el cálculo, así que <b>no hay extensión de longitud</b>. La seguridad contra colisiones es de <span class="math">\min(n/2,\, c/2)</span> bits: para SHA3-256, 128 (limitada por la salida), y contra preimagen, 256. Con la misma esponja se obtienen <b>SHAKE128</b> y <b>SHAKE256</b>, funciones de salida extensible (<i>extendable-output functions</i>, XOF) que dan tantos bits como se pidan, y se pueden usar para derivar claves o como generador de números pseudoaleatorios. SHA-3 no reemplaza a SHA-2, que sigue sin romperse: es un seguro con una construcción distinta, por si algún día cae.</p></div></section>
+<section><h2>Las colisiones de MD5 y SHA-1 en la práctica</h2><div class="prose"><p>El 17 de agosto de 2004, en la sesión informal del congreso Crypto, Xiaoyun Wang y sus colaboradores presentaron colisiones de MD5 (de Ron Rivest, 1991; 128 bits). Se calculaban en horas con un computador de ese año, y hoy en segundos. La función que se usaba en certificados y firmas dejó de ser aceptable. Lo importante vino después: en 2007, Stevens, Lenstra y de Weger mostraron colisiones de <b>prefijo elegido</b> (<i>chosen-prefix</i>), en las que el atacante elige dos mensajes distintos de partida y la colisión agrega el resto; y en diciembre de 2008 un equipo (Sotirov, Stevens y otros) usó esa técnica para fabricar un certificado de autoridad intermedia falso, que cualquier navegador habría aceptado, porque una autoridad todavía firmaba certificados con MD5. En 2012, el <i>malware</i> Flame usó una variante nueva para falsificar un certificado de Microsoft y distribuirse como si fuera una actualización de Windows.</p><p>SHA-1 siguió el mismo camino, más despacio. En 2005 Wang, Yin y Yu bajaron la colisión teórica de <span class="math">2^{80}</span> a <span class="math">2^{69}</span>; en febrero de 2017, un equipo del <b>CWI</b> (<i>Centrum Wiskunde &amp; Informatica</i>, el instituto neerlandés de matemática e informática) y Google (Stevens, Bursztein, Karpman, Albertini y Markov) calculó la primera colisión real, <b>SHAttered</b>: dos archivos PDF distintos con el mismo SHA-1. Costó unos <span class="math">2^{63}</span> cálculos de SHA-1, el equivalente a 6.500 años de un procesador y 110 de una tarjeta gráfica, en paralelo. Y en 2019 y 2020 Leurent y Peyrin (<a href="https://sha-mbles.github.io/" target="_blank" rel="noopener">«SHA-1 is a Shambles»</a>) rebajaron una colisión de prefijo elegido a menos de unos 45.000 dólares de alquiler de tarjetas, y la usaron para falsificar una identidad en la red de confianza de <b>PGP</b> (<i>Pretty Good Privacy</i>, privacidad bastante buena). Los navegadores dejaron de aceptar certificados SHA-1 en 2017, Git agregó detección de los patrones de SHAttered y el NIST anunció en diciembre de 2022 que retirará SHA-1 antes de que termine 2030.</p></div><div class="practica"><div class="practica-title"><span class="tag">En la terminal</span><h3>Comprueba tú mismo la colisión de SHAttered con dos archivos PDF públicos</h3></div><p>Vas a bajar los dos PDF de la demostración de SHAttered (unos 420 KB cada uno), que son archivos distintos y con el mismo SHA-1, y a calcular su huella con SHA-1 y con SHA-256. No tocan nada de tu equipo: solo los lees.</p><div class="cmds"><div class="cmd-tabs" role="tablist" aria-label="Sistema operativo"><button type="button" role="tab" data-so="win">Windows</button><button type="button" role="tab" data-so="mac">macOS</button><button type="button" role="tab" data-so="linux">Linux</button></div><div class="cmd-panel" role="tabpanel" data-so="win"><p class="cmd-nota">Windows (PowerShell)</p><div class="cmd-l"><code>Set-Location $HOME\cripto</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>curl.exe -O https://shattered.io/static/shattered-1.pdf</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>curl.exe -O https://shattered.io/static/shattered-2.pdf</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>Get-FileHash shattered-1.pdf, shattered-2.pdf -Algorithm SHA1</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>Get-FileHash shattered-1.pdf, shattered-2.pdf -Algorithm SHA256</code><button type="button" class="copiar">Copiar</button></div></div><div class="cmd-panel" role="tabpanel" data-so="mac"><div class="cmd-l"><code>cd ~/cripto</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>curl -O https://shattered.io/static/shattered-1.pdf</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>curl -O https://shattered.io/static/shattered-2.pdf</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>shasum -a 1 shattered-1.pdf shattered-2.pdf</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>shasum -a 256 shattered-1.pdf shattered-2.pdf</code><button type="button" class="copiar">Copiar</button></div></div><div class="cmd-panel" role="tabpanel" data-so="linux"><div class="cmd-l"><code>cd ~/cripto</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>curl -O https://shattered.io/static/shattered-1.pdf</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>curl -O https://shattered.io/static/shattered-2.pdf</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>sha1sum shattered-1.pdf shattered-2.pdf</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>sha256sum shattered-1.pdf shattered-2.pdf</code><button type="button" class="copiar">Copiar</button></div></div></div><p><b>Qué observar:</b> con SHA-1 los dos archivos dan <code>38762cf7f55934b34d179ae6a4c80cadccbb7f0a</code> (en Windows, en mayúsculas); con SHA-256 dan huellas distintas, <code>2bb787a7…</code> y <code>d4488775…</code>. Ábrelos con un visor de PDF: son dos documentos con colores distintos. Las dos huellas SHA-1 son idénticas porque los archivos se fabricaron para colisionar con esa función; SHA-256 no tiene ese defecto, y por eso las huellas difieren.</p></div></section>
+<section><h2>MAC y HMAC: integridad con clave</h2><div class="prose"><p>Un hash prueba que los datos no cambiaron <b>si la huella llega por un canal confiable</b>. Si Malorie controla el canal, cambia el mensaje y recalcula la huella: nada se rompe. Para que solo quienes comparten un secreto puedan producir la huella hace falta una clave. Un <b>MAC</b> (<i>Message Authentication Code</i>, código de autenticación de mensaje) es una función <span class="math">T = \text{MAC}(K, m)</span> que produce una <b>etiqueta</b> (<i>tag</i>), y que se verifica recalculándola. Su seguridad se define como <b>infalsificabilidad bajo ataque de mensaje elegido</b> (<i>existential unforgeability under chosen-message attack</i>, EUF-CMA): aunque Malorie pida las etiquetas de los mensajes que quiera, no puede producir una etiqueta válida para un mensaje nuevo.</p><p>La construcción estándar es <b>HMAC</b> (<i>Hash-based Message Authentication Code</i>, MAC basado en hash), de Bellare, Canetti y Krawczyk (1996) y <a href="https://www.rfc-editor.org/rfc/rfc2104" target="_blank" rel="noopener">RFC 2104</a> (1997; <b>RFC</b>, <i>Request for Comments</i>, son los documentos que estandarizan Internet). Se usa con cualquier hash <span class="math">H</span> de bloque de <span class="math">B</span> bytes (64 para SHA-256), con la llave rellenada con ceros hasta <span class="math">B</span> bytes (si es más larga, se le aplica antes el hash):</p><div class="math-display">\text{HMAC}(K, m) = H\bigl((K \oplus \text{opad}) \,\|\, H((K \oplus \text{ipad}) \,\|\, m)\bigr),</div><p>con <span class="math">\text{ipad} = \texttt{36}</span> repetido y <span class="math">\text{opad} = \texttt{5c}</span> repetido, dos constantes que difieren en muchos bits para que las dos llaves derivadas sean distintas.</p></div><figure class="fig fig-flujo" id="05-diagrama-5"><div class="lienzo"><svg viewBox="0 0 900 480" style="min-width:760px" role="img" aria-label="HMAC con SHA-256. La llave K se rellena con ceros hasta el tamaño del bloque. Primero se calcula el hash interno de (K XOR ipad) concatenado con el mensaje m, con ipad igual a 0x36 repetido. Luego se calcula el hash externo de (K XOR opad) concatenado con el resultado del interno, con opad igual a 0x5c repetido. El resultado es la etiqueta HMAC. Con la llave clave-de-alicia-y-beto y el mensaje Paga 100 a Beto, la etiqueta es 79cbcbbc8fa4a0f56bf1a547953ad5dc38bf8d34bbe3748e4bd870312b6dcdc6." xmlns="http://www.w3.org/2000/svg"><defs><marker id="hm5-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="hm5-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="hm5-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="hm5-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">HMAC: DOS HASHES ANIDADOS, CADA UNO CON UNA VERSIÓN DISTINTA DE LA LLAVE</text>
+<rect x="350" y="48" width="200" height="38" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="450.0" y="71.0" class="t t-s t-b" text-anchor="middle">llave K (rellena a 64 bytes)</text>
+<path d="M 400 86 V 104 H 260 V 124" style="stroke:var(--accent);stroke-width:1.8;fill:none" marker-end="url(#hm5-a)"/>
+<path d="M 500 86 V 104 H 640 V 124" style="stroke:var(--accent);stroke-width:1.8;fill:none" marker-end="url(#hm5-a)"/>
+<rect x="100" y="120" width="70" height="36" rx="6" class="caja"/>
+<text x="135.0" y="135.5" class="t t-xs" text-anchor="middle">ipad</text>
+<text x="135.0" y="148.5" class="t t-xs" text-anchor="middle">0x36…</text>
+<line x1="170" y1="138" x2="248" y2="138" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#hm5-m)"/>
+<circle cx="260" cy="138" r="11" class="caja"/>
+<line x1="252" y1="138" x2="268" y2="138" style="stroke:var(--muted);stroke-width:1.6"/>
+<line x1="260" y1="130" x2="260" y2="146" style="stroke:var(--muted);stroke-width:1.6"/>
+<rect x="730" y="120" width="70" height="36" rx="6" class="caja"/>
+<text x="765.0" y="135.5" class="t t-xs" text-anchor="middle">opad</text>
+<text x="765.0" y="148.5" class="t t-xs" text-anchor="middle">0x5c…</text>
+<line x1="730" y1="138" x2="652" y2="138" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#hm5-m)"/>
+<circle cx="640" cy="138" r="11" class="caja"/>
+<line x1="632" y1="138" x2="648" y2="138" style="stroke:var(--muted);stroke-width:1.6"/>
+<line x1="640" y1="130" x2="640" y2="146" style="stroke:var(--muted);stroke-width:1.6"/>
+<line x1="260" y1="149" x2="260" y2="188" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#hm5-a)"/>
+<rect x="180" y="188" width="160" height="36" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="260.0" y="210.0" class="t t-s t-b" text-anchor="middle">K ⊕ ipad</text>
+<line x1="640" y1="149" x2="640" y2="188" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#hm5-a)"/>
+<rect x="560" y="188" width="160" height="36" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="640.0" y="210.0" class="t t-s t-b" text-anchor="middle">K ⊕ opad</text>
+<rect x="370" y="188" width="120" height="36" rx="6" class="caja"/>
+<text x="430.0" y="210.0" class="t t-s t-b" text-anchor="middle">mensaje m</text>
+<path d="M 260 224 V 252" style="stroke:var(--muted);stroke-width:1.8;fill:none" marker-end="url(#hm5-m)"/>
+<path d="M 430 224 V 238 H 330 V 252" style="stroke:var(--muted);stroke-width:1.8;fill:none" marker-end="url(#hm5-m)"/>
+<rect x="200" y="252" width="200" height="56" rx="6" class="caja" style="fill:var(--card);stroke:var(--muted);stroke-width:1.5"/>
+<text x="300.0" y="276.5" class="t t-s t-b" text-anchor="middle">SHA-256</text>
+<text x="300.0" y="291.5" class="t t-s t-b" text-anchor="middle">hash interno</text>
+<line x1="400" y1="280" x2="560" y2="280" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#hm5-m)"/>
+<text x="480" y="272" class="t t-xs t-m" text-anchor="middle">32 bytes</text>
+<line x1="640" y1="224" x2="640" y2="252" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#hm5-m)"/>
+<rect x="560" y="252" width="200" height="56" rx="6" class="caja" style="fill:var(--card);stroke:var(--muted);stroke-width:1.5"/>
+<text x="660.0" y="276.5" class="t t-s t-b" text-anchor="middle">SHA-256</text>
+<text x="660.0" y="291.5" class="t t-s t-b" text-anchor="middle">hash externo</text>
+<line x1="660" y1="308" x2="660" y2="344" style="stroke:var(--warm);stroke-width:1.8" marker-end="url(#hm5-w)"/>
+<rect x="540" y="344" width="240" height="36" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="660.0" y="366.0" class="t t-s t-b" text-anchor="middle">etiqueta HMAC (32 bytes)</text>
+<rect x="40" y="404" width="820" height="62" rx="6" class="caja"/>
+<text x="450" y="428" class="t t-s" text-anchor="middle">Con K = clave-de-alicia-y-beto y m = Paga $100 a Beto, HMAC-SHA256 =</text>
+<text x="450" y="448" class="t t-s" text-anchor="middle">79cbcbbc8fa4a0f56bf1a547953ad5dc38bf8d34bbe3748e4bd870312b6dcdc6. El hash exterior esconde el estado del interior: no hay nada que continuar.</text>
+</svg></div><figcaption><b>HMAC-SHA256.</b> La llave se combina con <span class="math">\text{ipad}</span> y con <span class="math">\text{opad}</span> para obtener dos llaves distintas. El hash interno procesa <span class="math">K \oplus \text{ipad}</span> más el mensaje; el externo procesa <span class="math">K \oplus \text{opad}</span> más la salida del interno, y su resultado es la etiqueta. Con la llave <code>clave-de-alicia-y-beto</code> y <code>Paga $100 a Beto</code> sale <code>79cbcbbc…cdc6</code> (la etiqueta completa está en la práctica de la sección 7).</figcaption></figure><div class="prose"><p>Por qué resiste donde <span class="math">H(K \mathbin{+} m)</span> no: la salida de HMAC es el resultado de un <b>segundo</b> hash que mezcla una clave derivada con el interno, así que no es el estado de ninguna ejecución del hash sobre algo que Eva pueda continuar. Y está demostrado: si la función de compresión de <span class="math">H</span> se comporta como una función pseudoaleatoria, HMAC es un MAC seguro. Es más: HMAC siguió siendo seguro con MD5 y SHA-1 mientras sus colisiones caían, porque su seguridad no depende de la resistencia a colisiones del hash. (Hoy, de todos modos, se usa con SHA-256 o mayor.)</p><p>Hay otras construcciones: Poly1305 y GMAC (los de los <b>AEAD</b> del capítulo 4 (<i>Authenticated Encryption with Associated Data</i>, cifrado autenticado con datos asociados), que son MAC de un solo uso o con un nonce), CMAC (a partir de AES) y KMAC (a partir de SHA-3, que como no tiene extensión de longitud puede usar la forma simple con prefijo de clave). Dos precisiones de uso:</p><ul><li><b>Compara etiquetas en tiempo constante.</b> Una comparación común (<code>==</code>) se detiene en el primer byte distinto, y la diferencia de tiempo le dice a Eva cuántos bytes de su etiqueta falsa fueron correctos. En Python se usa <code>hmac.compare_digest</code>; en otros lenguajes, la función equivalente de la biblioteca.</li><li><b>Un MAC no prueba quién fue.</b> La misma llave la tienen Alicia y Beto, así que Beto podría fabricar una etiqueta «de Alicia»: hay integridad y autenticidad entre los dos, pero no <b>no repudio</b>. Eso lo da la firma digital (<a href="09-firmas-digitales.html">capítulo 9</a>). Tampoco evita la repetición: Malorie puede reenviar un mensaje y su etiqueta, y por eso los protocolos incluyen un número de secuencia dentro del mensaje autenticado.</li></ul></div></section>
+<section><h2>Derivar claves con HKDF y estirar contraseñas con Argon2</h2><div class="prose"><p>Un protocolo como Diffie-Hellman (capítulo 6) entrega <b>un</b> secreto compartido, y hacen falta varias claves: una de cifrado en cada dirección, una de MAC, un IV. Además, ese secreto es un elemento de un grupo, no una cadena de bits uniforme. <b>HKDF</b> (<i>HMAC-based Key Derivation Function</i>, función de derivación de claves basada en HMAC; Krawczyk y Eronen, <a href="https://www.rfc-editor.org/rfc/rfc5869" target="_blank" rel="noopener">RFC 5869</a>, 2010) resuelve las dos cosas en dos pasos. <b>Extraer</b> (<i>Extract</i>) concentra la aleatoriedad en una clave uniforme <span class="math">PRK = \text{HMAC}(\text{sal}, IKM)</span>. <b>Expandir</b> (<i>Expand</i>) saca tantos bytes como haga falta: <span class="math">T(i) = \text{HMAC}(PRK, T(i-1) \,\|\, \text{info} \,\|\, i)</span>, hasta <span class="math">255 \times</span> el tamaño del hash. El campo <code>info</code> ata cada clave a su uso (por ejemplo, <code>clave-de-cifrado</code> y <code>clave-de-mac</code>), de modo que nunca se reutiliza una clave para dos cosas. TLS 1.3 (<i>Transport Layer Security</i>, seguridad de la capa de transporte; capítulo 10) construye todo su calendario de claves con HKDF.</p></div><figure class="fig fig-flujo" id="05-diagrama-6"><div class="lienzo"><svg viewBox="0 0 900 470" style="min-width:760px" role="img" aria-label="HKDF (RFC 5869), derivación de claves en dos pasos. Extraer: HMAC con la sal como llave y el material de entrada (por ejemplo el secreto compartido de Diffie-Hellman, que no es uniforme) como mensaje produce una clave pseudoaleatoria PRK. Expandir: con PRK como llave se calculan bloques T(1), T(2), T(3) con HMAC sobre el contexto info y un contador, y se concatenan para sacar tantas claves como haga falta: clave de cifrado, IV y clave de MAC." xmlns="http://www.w3.org/2000/svg"><defs><marker id="hk5-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="hk5-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="hk5-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="hk5-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">HKDF: PRIMERO CONCENTRAR LA ALEATORIEDAD, DESPUÉS ESTIRARLA EN VARIAS CLAVES</text>
+<text x="40" y="56" class="t t-xs t-b" text-anchor="start" style="fill:var(--accent)">1 · EXTRAER (Extract)</text>
+<rect x="40" y="70" width="150" height="36" rx="6" class="caja"/>
+<text x="115.0" y="92.0" class="t t-s" text-anchor="middle">sal (pública, opcional)</text>
+<rect x="40" y="126" width="150" height="44" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="115.0" y="145.0" class="t t-s" text-anchor="middle">IKM: secreto compartido</text>
+<text x="115.0" y="159.0" class="t t-s" text-anchor="middle">(g^ab de Diffie-Hellman)</text>
+<line x1="190" y1="88" x2="240" y2="106" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#hk5-m)"/>
+<line x1="190" y1="148" x2="240" y2="126" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#hk5-m)"/>
+<rect x="240" y="92" width="130" height="50" rx="6" class="caja" style="fill:var(--card);stroke:var(--muted);stroke-width:1.5"/>
+<text x="305.0" y="114.0" class="t t-s t-b" text-anchor="middle">HMAC</text>
+<text x="305.0" y="128.0" class="t t-s t-b" text-anchor="middle">clave = sal</text>
+<line x1="305" y1="142" x2="305" y2="196" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#hk5-a)"/>
+<rect x="235" y="196" width="140" height="42" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="305.0" y="214.0" class="t t-s t-b" text-anchor="middle">PRK</text>
+<text x="305.0" y="228.0" class="t t-s t-b" text-anchor="middle">(32 bytes, uniforme)</text>
+<text x="440" y="56" class="t t-xs t-b" text-anchor="start" style="fill:var(--accent)">2 · EXPANDIR (Expand)</text>
+<path d="M 375 217 H 430 V 98" style="stroke:var(--good);stroke-width:1.8;fill:none"/>
+<line x1="430" y1="98" x2="452" y2="98" style="stroke:var(--good);stroke-width:1.8" marker-end="url(#hk5-g)"/>
+<rect x="452" y="76" width="320" height="44" rx="6" class="caja" style="fill:var(--card);stroke:var(--muted);stroke-width:1.5"/>
+<text x="612.0" y="102.0" class="t t-s" text-anchor="middle">T(1) = HMAC(PRK, info + 01)</text>
+<line x1="430" y1="148" x2="452" y2="148" style="stroke:var(--good);stroke-width:1.8" marker-end="url(#hk5-g)"/>
+<rect x="452" y="126" width="320" height="44" rx="6" class="caja" style="fill:var(--card);stroke:var(--muted);stroke-width:1.5"/>
+<text x="612.0" y="152.0" class="t t-s" text-anchor="middle">T(2) = HMAC(PRK, T(1) + info + 02)</text>
+<line x1="430" y1="198" x2="452" y2="198" style="stroke:var(--good);stroke-width:1.8" marker-end="url(#hk5-g)"/>
+<rect x="452" y="176" width="320" height="44" rx="6" class="caja" style="fill:var(--card);stroke:var(--muted);stroke-width:1.5"/>
+<text x="612.0" y="202.0" class="t t-s" text-anchor="middle">T(3) = HMAC(PRK, T(2) + info + 03)</text>
+<line x1="430" y1="98" x2="430" y2="198" style="stroke:var(--good);stroke-width:1.8"/>
+<rect x="790" y="76" width="90" height="44" rx="6" class="caja"/>
+<text x="835.0" y="95.0" class="t t-s" text-anchor="middle">info</text>
+<text x="835.0" y="109.0" class="t t-s" text-anchor="middle">(contexto)</text>
+<line x1="790" y1="98" x2="772" y2="98" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#hk5-m)"/>
+<text x="450" y="274" class="t t-s t-b" text-anchor="start">OKM = T(1) + T(2) + T(3) …, cortado al largo que haga falta</text>
+<rect x="40" y="288" width="320" height="42" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="200.0" y="313.0" class="t t-s t-b" text-anchor="middle">clave de cifrado (32 bytes)</text>
+<rect x="360" y="288" width="200" height="42" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="460.0" y="313.0" class="t t-s t-b" text-anchor="middle">IV (12 bytes)</text>
+<rect x="560" y="288" width="320" height="42" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="720.0" y="313.0" class="t t-s t-b" text-anchor="middle">clave de MAC (32 bytes)</text>
+<text x="450" y="358" class="t t-s t-m" text-anchor="middle">cada pieza sale de un contexto distinto en info: nunca se reutiliza la misma clave para dos usos</text>
+<rect x="40" y="376" width="820" height="70" rx="6" class="caja"/>
+<text x="450" y="400" class="t t-s" text-anchor="middle">Nunca se usa el secreto de Diffie-Hellman directamente como llave: no es uniforme (es un elemento del grupo). HKDF lo concentra y lo reparte.</text>
+<text x="450" y="420" class="t t-s" text-anchor="middle">TLS 1.3 usa HKDF para todo su calendario de claves (capítulo 10); la RFC 5869 es de 2010 (Krawczyk y Eronen).</text>
+</svg></div><figcaption><b>HKDF.</b> Extraer: HMAC con la sal como llave y el secreto como mensaje da una clave pseudoaleatoria uniforme. Expandir: HMAC con esa clave, el contexto y un contador produce los bloques <span class="math">T(1)</span>, <span class="math">T(2)</span>, <span class="math">T(3)</span>, que se cortan en las claves necesarias.</figcaption></figure><div class="prose"><p>Distinto es el caso de las contraseñas. Una contraseña tiene muy poca entropía (el capítulo de <a href="https://aaramirez.github.io/seguridad-informatica/08-autenticacion-y-sesiones.html" target="_blank" rel="noopener">seguridad informática</a> mide cuántas caen con diccionario y reglas), y un hash rápido como SHA-256 deja a un atacante con una tarjeta gráfica probar miles de millones por segundo. La defensa es una función <b>lenta a propósito</b>, con una <b>sal</b> (<i>salt</i>) distinta por usuario (un valor al azar guardado junto al resultado, para que cada cuenta se ataque por separado). PBKDF2 (<a href="https://www.rfc-editor.org/rfc/rfc8018" target="_blank" rel="noopener">RFC 8018</a>) repite HMAC muchas veces, y bcrypt (1999) y scrypt (Percival, 2009, <a href="https://www.rfc-editor.org/rfc/rfc7914" target="_blank" rel="noopener">RFC 7914</a>) añaden un uso intensivo de memoria. <b>Argon2</b>, de Biryukov, Dinu y Khovratovich, ganó en 2015 la competencia de hashing de contraseñas (<i>Password Hashing Competition</i>) y se publicó como <a href="https://www.rfc-editor.org/rfc/rfc9106" target="_blank" rel="noopener">RFC 9106</a> en 2021. Es <b>dura en memoria</b> (<i>memory-hard</i>): obliga a usar, además de tiempo, una cantidad fija de memoria (<b>RAM</b>, <i>random-access memory</i>), y esa memoria es justo lo que encarece a las tarjetas gráficas y a los circuitos a medida. Tiene tres parámetros: memoria <span class="math">m</span>, iteraciones <span class="math">t</span> y paralelismo <span class="math">p</span>. La variante recomendada es <b>Argon2id</b>; la <a href="https://www.rfc-editor.org/rfc/rfc9106" target="_blank" rel="noopener">RFC 9106</a> sugiere, si hay poca memoria disponible, <span class="math">t = 3</span>, <span class="math">p = 4</span> y <span class="math">m = 64</span> MiB, con sal de 128 bits y salida de 256 bits. Para ver el uso de contraseñas guardadas y su protección desde el lado de quien cuida un sistema, mira <a href="https://aaramirez.github.io/proteccion-de-datos/06-contrasenas.html" target="_blank" rel="noopener">Protección de datos</a>.</p><p>HKDF no sirve para contraseñas (es rápida y no tiene costo ajustable), y Argon2 no sirve para derivar varias claves de un secreto que ya es uniforme (sería gastar memoria sin motivo). Cada una resuelve un problema distinto.</p></div><div class="practica"><div class="practica-title"><span class="tag">En la terminal</span><h3>Con OpenSSL calcula el HMAC de Alicia, deriva claves con HKDF y mide Argon2id</h3></div><p>Vas a reproducir el HMAC del capítulo, derivar dos claves distintas de un mismo secreto y comprobar cuánto cuesta una función lenta. Usa OpenSSL 3.2 o superior (el de Git for Windows, o <code>brew install openssl@3</code> en macOS; el de LibreSSL que trae macOS no tiene <code>kdf</code>; ver la nota del capítulo 3). En Windows, ejecútalo desde Git Bash, o ponle a <code>openssl</code> la ruta completa. Trabaja en <code>cripto</code>, con el <code>mensaje.txt</code> de la primera práctica:</p><div class="cmds"><div class="cmd-panel" data-so="win mac linux"><div class="cmd-l"><code>openssl dgst -sha256 -hmac "clave-de-alicia-y-beto" mensaje.txt</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>openssl kdf -keylen 32 -kdfopt digest:SHA256 -kdfopt key:secreto-compartido -kdfopt salt:sal-publica -kdfopt info:clave-de-cifrado HKDF</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>openssl kdf -keylen 32 -kdfopt digest:SHA256 -kdfopt key:secreto-compartido -kdfopt salt:sal-publica -kdfopt info:clave-de-mac HKDF</code><button type="button" class="copiar">Copiar</button></div></div></div><p>Y ahora Argon2id con los parámetros de la <a href="https://www.rfc-editor.org/rfc/rfc9106" target="_blank" rel="noopener">RFC 9106</a> (64 MiB, 3 iteraciones, 4 carriles, sal de 16 bytes), cronometrado:</p><div class="cmds"><div class="cmd-tabs" role="tablist" aria-label="Sistema operativo"><button type="button" role="tab" data-so="win">Windows</button><button type="button" role="tab" data-so="mac linux">macOS y Linux</button></div><div class="cmd-panel" role="tabpanel" data-so="win"><p class="cmd-nota">Windows (PowerShell, con openssl en el PATH)</p><div class="cmd-l"><code>Measure-Command { openssl kdf -keylen 32 -kdfopt pass:contrasena -kdfopt salt:sal-0123456789ab -kdfopt iter:3 -kdfopt memcost:65536 -kdfopt lanes:4 ARGON2ID }</code><button type="button" class="copiar">Copiar</button></div></div><div class="cmd-panel" role="tabpanel" data-so="mac linux"><p class="cmd-nota">macOS y Linux (o Git Bash en Windows)</p><div class="cmd-l"><code>time openssl kdf -keylen 32 -kdfopt pass:contrasena -kdfopt salt:sal-0123456789ab -kdfopt iter:3 -kdfopt memcost:65536 -kdfopt lanes:4 ARGON2ID</code><button type="button" class="copiar">Copiar</button></div></div></div><p><b>Qué observar:</b> el primer comando imprime</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">HMAC-SHA2-256(mensaje.txt)= 79cbcbbc8fa4a0f56bf1a547953ad5dc38bf8d34bbe3748e4bd870312b6dcdc6</span></code></pre><button type="button" class="copiar copiar-todo">Copiar</button></div><p>que es la cifra de la sección 6. Las dos claves de HKDF salen completamente distintas (<code>3A:2D:81:50:…</code> y <code>25:4C:9A:D4:…</code>) aunque el secreto y la sal son los mismos: solo cambia <code>info</code>. Argon2id imprime <code>8D:BE:DB:C8:…</code> y se toma de décimas de segundo a un segundo, según tu equipo, contra microsegundos de un SHA-256: ese costo es el que paga un atacante por cada contraseña que prueba. Cambia <code>iter</code> o <code>memcost</code> y mira cómo cambia el tiempo y toda la salida.</p></div></section>
+<section><h2>Árboles de Merkle: Git, certificados y cadenas de bloques</h2><div class="prose"><p>Con un hash se verifica un archivo. ¿Y un conjunto de un millón de archivos, del que se quiere probar que uno pertenece sin entregar los demás? Un <b>árbol de Merkle</b> (<i>Merkle tree</i>, Ralph Merkle, 1979) resuelve eso con un hash por nivel. Cada hoja es el hash de un dato, cada nodo interno es el hash de la concatenación de sus dos hijos, y la raíz resume todo el conjunto: cambiar un dato cambia su hoja, y eso cambia todos los nodos hasta la raíz.</p></div><figure class="fig fig-esquema" id="05-diagrama-7"><div class="lienzo"><svg viewBox="0 0 900 470" style="min-width:760px" role="img" aria-label="Árbol de Merkle de ocho hojas. Cada hoja es el hash de un bloque de datos D1 a D8; cada nodo interno es el hash de la concatenación de sus dos hijos; la raíz resume todo el conjunto. Para probar que D3 pertenece al árbol basta con tres hashes hermanos, H4, H12 y H5678, y la raíz: log2 de n hashes. Se usa en Git, en la transparencia de certificados y en las cadenas de bloques." xmlns="http://www.w3.org/2000/svg"><defs><marker id="mk5-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="mk5-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="mk5-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="mk5-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">ÁRBOL DE MERKLE: UNA RAÍZ RESUME N DATOS Y SE DEMUESTRA CON log₂ N HASHES</text>
+<line x1="150.0" y1="284" x2="100" y2="340" style="stroke:var(--muted);stroke-width:1.6"/>
+<line x1="150.0" y1="284" x2="200" y2="340" style="stroke:var(--muted);stroke-width:1.6"/>
+<line x1="350.0" y1="284" x2="300" y2="340" style="stroke:var(--muted);stroke-width:1.6"/>
+<line x1="350.0" y1="284" x2="400" y2="340" style="stroke:var(--muted);stroke-width:1.6"/>
+<line x1="550.0" y1="284" x2="500" y2="340" style="stroke:var(--muted);stroke-width:1.6"/>
+<line x1="550.0" y1="284" x2="600" y2="340" style="stroke:var(--muted);stroke-width:1.6"/>
+<line x1="750.0" y1="284" x2="700" y2="340" style="stroke:var(--muted);stroke-width:1.6"/>
+<line x1="750.0" y1="284" x2="800" y2="340" style="stroke:var(--muted);stroke-width:1.6"/>
+<line x1="250.0" y1="194" x2="150.0" y2="250" style="stroke:var(--muted);stroke-width:1.6"/>
+<line x1="250.0" y1="194" x2="350.0" y2="250" style="stroke:var(--muted);stroke-width:1.6"/>
+<line x1="650.0" y1="194" x2="550.0" y2="250" style="stroke:var(--muted);stroke-width:1.6"/>
+<line x1="650.0" y1="194" x2="750.0" y2="250" style="stroke:var(--muted);stroke-width:1.6"/>
+<line x1="450.0" y1="104" x2="250.0" y2="160" style="stroke:var(--muted);stroke-width:1.6"/>
+<line x1="450.0" y1="104" x2="650.0" y2="160" style="stroke:var(--muted);stroke-width:1.6"/>
+<line x1="350.0" y1="284" x2="300" y2="340" style="stroke:var(--accent);stroke-width:2.6"/>
+<line x1="250.0" y1="194" x2="350.0" y2="250" style="stroke:var(--accent);stroke-width:2.6"/>
+<line x1="450.0" y1="104" x2="250.0" y2="160" style="stroke:var(--accent);stroke-width:2.6"/>
+<rect x="410.0" y="70" width="80" height="34" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="450.0" y="91.0" class="t t-s t-b" text-anchor="middle">raíz</text>
+<rect x="215.0" y="160" width="70" height="34" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="250.0" y="181.0" class="t t-s t-b" text-anchor="middle">H₁₂₃₄</text>
+<rect x="615.0" y="160" width="70" height="34" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="650.0" y="181.0" class="t t-s t-b" text-anchor="middle">H₅₆₇₈</text>
+<rect x="115.0" y="250" width="70" height="34" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="150.0" y="271.0" class="t t-s t-b" text-anchor="middle">H₁₂</text>
+<rect x="315.0" y="250" width="70" height="34" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="350.0" y="271.0" class="t t-s t-b" text-anchor="middle">H₃₄</text>
+<rect x="515.0" y="250" width="70" height="34" rx="6" class="caja"/>
+<text x="550.0" y="271.0" class="t t-s" text-anchor="middle">H₅₆</text>
+<rect x="715.0" y="250" width="70" height="34" rx="6" class="caja"/>
+<text x="750.0" y="271.0" class="t t-s" text-anchor="middle">H₇₈</text>
+<rect x="65.0" y="340" width="70" height="34" rx="6" class="caja"/>
+<text x="100.0" y="361.0" class="t t-s" text-anchor="middle">H₁</text>
+<text x="100" y="392" class="t t-s t-m" text-anchor="middle">D₁</text>
+<rect x="165.0" y="340" width="70" height="34" rx="6" class="caja"/>
+<text x="200.0" y="361.0" class="t t-s" text-anchor="middle">H₂</text>
+<text x="200" y="392" class="t t-s t-m" text-anchor="middle">D₂</text>
+<rect x="265.0" y="340" width="70" height="34" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="300.0" y="361.0" class="t t-s t-b" text-anchor="middle">H₃</text>
+<text x="300" y="392" class="t t-s t-m" text-anchor="middle">D₃</text>
+<rect x="365.0" y="340" width="70" height="34" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="400.0" y="361.0" class="t t-s t-b" text-anchor="middle">H₄</text>
+<text x="400" y="392" class="t t-s t-m" text-anchor="middle">D₄</text>
+<rect x="465.0" y="340" width="70" height="34" rx="6" class="caja"/>
+<text x="500.0" y="361.0" class="t t-s" text-anchor="middle">H₅</text>
+<text x="500" y="392" class="t t-s t-m" text-anchor="middle">D₅</text>
+<rect x="565.0" y="340" width="70" height="34" rx="6" class="caja"/>
+<text x="600.0" y="361.0" class="t t-s" text-anchor="middle">H₆</text>
+<text x="600" y="392" class="t t-s t-m" text-anchor="middle">D₆</text>
+<rect x="665.0" y="340" width="70" height="34" rx="6" class="caja"/>
+<text x="700.0" y="361.0" class="t t-s" text-anchor="middle">H₇</text>
+<text x="700" y="392" class="t t-s t-m" text-anchor="middle">D₇</text>
+<rect x="765.0" y="340" width="70" height="34" rx="6" class="caja"/>
+<text x="800.0" y="361.0" class="t t-s" text-anchor="middle">H₈</text>
+<text x="800" y="392" class="t t-s t-m" text-anchor="middle">D₈</text>
+<text x="40" y="392" class="t t-xs t-m" text-anchor="start">datos</text>
+<rect x="40" y="408" width="820" height="50" rx="6" class="caja"/>
+<text x="450" y="428" class="t t-s" text-anchor="middle">Prueba de que D₃ está en el árbol: H₄, H₁₂ y H₅₆₇₈ (en rojo) y la raíz. Beto recalcula H₃, H₃₄, H₁₂₃₄ y la raíz y compara.</text>
+<text x="450" y="446" class="t t-s t-m" text-anchor="middle">Con N hojas, la prueba pesa log₂ N hashes: con un millón de hojas, 20. Se usa en Git, en la transparencia de certificados y en las cadenas de bloques.</text>
+</svg></div><figcaption><b>Un árbol de Merkle de ocho hojas.</b> Para probar que <span class="math">D_3</span> pertenece al conjunto basta con entregar los hashes hermanos <span class="math">H_4</span>, <span class="math">H_{12}</span> y <span class="math">H_{5678}</span>: quien verifica recalcula <span class="math">H_3</span>, <span class="math">H_{34}</span>, <span class="math">H_{1234}</span> y la raíz, y la compara con la que ya conoce. Con <span class="math">N</span> hojas, la prueba pesa <span class="math">\log_2 N</span> hashes.</figcaption></figure><div class="prose"><p>La prueba pesa <span class="math">\log_2 N</span> hashes y no <span class="math">N</span>: con un millón de hojas, 20 hashes de 32 bytes. Hay una sutileza de diseño: para que nadie presente un nodo interno como si fuera una hoja, los hashes de hojas y de nodos se calculan con prefijos distintos (<code>00</code> y <code>01</code> en la <a href="https://www.rfc-editor.org/rfc/rfc6962" target="_blank" rel="noopener">RFC 6962</a> de transparencia de certificados). Los árboles de Merkle aparecen en tres lugares que se ven mucho:</p><ul><li><b>Git</b> guarda los archivos, las carpetas y los <i>commits</i> identificados por su hash (SHA-1, con detección de colisiones, y SHA-256 en el formato nuevo); un <i>commit</i> contiene el hash de su carpeta raíz, que contiene los hashes de lo que hay dentro, y el del <i>commit</i> anterior. Cambiar cualquier archivo antiguo cambia el hash de todo lo que viene después. Es un grafo de Merkle más que un árbol binario.</li><li><b>La transparencia de certificados</b> (<i>Certificate Transparency</i>, <a href="https://www.rfc-editor.org/rfc/rfc6962" target="_blank" rel="noopener">RFC 6962</a> y <a href="https://www.rfc-editor.org/rfc/rfc9162" target="_blank" rel="noopener">RFC 9162</a>): cada autoridad de certificación publica en registros públicos de solo agregar un árbol de Merkle de los certificados que emitió, y un navegador puede pedir una prueba de inclusión de <span class="math">\log_2 N</span> hashes de que el certificado de un sitio está en el registro (capítulo 9).</li><li><b>Las cadenas de bloques</b> (<i>blockchains</i>): el encabezado de cada bloque de Bitcoin contiene la raíz de Merkle de las transacciones del bloque, y un cliente ligero verifica que una transacción está incluida con una prueba corta. El consenso entre nodos es otro tema, en <a href="https://aaramirez.github.io/sistemas-distribuidos/10-tolerancia-bizantina.html" target="_blank" rel="noopener">Sistemas distribuidos</a>.</li></ul></div><div class="ml"><b>En la práctica</b><p>Cuando un equipo necesita autenticar mensajes entre dos servicios que comparten una clave, o firmar un parámetro de una URL, la regla es corta: HMAC-SHA256 con una clave aleatoria de al menos 32 bytes, comparación en tiempo constante, y la clave guardada fuera del código (en un gestor de secretos o una variable de entorno, no en el repositorio). Nunca <code>hash(secreto + datos)</code>, ni un hash a secas para «firmar». Para contraseñas, Argon2id (o, si la plataforma no lo ofrece, PBKDF2 con muchas iteraciones) con una sal única por usuario, con el costo ajustado a unos cientos de milisegundos en el servidor. Y para derivar varias claves de un secreto compartido, HKDF con un <code>info</code> distinto por cada uso.</p></div></section>
+<section><h2>La idea clave</h2><div class="prose"><p>Un hash da una huella corta de cualquier dato, pero su seguridad es de la mitad de los bits contra colisiones (el cumpleaños), y construcciones como Merkle-Damgård filtran su estado interno y permiten la extensión de longitud. Con una clave, el estándar es HMAC, que está demostrado y resiste donde <code>hash(clave + mensaje)</code> cae. <b>Para autenticar con una clave, HMAC; para contraseñas, una función lenta con sal; nunca un hash rápido a secas.</b> El capítulo 6 resuelve el problema que dejó pendiente todo lo anterior: cómo Alicia y Beto llegan a compartir una clave sin haberse visto jamás.</p></div></section>
+<section><h2>Pruébate</h2><div class="quiz"><h3>Pruébate</h3><details><summary>¿Por qué un hash de 128 bits solo da 64 bits de seguridad contra colisiones?</summary><p>Por la paradoja del cumpleaños: con <span class="math">k</span> huellas hay del orden de <span class="math">k^2/2</span> pares, y la primera coincidencia aparece cuando <span class="math">k \approx 1{,}25\sqrt{2^{128}} = 1{,}25 \cdot 2^{64}</span>. La colisión cuesta la raíz del tamaño del espacio de salida.</p></details><details><summary>Si una función es resistente a colisiones, ¿es automáticamente resistente a la segunda preimagen? ¿Y al revés?</summary><p>Sí en ese sentido: si pudieras hallar <span class="math">m'</span> para un <span class="math">m</span> dado, tendrías una colisión. Al revés no: hallar un par cualquiera es más fácil que hallar uno para un <span class="math">m</span> fijo, y por eso la colisión cae antes.</p></details><details><summary>¿Por qué <code>SHA-256(clave + mensaje)</code> no sirve como MAC?</summary><p>Porque el hash es el estado interno completo de Merkle-Damgård, y Eva puede retomar el cálculo desde la etiqueta y agregar datos, produciendo una etiqueta válida para un mensaje más largo sin conocer la clave.</p></details><details><summary>¿Qué hace la capacidad <span class="math">c</span> de una esponja y por qué SHA-3 no sufre extensión de longitud?</summary><p>La capacidad es la parte del estado que nunca se combina con el mensaje ni se entrega como salida. Quien conoce el hash conoce solo la parte <span class="math">r</span>, y sin <span class="math">c</span> no puede continuar el cálculo.</p></details><details><summary>¿Por qué HMAC siguió siendo seguro mientras caían MD5 y SHA-1?</summary><p>Porque su seguridad depende de que la función de compresión sea pseudoaleatoria, no de que el hash resista colisiones, y las colisiones de MD5 y SHA-1 no rompían eso.</p></details><details><summary>¿Por qué no se usa HKDF para guardar contraseñas, ni Argon2 para derivar claves de un secreto de Diffie-Hellman?</summary><p>HKDF es rápida y sin costo ajustable, así que un atacante prueba miles de millones de contraseñas por segundo. Argon2 es lenta a propósito y gasta memoria: es el costo adecuado para una contraseña, y sobra para un secreto que ya es largo y uniforme.</p></details></div></section>
+<section><h2>Para investigar</h2><div class="investiga"><h3>Para investigar</h3><p class="hint">Estas preguntas no se responden en el capítulo: búscalas por tu cuenta.</p><ol><li>¿Qué es el modelo del oráculo aleatorio (<i>random oracle model</i>) y por qué algunas demostraciones de seguridad lo usan aunque ninguna función real sea un oráculo aleatorio?<small>Pista: busca «random oracle model Bellare Rogaway 1993».</small></li><li>¿Cómo logran los puntos distinguidos de van Oorschot y Wiener repartir la búsqueda de colisiones entre muchos procesadores sin guardar una tabla gigante?<small>Pista: busca «van Oorschot Wiener parallel collision search distinguished points».</small></li><li>¿Cómo se diferencian Argon2d, Argon2i y Argon2id, y contra qué ataques de canal lateral se protege cada uno?<small>Pista: busca «<a href="https://www.rfc-editor.org/rfc/rfc9106" target="_blank" rel="noopener">RFC 9106</a> Argon2d Argon2i Argon2id».</small></li><li>¿Qué es BLAKE2 o BLAKE3 y por qué son más rápidos que SHA-2 sin ser un estándar del NIST?<small>Pista: busca «BLAKE3 hash tree hashing».</small></li><li>¿Cómo funciona el modo de árbol de BLAKE3 y por qué permite calcular el hash de un archivo grande en paralelo y verificar solo un trozo?<small>Pista: busca «BLAKE3 Merkle tree parallel verified streaming».</small></li></ol></div></section>
+<section><h2>Para saber más</h2><div class="vids"><span>Para saber más</span><a class="vid" href="https://csrc.nist.gov/pubs/fips/180-4/upd1/final" target="_blank" rel="noopener">FIPS 180-4: Secure Hash Standard (SHS) <small>la especificación de SHA-1 y SHA-2, con vectores de prueba, en inglés</small></a><a class="vid" href="https://csrc.nist.gov/pubs/fips/202/final" target="_blank" rel="noopener">FIPS 202: SHA-3 Standard <small>la esponja y SHA-3, en inglés</small></a><a class="vid" href="https://www.rfc-editor.org/rfc/rfc2104" target="_blank" rel="noopener">RFC 2104: HMAC <small>la definición de HMAC, corta y legible, en inglés</small></a><a class="vid" href="https://www.rfc-editor.org/rfc/rfc5869" target="_blank" rel="noopener">RFC 5869: HKDF <small>la derivación de claves en dos pasos, con ejemplos, en inglés</small></a><a class="vid" href="https://www.rfc-editor.org/rfc/rfc9106" target="_blank" rel="noopener">RFC 9106: Argon2 <small>la función y sus parámetros recomendados, en inglés</small></a><a class="vid" href="https://shattered.io/" target="_blank" rel="noopener">SHAttered <small>la primera colisión de SHA-1, con los dos PDF y el artículo, en inglés</small></a><a class="vid" href="https://toc.cryptobook.us/" target="_blank" rel="noopener">Boneh y Shoup: A Graduate Course in Applied Cryptography <small>funciones hash, MAC y sus demostraciones, libro en línea y gratuito, en inglés</small></a></div></section>
+<label class="got"><input type="checkbox" id="got"> Lo tengo claro</label>
+<nav class="pager" id="pager" aria-label="Capítulo anterior y siguiente"></nav>
+</main>
+</div>
+<footer><span>Generado, editado y curado por <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">Alexander A. Ramírez M.</a></span><span>El contenido se comparte bajo la licencia <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es" target="_blank" rel="noopener">CC BY-SA 4.0, Atribución/Reconocimiento-CompartirIgual 4.0 Internacional</a>.</span><span>© 2002–<span data-anio>2026</span> Alexander A. Ramírez M. · <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://github.com/aaramirez" target="_blank" rel="noopener">GitHub</a></span><script>document.querySelectorAll('[data-anio]').forEach(function (e) { e.textContent = new Date().getFullYear(); });</script></footer>
+</div>
+<script src="assets/lab.js"></script>
+<script>
+(function(){
+var raiz=document.querySelector('[id="05-lab-1"]');
+function $(s){return raiz.querySelector(s);}
+/* ---- utilidades ---- */
+function hx(u){return Array.from(u,function(x){return x.toString(16).padStart(2,'0');}).join('');}
+function unhx(s){s=s.replace(/[^0-9a-fA-F]/g,'');if(s.length%2)s='0'+s;var o=new Uint8Array(s.length/2);for(var i=0;i<o.length;i++)o[i]=parseInt(s.substr(2*i,2),16);return o;}
+function utf8(s){return new TextEncoder().encode(s);}
+function xorB(a,b){var o=new Uint8Array(a.length);for(var i=0;i<a.length;i++)o[i]=a[i]^b[i%b.length];return o;}
+function cat(){var n=0,i;for(i=0;i<arguments.length;i++)n+=arguments[i].length;var o=new Uint8Array(n),k=0;for(i=0;i<arguments.length;i++){o.set(arguments[i],k);k+=arguments[i].length;}return o;}
+/* ---- AES-128 (FIPS 197) ---- */
+var SB=new Uint8Array(256),ISB=new Uint8Array(256);
+(function(){
+  var p=1,q=1,r8=function(x,n){return((x<<n)|(x>>(8-n)))&255;};
+  do{
+    p=(p^((p<<1)&255)^((p&128)?27:0))&255;
+    q^=(q<<1)&255;q^=(q<<2)&255;q^=(q<<4)&255;if(q&128)q^=9;q&=255;
+    SB[p]=(q^r8(q,1)^r8(q,2)^r8(q,3)^r8(q,4)^99)&255;
+  }while(p!==1);
+  SB[0]=99;
+  for(var i=0;i<256;i++)ISB[SB[i]]=i;
+})();
+function xt(a){return((a<<1)^((a&128)?27:0))&255;}
+function gm(a,b){var r=0;while(b){if(b&1)r^=a;a=xt(a);b>>=1;}return r;}
+function aesKey(k){
+  var w=new Uint8Array(176),rc=1,i,j,t;w.set(k);
+  for(i=16;i<176;i+=4){
+    t=[w[i-4],w[i-3],w[i-2],w[i-1]];
+    if(i%16===0){t=[SB[t[1]]^rc,SB[t[2]],SB[t[3]],SB[t[0]]];rc=xt(rc);}
+    for(j=0;j<4;j++)w[i+j]=w[i-16+j]^t[j];
+  }
+  return w;
+}
+function aesEnc(w,b){
+  var s=new Uint8Array(b),r,i,c,t;
+  for(i=0;i<16;i++)s[i]^=w[i];
+  for(r=1;r<=10;r++){
+    for(i=0;i<16;i++)s[i]=SB[s[i]];
+    t=new Uint8Array(s);
+    for(c=0;c<4;c++)for(i=0;i<4;i++)s[c*4+i]=t[((c+i)%4)*4+i];
+    if(r<10)for(c=0;c<4;c++){
+      var a0=s[c*4],a1=s[c*4+1],a2=s[c*4+2],a3=s[c*4+3];
+      s[c*4]=xt(a0)^xt(a1)^a1^a2^a3;s[c*4+1]=a0^xt(a1)^xt(a2)^a2^a3;
+      s[c*4+2]=a0^a1^xt(a2)^xt(a3)^a3;s[c*4+3]=xt(a0)^a0^a1^a2^xt(a3);
+    }
+    for(i=0;i<16;i++)s[i]^=w[r*16+i];
+  }
+  return s;
+}
+function aesDec(w,b){
+  var s=new Uint8Array(b),r,i,c,t;
+  for(i=0;i<16;i++)s[i]^=w[160+i];
+  for(r=9;r>=0;r--){
+    t=new Uint8Array(s);
+    for(c=0;c<4;c++)for(i=0;i<4;i++)s[((c+i)%4)*4+i]=t[c*4+i];
+    for(i=0;i<16;i++)s[i]=ISB[s[i]];
+    for(i=0;i<16;i++)s[i]^=w[r*16+i];
+    if(r>0)for(c=0;c<4;c++){
+      var a0=s[c*4],a1=s[c*4+1],a2=s[c*4+2],a3=s[c*4+3];
+      s[c*4]=gm(a0,14)^gm(a1,11)^gm(a2,13)^gm(a3,9);s[c*4+1]=gm(a0,9)^gm(a1,14)^gm(a2,11)^gm(a3,13);
+      s[c*4+2]=gm(a0,13)^gm(a1,9)^gm(a2,14)^gm(a3,11);s[c*4+3]=gm(a0,11)^gm(a1,13)^gm(a2,9)^gm(a3,14);
+    }
+  }
+  return s;
+}
+function modoECB(w,m){var o=new Uint8Array(m.length);for(var i=0;i<m.length;i+=16)o.set(aesEnc(w,m.subarray(i,i+16)),i);return o;}
+function modoCBC(w,iv,m){var o=new Uint8Array(m.length),p=iv,i,b;for(i=0;i<m.length;i+=16){b=aesEnc(w,xorB(m.subarray(i,i+16),p));o.set(b,i);p=b;}return o;}
+function cbcDesc(w,iv,c){var o=new Uint8Array(c.length),p=iv,i;for(i=0;i<c.length;i+=16){o.set(xorB(aesDec(w,c.subarray(i,i+16)),p),i);p=c.subarray(i,i+16);}return o;}
+function contador(iv,i){var b=new Uint8Array(iv),k=15,c=i;while(c>0&&k>=0){c+=b[k];b[k]=c&255;c=Math.floor(c/256);k--;}return b;}
+function modoCTR(w,iv,m){var o=new Uint8Array(m.length),i,k;for(i=0;i<m.length;i+=16){k=aesEnc(w,contador(iv,i/16));for(var j=0;j<16&&i+j<m.length;j++)o[i+j]=m[i+j]^k[j];}return o;}
+function pkcs7(m){var n=16-(m.length%16),o=new Uint8Array(m.length+n);o.set(m);o.fill(n,m.length);return o;}
+function relleno_ok(p){var n=p[p.length-1];if(n<1||n>16)return false;for(var i=0;i<n;i++)if(p[p.length-1-i]!==n)return false;return true;}
+
+/* ---- SHA-256 (FIPS 180-4), con estado inicial y desplazamiento de longitud para la extensión ---- */
+var K256=[],H256=[];
+(function(){
+  var pr=[],n=2,i;
+  while(pr.length<64){var ok=true;for(i=0;i<pr.length;i++)if(n%pr[i]===0){ok=false;break;}if(ok)pr.push(n);n++;}
+  for(i=0;i<64;i++){var c=Math.cbrt(pr[i]);K256.push(Math.floor((c-Math.floor(c))*4294967296)>>>0);}
+  for(i=0;i<8;i++){var s=Math.sqrt(pr[i]);H256.push(Math.floor((s-Math.floor(s))*4294967296)>>>0);}
+})();
+function rotr(x,n){return(x>>>n)|(x<<(32-n));}
+function sha256Bloque(H,b,o){
+  var W=new Array(64),i,a,t1,t2;
+  for(i=0;i<16;i++)W[i]=((b[o+4*i]<<24)|(b[o+4*i+1]<<16)|(b[o+4*i+2]<<8)|b[o+4*i+3])>>>0;
+  for(i=16;i<64;i++){
+    var s0=rotr(W[i-15],7)^rotr(W[i-15],18)^(W[i-15]>>>3),s1=rotr(W[i-2],17)^rotr(W[i-2],19)^(W[i-2]>>>10);
+    W[i]=(W[i-16]+s0+W[i-7]+s1)>>>0;
+  }
+  a=H.slice();
+  for(i=0;i<64;i++){
+    var S1=rotr(a[4],6)^rotr(a[4],11)^rotr(a[4],25),ch=(a[4]&a[5])^(~a[4]&a[6]);
+    t1=(a[7]+S1+ch+K256[i]+W[i])>>>0;
+    var S0=rotr(a[0],2)^rotr(a[0],13)^rotr(a[0],22),mj=(a[0]&a[1])^(a[0]&a[2])^(a[1]&a[2]);
+    t2=(S0+mj)>>>0;
+    a=[(t1+t2)>>>0,a[0],a[1],a[2],(a[3]+t1)>>>0,a[4],a[5],a[6]];
+  }
+  for(i=0;i<8;i++)H[i]=(H[i]+a[i])>>>0;
+}
+function sha256Relleno(n,previos){var t=n+previos,rel=(64-((t+9)%64))%64,o=new Uint8Array(1+rel+8),bits=t*8;o[0]=128;
+  var dv=new DataView(o.buffer);dv.setUint32(o.length-8,Math.floor(bits/4294967296));dv.setUint32(o.length-4,bits>>>0);return o;}
+function sha256Estado(m,H0,previos){
+  var H=H0?H0.slice():H256.slice(),p=previos||0,x=cat(m,sha256Relleno(m.length,p));
+  for(var o=0;o<x.length;o+=64)sha256Bloque(H,x,o);
+  return H;
+}
+function estadoBytes(H){var o=new Uint8Array(32),dv=new DataView(o.buffer);for(var i=0;i<8;i++)dv.setUint32(4*i,H[i]);return o;}
+function bytesEstado(b){var dv=new DataView(b.buffer,b.byteOffset,32),H=[];for(var i=0;i<8;i++)H.push(dv.getUint32(4*i));return H;}
+function sha256(m){return estadoBytes(sha256Estado(m));}
+function hmac256(k,m){
+  if(k.length>64)k=sha256(k);
+  var kk=new Uint8Array(64);kk.set(k);
+  var ip=new Uint8Array(64),op=new Uint8Array(64);
+  for(var i=0;i<64;i++){ip[i]=kk[i]^54;op[i]=kk[i]^92;}
+  return sha256(cat(op,sha256(cat(ip,m))));
+}
+
+var BLK=new Uint8Array(64);
+function huella32(s){
+  BLK.fill(0);var n=s.length;for(var i=0;i<n;i++)BLK[i]=s.charCodeAt(i);BLK[n]=128;BLK[62]=((n*8)>>8)&255;BLK[63]=(n*8)&255;
+  var H=H256.slice();sha256Bloque(H,BLK,0);return H[0];
+}
+function msg(k){return 'Paga $'+k+' a Beto';}
+var ensayo={},res={},ultima=null;
+function busca(n,t){
+  var seen=new Map(),k0=t*10000000,i=0,sh=32-n,v,prev;
+  for(;;i++){v=huella32(msg(k0+i))>>>sh;prev=seen.get(v);if(prev!==undefined)return{a:k0+prev,b:k0+i,v:v,n:i+1};seen.set(v,i);}
+}
+function fmt(x){if(x<100)return x.toFixed(1).replace('.',',').replace(',0','');return String(Math.round(x)).replace(/\B(?=(\d{3})+(?!\d))/g,'.');}
+function guarda(n,r){if(!res[n])res[n]=[];res[n].push(r.n);}
+function una(){var n=+$('#cr5l1-bits').value;ensayo[n]=ensayo[n]||0;var r=busca(n,ensayo[n]++);guarda(n,r);ultima={n:n,r:r};}
+function pinta(){
+  var n=+$('#cr5l1-bits').value;$('#cr5l1-bo').textContent=n;
+  var hexd=Math.ceil(n/4);
+  if(ultima){
+    var r=ultima.r,w=ultima.n,hv=r.v.toString(16).padStart(hexd,'0');
+    $('#cr5l1-c1').textContent='«'+msg(r.a)+'» → '+hv+' ('+w+' bits recortados)';
+    $('#cr5l1-c2').textContent='«'+msg(r.b)+'» → '+hv;
+    $('#cr5l1-c3').textContent='Colisión al intento n.º '+fmt(r.n)+'. Para '+w+' bits hay '+fmt(Math.pow(2,w))+' huellas posibles; raíz = '+fmt(Math.pow(2,w/2))+'.';
+  }
+  var t=$('#cr5l1-tbl');t.textContent='';
+  var hr=document.createElement('tr');['bits','2^n','raíz de 2^n','1,25 × raíz','medido (media)','búsquedas'].forEach(function(x){var th=document.createElement('th');th.textContent=x;hr.appendChild(th);});t.appendChild(hr);
+  var ns=Object.keys(res).map(Number).sort(function(a,b){return a-b;});
+  ns.forEach(function(k){
+    var a=res[k],m=a.reduce(function(x,y){return x+y;},0)/a.length;var tr=document.createElement('tr');if(k===n)tr.className='act';
+    [k,fmt(Math.pow(2,k)),fmt(Math.pow(2,k/2)),fmt(1.2533*Math.pow(2,k/2)),fmt(m),a.length].forEach(function(x){var td=document.createElement('td');td.textContent=x;tr.appendChild(td);});t.appendChild(tr);
+  });
+  if(!ns.length){var tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=6;td.textContent='Sin datos todavía.';tr.appendChild(td);t.appendChild(tr);}
+  grafica(ns);
+  var o=$('#cr5l1-out');o.textContent='';var sp=document.createElement('span');
+  if(!res[n])sp.textContent='Con '+n+' bits hay '+fmt(Math.pow(2,n))+' huellas posibles. Una preimagen costaría ese número de intentos; una colisión, solo unos '+fmt(1.2533*Math.pow(2,n/2))+'. Pulsa «Buscar una colisión».';
+  else{
+    var a=res[n],m=a.reduce(function(x,y){return x+y;},0)/a.length,mn=Math.min.apply(null,a),mx=Math.max.apply(null,a);
+    sp.textContent='Con '+n+' bits: '+a.length+' búsqueda'+(a.length===1?'':'s')+', media de '+fmt(m)+' intentos (mínimo '+fmt(mn)+', máximo '+fmt(mx)+'). La raíz de 2^'+n+' es '+fmt(Math.pow(2,n/2))+' y la espera típica 1,25 × raíz = '+fmt(1.2533*Math.pow(2,n/2))+'; una preimagen costaría '+fmt(Math.pow(2,n))+', unas '+fmt(Math.pow(2,n)/m)+' veces más. Con 256 bits la raíz es 2^128: ningún computador la alcanza.';
+  }
+  o.appendChild(sp);
+}
+function grafica(ns){
+  var s=$('#cr5l1-svg');s.textContent='';var NS='http://www.w3.org/2000/svg';
+  function el(n,a,txt){var e=document.createElementNS(NS,n);for(var k in a)e.setAttribute(k,a[k]);if(txt!==undefined)e.textContent=txt;s.appendChild(e);return e;}
+  var X0=44,X1=500,Y0=216,Y1=14,xs=function(n){return X0+(n-6)*(X1-X0)/(30-6);},ys=function(v){return Y0-v*(Y0-Y1)/30;};
+  for(var v=0;v<=30;v+=10){el('line',{x1:X0,x2:X1,y1:ys(v),y2:ys(v),stroke:'var(--line)'});el('text',{x:X0-6,y:ys(v)+4,'text-anchor':'end','font-size':11,fill:'var(--muted)'},'2^'+v);}
+  [8,12,16,20,24,28].forEach(function(n){el('text',{x:xs(n),y:Y0+16,'text-anchor':'middle','font-size':11,fill:'var(--muted)'},n);});
+  el('text',{x:(X0+X1)/2,y:Y0+32,'text-anchor':'middle','font-size':11,fill:'var(--muted)'},'bits del hash (n)');
+  el('line',{x1:xs(6),y1:ys(6),x2:xs(30),y2:ys(30),stroke:'var(--warm)','stroke-width':2});
+  el('line',{x1:xs(6),y1:ys(3),x2:xs(30),y2:ys(15),stroke:'var(--accent)','stroke-width':2});
+  el('text',{x:xs(7),y:ys(24),'font-size':12,fill:'var(--warm)','text-anchor':'start','font-weight':700},'rojo: una preimagen, 2^n');
+  el('text',{x:xs(15),y:ys(2.5),'font-size':12,fill:'var(--accent)','text-anchor':'start','font-weight':700},'azul: una colisión, 2^(n/2)');el('text',{x:xs(7),y:ys(21),'font-size':11,fill:'var(--good)','text-anchor':'start'},'verde: lo que midió el laboratorio');
+  ns.forEach(function(k){var a=res[k],m=a.reduce(function(x,y){return x+y;},0)/a.length;
+    el('circle',{cx:xs(k),cy:ys(Math.log2(m)),r:5,fill:'var(--good)',stroke:'var(--paper)','stroke-width':1.5}).appendChild(document.createElementNS(NS,'title')).textContent=k+' bits: media de '+fmt(m)+' intentos';});
+}
+$('#cr5l1-bits').addEventListener('change',function(){pinta();});
+$('#cr5l1-uno').addEventListener('click',function(){una();pinta();});
+$('#cr5l1-veinte').addEventListener('click',function(){for(var i=0;i<20;i++)una();pinta();});
+$('#cr5l1-rs').addEventListener('click',function(){res={};ultima=null;ensayo={};pinta();});
+pinta();
+})();
+</script>
+<script>
+(function(){
+var raiz=document.querySelector('[id="05-lab-2"]');
+function $(s){return raiz.querySelector(s);}
+/* ---- utilidades ---- */
+function hx(u){return Array.from(u,function(x){return x.toString(16).padStart(2,'0');}).join('');}
+function unhx(s){s=s.replace(/[^0-9a-fA-F]/g,'');if(s.length%2)s='0'+s;var o=new Uint8Array(s.length/2);for(var i=0;i<o.length;i++)o[i]=parseInt(s.substr(2*i,2),16);return o;}
+function utf8(s){return new TextEncoder().encode(s);}
+function xorB(a,b){var o=new Uint8Array(a.length);for(var i=0;i<a.length;i++)o[i]=a[i]^b[i%b.length];return o;}
+function cat(){var n=0,i;for(i=0;i<arguments.length;i++)n+=arguments[i].length;var o=new Uint8Array(n),k=0;for(i=0;i<arguments.length;i++){o.set(arguments[i],k);k+=arguments[i].length;}return o;}
+/* ---- AES-128 (FIPS 197) ---- */
+var SB=new Uint8Array(256),ISB=new Uint8Array(256);
+(function(){
+  var p=1,q=1,r8=function(x,n){return((x<<n)|(x>>(8-n)))&255;};
+  do{
+    p=(p^((p<<1)&255)^((p&128)?27:0))&255;
+    q^=(q<<1)&255;q^=(q<<2)&255;q^=(q<<4)&255;if(q&128)q^=9;q&=255;
+    SB[p]=(q^r8(q,1)^r8(q,2)^r8(q,3)^r8(q,4)^99)&255;
+  }while(p!==1);
+  SB[0]=99;
+  for(var i=0;i<256;i++)ISB[SB[i]]=i;
+})();
+function xt(a){return((a<<1)^((a&128)?27:0))&255;}
+function gm(a,b){var r=0;while(b){if(b&1)r^=a;a=xt(a);b>>=1;}return r;}
+function aesKey(k){
+  var w=new Uint8Array(176),rc=1,i,j,t;w.set(k);
+  for(i=16;i<176;i+=4){
+    t=[w[i-4],w[i-3],w[i-2],w[i-1]];
+    if(i%16===0){t=[SB[t[1]]^rc,SB[t[2]],SB[t[3]],SB[t[0]]];rc=xt(rc);}
+    for(j=0;j<4;j++)w[i+j]=w[i-16+j]^t[j];
+  }
+  return w;
+}
+function aesEnc(w,b){
+  var s=new Uint8Array(b),r,i,c,t;
+  for(i=0;i<16;i++)s[i]^=w[i];
+  for(r=1;r<=10;r++){
+    for(i=0;i<16;i++)s[i]=SB[s[i]];
+    t=new Uint8Array(s);
+    for(c=0;c<4;c++)for(i=0;i<4;i++)s[c*4+i]=t[((c+i)%4)*4+i];
+    if(r<10)for(c=0;c<4;c++){
+      var a0=s[c*4],a1=s[c*4+1],a2=s[c*4+2],a3=s[c*4+3];
+      s[c*4]=xt(a0)^xt(a1)^a1^a2^a3;s[c*4+1]=a0^xt(a1)^xt(a2)^a2^a3;
+      s[c*4+2]=a0^a1^xt(a2)^xt(a3)^a3;s[c*4+3]=xt(a0)^a0^a1^a2^xt(a3);
+    }
+    for(i=0;i<16;i++)s[i]^=w[r*16+i];
+  }
+  return s;
+}
+function aesDec(w,b){
+  var s=new Uint8Array(b),r,i,c,t;
+  for(i=0;i<16;i++)s[i]^=w[160+i];
+  for(r=9;r>=0;r--){
+    t=new Uint8Array(s);
+    for(c=0;c<4;c++)for(i=0;i<4;i++)s[((c+i)%4)*4+i]=t[c*4+i];
+    for(i=0;i<16;i++)s[i]=ISB[s[i]];
+    for(i=0;i<16;i++)s[i]^=w[r*16+i];
+    if(r>0)for(c=0;c<4;c++){
+      var a0=s[c*4],a1=s[c*4+1],a2=s[c*4+2],a3=s[c*4+3];
+      s[c*4]=gm(a0,14)^gm(a1,11)^gm(a2,13)^gm(a3,9);s[c*4+1]=gm(a0,9)^gm(a1,14)^gm(a2,11)^gm(a3,13);
+      s[c*4+2]=gm(a0,13)^gm(a1,9)^gm(a2,14)^gm(a3,11);s[c*4+3]=gm(a0,11)^gm(a1,13)^gm(a2,9)^gm(a3,14);
+    }
+  }
+  return s;
+}
+function modoECB(w,m){var o=new Uint8Array(m.length);for(var i=0;i<m.length;i+=16)o.set(aesEnc(w,m.subarray(i,i+16)),i);return o;}
+function modoCBC(w,iv,m){var o=new Uint8Array(m.length),p=iv,i,b;for(i=0;i<m.length;i+=16){b=aesEnc(w,xorB(m.subarray(i,i+16),p));o.set(b,i);p=b;}return o;}
+function cbcDesc(w,iv,c){var o=new Uint8Array(c.length),p=iv,i;for(i=0;i<c.length;i+=16){o.set(xorB(aesDec(w,c.subarray(i,i+16)),p),i);p=c.subarray(i,i+16);}return o;}
+function contador(iv,i){var b=new Uint8Array(iv),k=15,c=i;while(c>0&&k>=0){c+=b[k];b[k]=c&255;c=Math.floor(c/256);k--;}return b;}
+function modoCTR(w,iv,m){var o=new Uint8Array(m.length),i,k;for(i=0;i<m.length;i+=16){k=aesEnc(w,contador(iv,i/16));for(var j=0;j<16&&i+j<m.length;j++)o[i+j]=m[i+j]^k[j];}return o;}
+function pkcs7(m){var n=16-(m.length%16),o=new Uint8Array(m.length+n);o.set(m);o.fill(n,m.length);return o;}
+function relleno_ok(p){var n=p[p.length-1];if(n<1||n>16)return false;for(var i=0;i<n;i++)if(p[p.length-1-i]!==n)return false;return true;}
+
+/* ---- SHA-256 (FIPS 180-4), con estado inicial y desplazamiento de longitud para la extensión ---- */
+var K256=[],H256=[];
+(function(){
+  var pr=[],n=2,i;
+  while(pr.length<64){var ok=true;for(i=0;i<pr.length;i++)if(n%pr[i]===0){ok=false;break;}if(ok)pr.push(n);n++;}
+  for(i=0;i<64;i++){var c=Math.cbrt(pr[i]);K256.push(Math.floor((c-Math.floor(c))*4294967296)>>>0);}
+  for(i=0;i<8;i++){var s=Math.sqrt(pr[i]);H256.push(Math.floor((s-Math.floor(s))*4294967296)>>>0);}
+})();
+function rotr(x,n){return(x>>>n)|(x<<(32-n));}
+function sha256Bloque(H,b,o){
+  var W=new Array(64),i,a,t1,t2;
+  for(i=0;i<16;i++)W[i]=((b[o+4*i]<<24)|(b[o+4*i+1]<<16)|(b[o+4*i+2]<<8)|b[o+4*i+3])>>>0;
+  for(i=16;i<64;i++){
+    var s0=rotr(W[i-15],7)^rotr(W[i-15],18)^(W[i-15]>>>3),s1=rotr(W[i-2],17)^rotr(W[i-2],19)^(W[i-2]>>>10);
+    W[i]=(W[i-16]+s0+W[i-7]+s1)>>>0;
+  }
+  a=H.slice();
+  for(i=0;i<64;i++){
+    var S1=rotr(a[4],6)^rotr(a[4],11)^rotr(a[4],25),ch=(a[4]&a[5])^(~a[4]&a[6]);
+    t1=(a[7]+S1+ch+K256[i]+W[i])>>>0;
+    var S0=rotr(a[0],2)^rotr(a[0],13)^rotr(a[0],22),mj=(a[0]&a[1])^(a[0]&a[2])^(a[1]&a[2]);
+    t2=(S0+mj)>>>0;
+    a=[(t1+t2)>>>0,a[0],a[1],a[2],(a[3]+t1)>>>0,a[4],a[5],a[6]];
+  }
+  for(i=0;i<8;i++)H[i]=(H[i]+a[i])>>>0;
+}
+function sha256Relleno(n,previos){var t=n+previos,rel=(64-((t+9)%64))%64,o=new Uint8Array(1+rel+8),bits=t*8;o[0]=128;
+  var dv=new DataView(o.buffer);dv.setUint32(o.length-8,Math.floor(bits/4294967296));dv.setUint32(o.length-4,bits>>>0);return o;}
+function sha256Estado(m,H0,previos){
+  var H=H0?H0.slice():H256.slice(),p=previos||0,x=cat(m,sha256Relleno(m.length,p));
+  for(var o=0;o<x.length;o+=64)sha256Bloque(H,x,o);
+  return H;
+}
+function estadoBytes(H){var o=new Uint8Array(32),dv=new DataView(o.buffer);for(var i=0;i<8;i++)dv.setUint32(4*i,H[i]);return o;}
+function bytesEstado(b){var dv=new DataView(b.buffer,b.byteOffset,32),H=[];for(var i=0;i<8;i++)H.push(dv.getUint32(4*i));return H;}
+function sha256(m){return estadoBytes(sha256Estado(m));}
+function hmac256(k,m){
+  if(k.length>64)k=sha256(k);
+  var kk=new Uint8Array(64);kk.set(k);
+  var ip=new Uint8Array(64),op=new Uint8Array(64);
+  for(var i=0;i<64;i++){ip[i]=kk[i]^54;op[i]=kk[i]^92;}
+  return sha256(cat(op,sha256(cat(ip,m))));
+}
+
+var KEY=utf8('clave-de-alicia-y-beto'),M=utf8('Paga $100 a Beto');
+var modo='naive';
+function etiqueta(clave,m){return modo==='naive'?sha256(cat(clave,m)):hmac256(clave,m);}
+function esc(u){var s='';for(var i=0;i<u.length;i++){var b=u[i];s+=(b>=32&&b<127)?String.fromCharCode(b):'·';}return s;}
+function forja(L,ext,tag){
+  var glue=sha256Relleno(L+M.length,0),e=utf8(ext);
+  var msg=cat(M,glue,e);
+  var prev=L+M.length+glue.length;
+  var t=estadoBytes(sha256Estado(e,bytesEstado(tag),prev));
+  return{glue:glue,e:e,msg:msg,tag:t};
+}
+function igual(a,b){return hx(a)===hx(b);}
+function span(cl,txt){var s=document.createElement('span');s.className=cl;s.textContent=txt;return s;}
+function pinta(){
+  var L=+$('#cr5l2-len').value,ext=$('#cr5l2-ext').value;$('#cr5l2-lo').textContent=L;
+  var tag=etiqueta(KEY,M);
+  ['naive','hmac'].forEach(function(m){var b=$('#cr5l2-m-'+m);b.setAttribute('aria-pressed',m===modo?'true':'false');b.classList.toggle('primary',m===modo);});
+  $('#cr5l2-tag').textContent='etiqueta: '+hx(tag);
+  var f=forja(L,ext,tag);
+  var fm=$('#cr5l2-fm');fm.textContent='mensaje falsificado: ';
+  fm.appendChild(span('cr5l2-a','Paga $100 a Beto'));
+  var g=f.glue,gt='\\x80'+(g.length>10?'\\x00 ×'+(g.length-9):'')+' + longitud 0x'+hx(g.subarray(g.length-8)).replace(/^(00)+/,'');
+  fm.appendChild(span('cr5l2-g',' ['+gt+'] '));
+  fm.appendChild(span('cr5l2-e',ext));
+  $('#cr5l2-fh').textContent='relleno que Eva calcula para '+L+' + 16 = '+(L+16)+' bytes ('+g.length+' bytes): '+hx(g.subarray(0,Math.min(g.length,12)))+(g.length>12?'…':'')+' … '+hx(g.subarray(g.length-4));
+  $('#cr5l2-ft').textContent='etiqueta que Eva calcula: '+hx(f.tag);
+  var real=etiqueta(KEY,f.msg);
+  $('#cr5l2-bt').textContent='etiqueta que Beto calcula con la clave: '+hx(real);
+  var ok=igual(real,f.tag),v=$('#cr5l2-ver');
+  v.className='cr5l2-v '+(ok?'ok':'no');
+  v.textContent=ok?'Beto: etiqueta válida. Acepta «'+esc(f.msg)+'» como si Alicia lo hubiera autenticado.':'Beto: etiqueta inválida. Rechaza el mensaje.';
+  var o=$('#cr5l2-out');o.textContent='';var sp=document.createElement('span');
+  if(modo==='hmac')sp.textContent='Con HMAC, ninguna longitud funciona: la etiqueta no es el estado interno de un hash que continúa sobre el mensaje, sino un segundo hash de la clave externa con el resultado del primero. Prueba cualquier valor del deslizador o el botón de todas las longitudes.';
+  else if(ok)sp.textContent='Con la longitud '+L+' Eva acierta: Beto acepta un mensaje con un monto que Alicia nunca autenticó, y la clave sigue sin salir a la luz. La longitud de la clave no es secreta: basta probar de 1 a 64 hasta que Beto acepte. Cambiar a HMAC cierra este camino.';
+  else sp.textContent='Con la longitud supuesta '+L+' el relleno no coincide con el que el hash aplicó de verdad a clave + mensaje, y Beto rechaza. Mueve el deslizador hasta que acepte, o pulsa «Probar todas las longitudes».';
+  o.appendChild(sp);
+}
+$('#cr5l2-len').addEventListener('input',pinta);$('#cr5l2-ext').addEventListener('input',pinta);
+$('#cr5l2-m-naive').addEventListener('click',function(){modo='naive';pinta();});
+$('#cr5l2-m-hmac').addEventListener('click',function(){modo='hmac';pinta();});
+$('#cr5l2-todas').addEventListener('click',function(){
+  var ext=$('#cr5l2-ext').value,tag=etiqueta(KEY,M),ac=[];
+  for(var L=1;L<=64;L++){var f=forja(L,ext,tag);if(igual(etiqueta(KEY,f.msg),f.tag))ac.push(L);}
+  if(ac.length){$('#cr5l2-len').value=ac[0];pinta();}
+  else{pinta();var o=$('#cr5l2-out');o.textContent='';var sp=document.createElement('span');sp.textContent='Eva probó las 64 longitudes y Beto rechazó todas: con HMAC no hay longitud que sirva.';o.appendChild(sp);}
+});
+pinta();
+})();
+</script>
+</body>
+</html>

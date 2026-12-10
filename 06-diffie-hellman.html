@@ -1,0 +1,813 @@
+<!doctype html>
+<html lang="es">
+<head>
+<!-- Google Tag Manager -->
+<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','GTM-KX76XF8R');</script>
+<!-- End Google Tag Manager -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Diffie-Hellman · Criptografía · Criptografía</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Las primitivas criptográficas, su matemática y sus protocolos: seguridad demostrable, AES y sus modos, funciones hash y MAC, Diffie-Hellman, RSA, curvas elípticas, firmas, TLS 1.3, pruebas de conocimiento cero y criptografía poscuántica.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400;1,8..60,600&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.css" integrity="sha384-nB0miv6/jRmo5UMMR1wu3Gz6NLsoTkbqJghGIsx//Rlm+ZU03BU6SQNC66uf4l5+" crossorigin="anonymous" referrerpolicy="no-referrer">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.js" integrity="sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-KX76XF8R"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->
+<div class="wrap" data-page="diffie-hellman">
+<header class="topbar"><a class="brand" href="index.html"><b>Criptografía</b></a><span class="eyebrow">Curso visual e interactivo · Computación</span><a class="al-sitio" href="https://aaramirez.github.io/">← Todos los cursos</a></header>
+<div class="layout">
+<nav class="toc" id="toc" aria-label="Ruta de aprendizaje"></nav>
+<main>
+<header class="page-head"><span class="num">CAPÍTULO 06 DE 12</span><h1>Intercambio de claves: Diffie-Hellman y el logaritmo discreto</h1><p class="lede">Alicia y Beto ya saben cifrar con AES y autenticar con HMAC, pero ambos necesitan la misma clave y nunca se han visto. En 1976 se descubrió que no hace falta: dos personas pueden acordar un secreto gritando por un canal que Eva escucha entero. Este capítulo arma ese protocolo con un grupo pequeño que se ve a ojo, mide qué tan difícil es el problema que lo sostiene, rompe la versión sin autenticar con Malorie en el medio y termina con el ataque Logjam, que en 2015 aprovechó grupos demasiado chicos.</p></header>
+<p class="aviso-curado" role="note">El material de Computación está en proceso de curado: puede tener errores.</p>
+<section><h2>El problema de distribuir claves y la idea de 1976</h2><div class="prose"><p>Con un cifrado simétrico, Alicia y Beto necesitan la <b>misma clave</b>, y alguien tiene que entregársela. Antes de 1976 eso se hacía con una valija diplomática, un mensajero o un libro de claves. El problema crece muy rápido: si <span class="math">n</span> personas quieren poder hablar en privado de a pares, hacen falta <span class="math">n(n-1)/2</span> claves, unas 500.000 para mil personas y unos 450 millones para treinta mil. Y cada clave tiene que viajar, o haberse acordado, en un encuentro previo. Internet no tiene encuentros previos: tu navegador nunca había visto a ese servidor.</p></div><div class="analogia"><b>Imagínalo así</b><p>Es como querer mezclar con alguien un color de pintura secreto usando solo un cubo de pintura amarilla que ve todo el mundo. Cada uno agrega en privado una pizca de su color a la pintura común y pasa el cubo; después cada uno agrega su color a la mezcla del otro. Los dos terminan con la misma mezcla de tres colores, y quien miró solo vio dos mezclas parciales, de las que no se puede sacar el color agregado. Mezclar es fácil; separar, imposible.</p></div><div class="prose"><p>Ralph Merkle propuso en 1974 (publicó en 1978) los <b>rompecabezas</b> (<i>Merkle's puzzles</i>): Alicia manda a Beto un millón de acertijos cifrados con claves débiles; Beto resuelve uno al azar, que contiene un identificador y una clave, y responde el identificador. Eva, que escucha, tendría que resolverlos todos. El esfuerzo de Eva es el cuadrado del de ellos: <span class="math">N</span> contra <span class="math">N^2</span>. Funciona, pero con esa ventaja cuadrática, que es poca. Whitfield Diffie y Martin Hellman, en «New Directions in Cryptography» (1976), cambiaron la idea: en vez de un acertijo, una <b>función fácil de calcular y casi imposible de invertir</b>, la exponenciación modular. Con ella, la ventaja es exponencial. (El <b>GCHQ</b> británico (<i>Government Communications Headquarters</i>, cuartel general de comunicaciones del gobierno) había descubierto lo mismo antes, con James Ellis, Clifford Cocks y Malcolm Williamson, pero fue secreto hasta 1997.)</p></div><figure class="fig fig-flujo" id="06-diagrama-1"><div class="lienzo"><svg viewBox="0 0 900 430" style="min-width:760px" role="img" aria-label="Analogía de las pinturas para Diffie-Hellman. Alicia y Beto acuerdan en público un color de partida, el amarillo. Cada uno elige en secreto un color propio y lo mezcla con el amarillo: Alicia obtiene una mezcla y Beto otra, y las intercambian a la vista de todos, incluida Eva. Cada uno agrega su color secreto a la mezcla que recibió: los dos llegan al mismo color final, que Eva no puede obtener porque separar colores de una mezcla es inviable." xmlns="http://www.w3.org/2000/svg"><defs><marker id="pi6-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="pi6-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="pi6-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="pi6-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">EL INTERCAMBIO CON PINTURAS: MEZCLAR ES FÁCIL, SEPARAR ES IMPOSIBLE</text>
+<rect x="350" y="44" width="200" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="450.0" y="68.0" class="t t-s t-b" text-anchor="middle">amarillo común (público)</text>
+<rect x="60" y="110" width="200" height="40" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="160.0" y="134.0" class="t t-s t-b" text-anchor="middle">Alicia: color secreto rojo</text>
+<rect x="640" y="110" width="200" height="40" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="740.0" y="134.0" class="t t-s t-b" text-anchor="middle">Beto: color secreto azul</text>
+<line x1="260" y1="130" x2="330" y2="176" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#pi6-a)"/>
+<line x1="640" y1="130" x2="570" y2="176" style="stroke:var(--good);stroke-width:1.8" marker-end="url(#pi6-g)"/>
+<rect x="150" y="176" width="230" height="40" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="265.0" y="200.0" class="t t-s" text-anchor="middle">amarillo + rojo = naranja</text>
+<rect x="520" y="176" width="230" height="40" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="635.0" y="200.0" class="t t-s" text-anchor="middle">amarillo + azul = verde</text>
+<rect x="350" y="236" width="200" height="40" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="450.0" y="260.0" class="t t-s t-b" text-anchor="middle">Eva ve naranja y verde</text>
+<line x1="380" y1="196" x2="520" y2="196" style="stroke:var(--muted);stroke-width:1.8" marker-end="url(#pi6-m)" marker-start="url(#pi6-m)"/>
+<text x="450" y="190" class="t t-xs t-m" text-anchor="middle">se intercambian</text>
+<line x1="265" y1="216" x2="265" y2="296" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#pi6-a)"/>
+<line x1="635" y1="216" x2="635" y2="296" style="stroke:var(--good);stroke-width:1.8" marker-end="url(#pi6-g)"/>
+<rect x="130" y="296" width="270" height="44" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="265.0" y="322.0" class="t t-s" text-anchor="middle">verde de Beto + su rojo secreto</text>
+<rect x="500" y="296" width="270" height="44" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="635.0" y="322.0" class="t t-s" text-anchor="middle">naranja de Alicia + su azul secreto</text>
+<line x1="400" y1="318" x2="500" y2="318" style="stroke:var(--muted);stroke-width:1.8" stroke-dasharray="5 4" marker-end="url(#pi6-m)"/>
+<text x="450" y="310" class="t t-xs t-m" text-anchor="middle">mismo color</text>
+<rect x="40" y="362" width="820" height="50" rx="6" class="caja"/>
+<text x="450" y="384" class="t t-s" text-anchor="middle">Los dos terminan con amarillo + rojo + azul. Eva tiene el amarillo y las dos mezclas, pero no puede separar un color de una mezcla.</text>
+<text x="450" y="402" class="t t-s t-m" text-anchor="middle">En números: mezclar es elevar g a una potencia; separar es el logaritmo discreto.</text>
+</svg></div><figcaption><b>La analogía de las pinturas.</b> El amarillo es público; cada uno agrega su color secreto y manda la mezcla; al agregar su color a la mezcla del otro, los dos llegan al mismo color. Eva ve el amarillo y las dos mezclas parciales, pero no puede separar un color de una mezcla. En números, mezclar es elevar a una potencia, y separar es el logaritmo discreto.</figcaption></figure><div class="lab" id="06-lab-1"><div class="lab-title"><span class="tag">Laboratorio</span><h3>Diffie-Hellman con mezclas de colores y después con números: mira qué ve Eva en cada paso</h3></div><p class="hint">El laboratorio tiene dos paneles. En el primero, Alicia y Beto eligen un color secreto, lo mezclan con el amarillo común e intercambian la mezcla: mira que los dos terminan con el mismo color final y que Eva, con todo lo público, no lo alcanza. En el segundo, el mismo protocolo con números: <span class="math">p = 23</span> y <span class="math">g = 5</span> públicos, y los secretos <span class="math">a</span> y <span class="math">b</span> que tú eliges (por defecto <span class="math">a = 6</span> y <span class="math">b = 15</span>: <span class="math">A = 8</span>, <span class="math">B = 19</span> y <span class="math">s = 2</span>). Eva prueba exponentes <span class="math">g^1, g^2, g^3\ldots</span> hasta dar con <span class="math">A</span>; cambia al grupo de 2039 y mira cuántos pasos necesita.</p><style>
+[id="06-lab-1"] .cr6l1-caja{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px;min-width:0;margin-top:12px}
+[id="06-lab-1"] .cr6l1-rot{font:700 .7rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin:0 0 6px}
+[id="06-lab-1"] .cr6l1-fila{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch}
+[id="06-lab-1"] .cr6l1-col{flex:1 1 150px;min-width:0;border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--paper)}
+[id="06-lab-1"] .cr6l1-col h4{font:700 .72rem var(--f-display);margin:0 0 6px;letter-spacing:.06em;text-transform:uppercase}
+[id="06-lab-1"] .cr6l1-col.al h4{color:var(--accent)}
+[id="06-lab-1"] .cr6l1-col.be h4{color:var(--good)}
+[id="06-lab-1"] .cr6l1-col.ev h4{color:var(--warm)}
+[id="06-lab-1"] .cr6l1-sw{display:flex;align-items:center;gap:8px;margin:4px 0;font:500 .78rem var(--f-display)}
+[id="06-lab-1"] .cr6l1-sw i{display:block;width:34px;height:22px;border-radius:5px;border:1px solid var(--line);flex:none}
+[id="06-lab-1"] .cr6l1-sw.sec i{outline:2px solid var(--accent);outline-offset:1px}
+[id="06-lab-1"] .cr6l1-dat{font:500 .8rem var(--f-mono);margin:3px 0;overflow-wrap:anywhere}
+[id="06-lab-1"] .cr6l1-in{font:500 .85rem var(--f-mono);box-sizing:border-box;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink);width:100%}
+[id="06-lab-1"] .cr6l1-pot{font:500 .72rem var(--f-mono);color:var(--muted);overflow-wrap:anywhere;margin:6px 0 0}
+</style>
+<div class="cr6l1-caja"><span class="cr6l1-rot">Primera parte: la analogía de la pintura</span>
+  <div class="opciones">
+    <label>Color secreto de Alicia
+      <select id="cr6l1-ca"><option value="0" selected>Azul</option><option value="1">Rojo</option><option value="2">Verde</option><option value="3">Morado</option></select></label>
+    <label>Color secreto de Beto
+      <select id="cr6l1-cb"><option value="0">Azul</option><option value="1" selected>Rojo</option><option value="2">Verde</option><option value="3">Morado</option></select></label>
+  </div>
+  <div class="cr6l1-fila">
+    <div class="cr6l1-col al"><h4>Alicia</h4><div class="cr6l1-sw sec"><i id="cr6l1-sa1"></i>su color secreto</div><div class="cr6l1-sw"><i id="cr6l1-sa2"></i>su mezcla pública (amarillo + secreto)</div><div class="cr6l1-sw"><i id="cr6l1-sa3"></i>lo que recibe de Beto + su secreto</div></div>
+    <div class="cr6l1-col ev"><h4>Eva (ve todo lo público)</h4><div class="cr6l1-sw"><i id="cr6l1-se0"></i>amarillo común</div><div class="cr6l1-sw"><i id="cr6l1-se1"></i>mezcla de Alicia</div><div class="cr6l1-sw"><i id="cr6l1-se2"></i>mezcla de Beto</div><div class="cr6l1-sw"><i id="cr6l1-se3"></i>lo que obtiene al juntar las dos mezclas</div></div>
+    <div class="cr6l1-col be"><h4>Beto</h4><div class="cr6l1-sw sec"><i id="cr6l1-sb1"></i>su color secreto</div><div class="cr6l1-sw"><i id="cr6l1-sb2"></i>su mezcla pública (amarillo + secreto)</div><div class="cr6l1-sw"><i id="cr6l1-sb3"></i>lo que recibe de Alicia + su secreto</div></div>
+  </div>
+  <div class="readout texto" id="cr6l1-out1" aria-live="polite"><span>Cargando…</span></div>
+</div>
+<div class="cr6l1-caja"><span class="cr6l1-rot">Segunda parte: lo mismo con números, módulo p</span>
+  <div class="opciones">
+    <label>Grupo (p y g públicos)
+      <select id="cr6l1-grp"><option value="23,5" selected>p = 23, g = 5 (de juguete)</option><option value="2039,7">p = 2039, g = 7 (mediano)</option><option value="3221226167,5">p = 3221226167, g = 5 (32 bits)</option></select></label>
+    <label>Secreto de Alicia, a
+      <input class="cr6l1-in" type="number" id="cr6l1-a" min="1" value="6"></label>
+    <label>Secreto de Beto, b
+      <input class="cr6l1-in" type="number" id="cr6l1-b" min="1" value="15"></label>
+  </div>
+  <div class="btns" role="group" aria-label="Acciones">
+    <button type="button" class="primary" id="cr6l1-eva">Eva prueba exponentes: g¹, g², g³…</button>
+    <button type="button" id="cr6l1-rs">Reiniciar</button>
+  </div>
+  <div class="cr6l1-fila">
+    <div class="cr6l1-col al"><h4>Alicia</h4><p class="cr6l1-dat" id="cr6l1-na1"></p><p class="cr6l1-dat" id="cr6l1-na2"></p></div>
+    <div class="cr6l1-col ev"><h4>Eva (lo que ve)</h4><p class="cr6l1-dat" id="cr6l1-ne1"></p><p class="cr6l1-dat" id="cr6l1-ne2"></p></div>
+    <div class="cr6l1-col be"><h4>Beto</h4><p class="cr6l1-dat" id="cr6l1-nb1"></p><p class="cr6l1-dat" id="cr6l1-nb2"></p></div>
+  </div>
+  <p class="cr6l1-pot" id="cr6l1-pot"></p>
+  <div class="readout texto" id="cr6l1-out2" aria-live="polite"><span>Cargando…</span></div>
+</div>
+<p class="hint">Con pintura, mezclar es fácil y separar es imposible (la analogía se rompe en que aquí las mezclas se pueden promediar: es solo un dibujo). Con números, elevar <i>g</i> a la <i>a</i> módulo <i>p</i> es rápido y recuperar <i>a</i> desde <i>g<sup>a</sup></i> es el problema del logaritmo discreto. Los números del grupo de 32 bits se calculan con BigInt. Con <i>p</i> = 23, <i>g</i> = 5, <i>a</i> = 6 y <i>b</i> = 15 sale <i>A</i> = 8, <i>B</i> = 19 y el secreto 2; con <i>p</i> = 2039, <i>g</i> = 7, <i>a</i> = 1234 y <i>b</i> = 567 sale <i>A</i> = 24, <i>B</i> = 302 y el secreto 938.</p></div></section>
+<section><h2>Grupos, generadores y el grupo multiplicativo módulo p</h2><div class="prose"><p>Hace falta la estructura precisa. Un <b>grupo</b> (<i>group</i>) es un conjunto con una operación que se puede combinar y deshacer: asociativa, con elemento neutro y con inverso para cada elemento. Los enteros <span class="math">\{1, 2, \ldots, p-1\}</span> con la multiplicación módulo un primo <span class="math">p</span> forman un grupo, <span class="math">\mathbb{Z}_p^*</span>, de <span class="math">p - 1</span> elementos (las congruencias, los inversos y el teorema de Fermat están en <a href="https://aaramirez.github.io/matematicas-discretas/13-congruencias.html" target="_blank" rel="noopener">Matemáticas discretas</a>). El <b>orden</b> de un elemento <span class="math">g</span> es el menor <span class="math">k &gt; 0</span> con <span class="math">g^k \equiv 1 \pmod p</span>, y <span class="math">g</span> es un <b>generador</b> (<i>generator</i>) si su orden es <span class="math">p - 1</span>: sus potencias recorren todo el grupo. Esos grupos se llaman <b>cíclicos</b>.</p><p>Ejemplo: <span class="math">p = 23</span>. El grupo tiene 22 elementos, y <span class="math">g = 5</span> es un generador. Sus potencias son</p><div class="math-display">5,\ 2,\ 10,\ 4,\ 20,\ 8,\ 17,\ 16,\ 11,\ 9,\ 22,\ 18,\ 21,\ 13,\ 19,\ 3,\ 15,\ 6,\ 7,\ 12,\ 14,\ 1,</div><p>y después empiezan otra vez. Si el elemento no fuera generador, por ejemplo <span class="math">g = 2</span> en <span class="math">\mathbb{Z}_{23}^*</span> (de orden 11), solo recorrería la mitad de los elementos, y el secreto saldría de un conjunto más chico: una pista para Eva.</p></div><figure class="fig fig-esquema" id="06-diagrama-3"><div class="lienzo"><svg viewBox="0 0 900 480" style="min-width:760px" role="img" aria-label="El grupo multiplicativo de los enteros módulo 23 tiene 22 elementos y 5 es un generador: las potencias de 5 recorren todos. Las potencias de 5, desde 5 elevado a 1 hasta 5 elevado a 22, son 5, 2, 10, 4, 20, 8, 17, 16, 11, 9, 22, 18, 21, 13, 19, 3, 15, 6, 7, 12, 14, 1, y luego vuelven a empezar. En ese recorrido, 5 elevado a 6 es 8, que es la clave pública de Alicia, y 5 elevado a 15 es 19, la de Beto. El exponente 6 por 15 igual a 90, módulo 22, es 2: la potencia 5 elevada a 2 es 2, el secreto compartido." xmlns="http://www.w3.org/2000/svg"><defs><marker id="gr6-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="gr6-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="gr6-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="gr6-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">EL GRUPO DE LAS POTENCIAS DE 5 MÓDULO 23: UN CICLO DE 22 ELEMENTOS</text>
+<line x1="300.0" y1="80.0" x2="347.89453466304303" y2="86.88619448553544" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="347.89453466304303" y1="86.88619448553544" x2="391.9089389674516" y2="106.98689941869921" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="391.9089389674516" y1="106.98689941869921" x2="428.47742764022394" y2="138.67367522930152" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="428.47742764022394" y1="138.67367522930152" x2="454.6374392102681" y2="179.37944778967932" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="454.6374392102681" y1="179.37944778967932" x2="468.2696451197586" y2="225.80647749354154" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="468.2696451197586" y1="225.80647749354154" x2="468.2696451197586" y2="274.19352250645846" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="468.2696451197586" y1="274.19352250645846" x2="454.6374392102681" y2="320.6205522103207" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="454.6374392102681" y1="320.6205522103207" x2="428.47742764022394" y2="361.3263247706985" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="428.47742764022394" y1="361.3263247706985" x2="391.9089389674516" y2="393.0131005813008" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="391.9089389674516" y1="393.0131005813008" x2="347.89453466304303" y2="413.11380551446456" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="347.89453466304303" y1="413.11380551446456" x2="300.0000000000001" y2="420.0" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="300.0000000000001" y1="420.0" x2="252.105465336957" y2="413.11380551446456" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="252.105465336957" y1="413.11380551446456" x2="208.0910610325484" y2="393.0131005813008" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="208.0910610325484" y1="393.0131005813008" x2="171.52257235977612" y2="361.3263247706985" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="171.52257235977612" y1="361.3263247706985" x2="145.36256078973193" y2="320.6205522103208" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="145.36256078973193" y1="320.6205522103208" x2="131.73035488024144" y2="274.19352250645846" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="131.73035488024144" y1="274.19352250645846" x2="131.73035488024144" y2="225.80647749354156" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="131.73035488024144" y1="225.80647749354156" x2="145.36256078973184" y2="179.37944778967938" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="145.36256078973184" y1="179.37944778967938" x2="171.522572359776" y2="138.6736752293016" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="171.522572359776" y1="138.6736752293016" x2="208.09106103254845" y2="106.98689941869918" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="208.09106103254845" y1="106.98689941869918" x2="252.10546533695694" y2="86.88619448553544" style="stroke:var(--muted);stroke-width:1.2"/>
+<line x1="252.10546533695694" y1="86.88619448553544" x2="300.0" y2="80.0" style="stroke:var(--muted);stroke-width:1.2"/>
+<circle cx="300.0" cy="80.0" r="15" class="caja"/>
+<text x="300.0" y="84.0" class="t t-xs" text-anchor="middle">5</text>
+<text x="300.0" y="50.0" class="t t-xs t-m" text-anchor="middle">k=1</text>
+<circle cx="347.89453466304303" cy="86.88619448553544" r="15" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="347.89453466304303" y="90.88619448553544" class="t t-xs t-b" text-anchor="middle">2</text>
+<text x="357.4734415956517" y="58.263433382642546" class="t t-xs t-m" text-anchor="middle">k=2</text>
+<circle cx="391.9089389674516" cy="106.98689941869921" r="15" class="caja"/>
+<text x="391.9089389674516" y="110.98689941869921" class="t t-xs" text-anchor="middle">10</text>
+<text x="410.29072676094194" y="82.38427930243907" class="t t-xs t-m" text-anchor="middle">k=3</text>
+<circle cx="428.47742764022394" cy="138.67367522930152" r="15" class="caja"/>
+<text x="428.47742764022394" y="142.67367522930152" class="t t-xs" text-anchor="middle">4</text>
+<text x="454.1729131682687" y="120.40841027516183" class="t t-xs t-m" text-anchor="middle">k=4</text>
+<circle cx="454.6374392102681" cy="179.37944778967932" r="15" class="caja"/>
+<text x="454.6374392102681" y="183.37944778967932" class="t t-xs" text-anchor="middle">20</text>
+<text x="485.56492705232176" y="169.25533734761518" class="t t-xs t-m" text-anchor="middle">k=5</text>
+<circle cx="468.2696451197586" cy="225.80647749354154" r="15" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="468.2696451197586" y="229.80647749354154" class="t t-xs t-b" text-anchor="middle">8</text>
+<text x="501.9235741437103" y="224.96777299224985" class="t t-xs t-m" text-anchor="middle">k=6</text>
+<circle cx="468.2696451197586" cy="274.19352250645846" r="15" class="caja"/>
+<text x="468.2696451197586" y="278.19352250645846" class="t t-xs" text-anchor="middle">17</text>
+<text x="501.9235741437103" y="283.0322270077502" class="t t-xs t-m" text-anchor="middle">k=7</text>
+<circle cx="454.6374392102681" cy="320.6205522103207" r="15" class="caja"/>
+<text x="454.6374392102681" y="324.6205522103207" class="t t-xs" text-anchor="middle">16</text>
+<text x="485.56492705232176" y="338.7446626523848" class="t t-xs t-m" text-anchor="middle">k=8</text>
+<circle cx="428.47742764022394" cy="361.3263247706985" r="15" class="caja"/>
+<text x="428.47742764022394" y="365.3263247706985" class="t t-xs" text-anchor="middle">11</text>
+<text x="454.1729131682687" y="387.5915897248382" class="t t-xs t-m" text-anchor="middle">k=9</text>
+<circle cx="391.9089389674516" cy="393.0131005813008" r="15" class="caja"/>
+<text x="391.9089389674516" y="397.0131005813008" class="t t-xs" text-anchor="middle">9</text>
+<text x="410.29072676094194" y="425.61572069756096" class="t t-xs t-m" text-anchor="middle">k=10</text>
+<circle cx="347.89453466304303" cy="413.11380551446456" r="15" class="caja"/>
+<text x="347.89453466304303" y="417.11380551446456" class="t t-xs" text-anchor="middle">22</text>
+<text x="357.47344159565165" y="449.7365666173574" class="t t-xs t-m" text-anchor="middle">k=11</text>
+<circle cx="300.0000000000001" cy="420.0" r="15" class="caja"/>
+<text x="300.0000000000001" y="424.0" class="t t-xs" text-anchor="middle">18</text>
+<text x="300.0000000000001" y="458.0" class="t t-xs t-m" text-anchor="middle">k=12</text>
+<circle cx="252.105465336957" cy="413.11380551446456" r="15" class="caja"/>
+<text x="252.105465336957" y="417.11380551446456" class="t t-xs" text-anchor="middle">21</text>
+<text x="242.5265584043484" y="449.7365666173575" class="t t-xs t-m" text-anchor="middle">k=13</text>
+<circle cx="208.0910610325484" cy="393.0131005813008" r="15" class="caja"/>
+<text x="208.0910610325484" y="397.0131005813008" class="t t-xs" text-anchor="middle">13</text>
+<text x="189.7092732390581" y="425.61572069756096" class="t t-xs t-m" text-anchor="middle">k=14</text>
+<circle cx="171.52257235977612" cy="361.3263247706985" r="15" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="171.52257235977612" y="365.3263247706985" class="t t-xs t-b" text-anchor="middle">19</text>
+<text x="145.82708683173132" y="387.5915897248382" class="t t-xs t-m" text-anchor="middle">k=15</text>
+<circle cx="145.36256078973193" cy="320.6205522103208" r="15" class="caja"/>
+<text x="145.36256078973193" y="324.6205522103208" class="t t-xs" text-anchor="middle">3</text>
+<text x="114.4350729476783" y="338.744662652385" class="t t-xs t-m" text-anchor="middle">k=16</text>
+<circle cx="131.73035488024144" cy="274.19352250645846" r="15" class="caja"/>
+<text x="131.73035488024144" y="278.19352250645846" class="t t-xs" text-anchor="middle">15</text>
+<text x="98.07642585628975" y="283.0322270077502" class="t t-xs t-m" text-anchor="middle">k=17</text>
+<circle cx="131.73035488024144" cy="225.80647749354156" r="15" class="caja"/>
+<text x="131.73035488024144" y="229.80647749354156" class="t t-xs" text-anchor="middle">6</text>
+<text x="98.07642585628972" y="224.96777299224988" class="t t-xs t-m" text-anchor="middle">k=18</text>
+<circle cx="145.36256078973184" cy="179.37944778967938" r="15" class="caja"/>
+<text x="145.36256078973184" y="183.37944778967938" class="t t-xs" text-anchor="middle">7</text>
+<text x="114.43507294767821" y="169.25533734761524" class="t t-xs t-m" text-anchor="middle">k=19</text>
+<circle cx="171.522572359776" cy="138.6736752293016" r="15" class="caja"/>
+<text x="171.522572359776" y="142.6736752293016" class="t t-xs" text-anchor="middle">12</text>
+<text x="145.82708683173124" y="120.40841027516194" class="t t-xs t-m" text-anchor="middle">k=20</text>
+<circle cx="208.09106103254845" cy="106.98689941869918" r="15" class="caja"/>
+<text x="208.09106103254845" y="110.98689941869918" class="t t-xs" text-anchor="middle">14</text>
+<text x="189.70927323905812" y="82.38427930243901" class="t t-xs t-m" text-anchor="middle">k=21</text>
+<circle cx="252.10546533695694" cy="86.88619448553544" r="15" class="caja"/>
+<text x="252.10546533695694" y="90.88619448553544" class="t t-xs" text-anchor="middle">1</text>
+<text x="242.52655840434835" y="58.263433382642546" class="t t-xs t-m" text-anchor="middle">k=22</text>
+<text x="300" y="244" class="t t-s t-b" text-anchor="middle">5^k mod 23</text>
+<text x="300" y="264" class="t t-xs t-m" text-anchor="middle">k = 1 … 22</text>
+<rect x="570" y="60" width="300" height="380" rx="6" class="caja"/>
+<text x="590" y="92" class="t t-s" text-anchor="start">Cómo leerlo</text>
+<text x="590" y="113" class="t t-s" text-anchor="start"></text>
+<text x="590" y="134" class="t t-s" text-anchor="start">Cada punto es 5^k mod 23. Al pasar por</text>
+<text x="590" y="155" class="t t-s" text-anchor="start">los 22 elementos y volver al 1, 5 es un</text>
+<text x="590" y="176" class="t t-s" text-anchor="start">generador: el grupo tiene orden 22.</text>
+<text x="590" y="197" class="t t-s" text-anchor="start"></text>
+<text x="590" y="218" class="t t-s" text-anchor="start">Alicia: a = 6 → A = 5⁶ = 8 (azul)</text>
+<text x="590" y="239" class="t t-s" text-anchor="start">Beto: b = 15 → B = 5¹⁵ = 19 (verde)</text>
+<text x="590" y="260" class="t t-s" text-anchor="start"></text>
+<text x="590" y="281" class="t t-s" text-anchor="start">Secreto: 5^(6·15) = 5⁹⁰</text>
+<text x="590" y="302" class="t t-s" text-anchor="start">90 mod 22 = 2, y 5² = 2 (rojo)</text>
+<text x="590" y="323" class="t t-s" text-anchor="start"></text>
+<text x="590" y="344" class="t t-s" text-anchor="start">Para Eva, hallar a dado A = 8 es leer</text>
+<text x="590" y="365" class="t t-s" text-anchor="start">el número k de ese punto: el logaritmo</text>
+<text x="590" y="386" class="t t-s" text-anchor="start">discreto. En 22 puntos se ve a ojo; en un</text>
+<text x="590" y="407" class="t t-s" text-anchor="start">ciclo de 2^2048 puntos, no.</text>
+</svg></div><figcaption><b>El ciclo de las potencias de 5 módulo 23.</b> Los 22 puntos son <span class="math">5^k \bmod 23</span> para <span class="math">k = 1, \ldots, 22</span>. Alicia elige <span class="math">a = 6</span> y publica <span class="math">5^6 = 8</span> (azul); Beto elige <span class="math">b = 15</span> y publica <span class="math">5^{15} = 19</span> (verde); el secreto es <span class="math">5^{90}</span>, y como <span class="math">90 \bmod 22 = 2</span>, es <span class="math">5^2 = 2</span> (rojo). Para Eva, hallar <span class="math">a</span> dado 8 es leer el <span class="math">k</span> de ese punto: el logaritmo discreto.</figcaption></figure><div class="prose"><p>Para que el logaritmo sea difícil conviene un grupo sin atajos. Se usa un <b>primo seguro</b> (<i>safe prime</i>): <span class="math">p = 2q + 1</span> con <span class="math">q</span> también primo, de modo que <span class="math">p - 1 = 2q</span> solo tiene los factores 2 y <span class="math">q</span>. Así el grupo no tiene subgrupos pequeños a los que reducir el problema (sección 6). El <span class="math">p = 23 = 2 \cdot 11 + 1</span> y el <span class="math">p = 2039 = 2 \cdot 1019 + 1</span> de este capítulo son primos seguros.</p></div></section>
+<section><h2>Exponenciación rápida y el logaritmo discreto</h2><div class="prose"><p>Alicia tiene que calcular <span class="math">g^a \bmod p</span> con <span class="math">a</span> de 2048 bits. Multiplicar <span class="math">g</span> por sí mismo <span class="math">a</span> veces es imposible. La <b>exponenciación rápida</b> (<i>square-and-multiply</i>) usa los bits del exponente: se eleva al cuadrado en cada bit y se multiplica por <span class="math">g</span> cuando el bit es 1. Con <span class="math">a = 6 = 110_2</span>: <span class="math">g^6 = (g^3)^2 = ((g^2) \cdot g)^2</span>, tres pasos en lugar de seis. Para un exponente de <span class="math">n</span> bits bastan unas <span class="math">n</span> elevaciones al cuadrado y a lo sumo <span class="math">n</span> multiplicaciones, todas módulo <span class="math">p</span> (el número nunca crece). Para <span class="math">n = 2048</span>, son unas 3.000 multiplicaciones de números de 2048 bits: milisegundos.</p><p>Invertirlo es otra cosa. El <b>logaritmo discreto</b> (<i>discrete logarithm problem</i>, DLP) es: dados <span class="math">p</span>, <span class="math">g</span> y <span class="math">h = g^x \bmod p</span>, hallar <span class="math">x</span>. No se conoce un algoritmo eficiente para los grupos que se usan; los mejores son sub-exponenciales (sección 6). Es la <b>función de un solo sentido</b> (<i>one-way function</i>) de esta parte del curso: fácil hacia adelante, difícil hacia atrás. (Nadie ha demostrado que lo sea: es una suposición, como la factorización de <b>RSA</b> (<i>Rivest-Shamir-Adleman</i>, capítulo 7).)</p></div><div class="practica"><div class="practica-title"><span class="tag">En la terminal</span><h3>Compara el cálculo de <span class="math">g^a \bmod p</span> con la búsqueda de <span class="math">a</span></h3></div><p>Python ya trae la exponenciación rápida en <code>pow(g, a, p)</code>. En una terminal con Python, calcula con p = 2039 y g = 7 los valores del capítulo y mide la búsqueda a fuerza bruta de <span class="math">a</span> dado <span class="math">A</span>:</p><div class="cmds"><div class="cmd-tabs" role="tablist" aria-label="Sistema operativo"><button type="button" role="tab" data-so="win">Windows</button><button type="button" role="tab" data-so="mac linux">macOS y Linux</button></div><div class="cmd-panel" role="tabpanel" data-so="win"><p class="cmd-nota">Windows (PowerShell)</p><div class="cmd-l"><code>python -c "p=2039;g=7;print(pow(g,1234,p),pow(g,567,p))"</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>python -c "p=2039;g=7;A=24;print(next(x for x in range(1,p) if pow(g,x,p)==A))"</code><button type="button" class="copiar">Copiar</button></div></div><div class="cmd-panel" role="tabpanel" data-so="mac linux"><div class="cmd-l"><code>python3 -c "p=2039;g=7;print(pow(g,1234,p),pow(g,567,p))"</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>python3 -c "p=2039;g=7;A=24;print(next(x for x in range(1,p) if pow(g,x,p)==A))"</code><button type="button" class="copiar">Copiar</button></div></div></div><p><b>Qué observar:</b> el primero imprime <code>24 302</code> (las claves públicas <span class="math">A</span> y <span class="math">B</span> de Alicia y Beto). El segundo imprime <code>1234</code>: probó 1234 exponentes para encontrar el de Alicia. Hacia adelante es un solo paso de <code>pow</code>; hacia atrás, un recorrido. Con <span class="math">p</span> de 2048 bits la ida sigue siendo instantánea y la vuelta, inviable.</p></div></section>
+<section><h2>El protocolo Diffie-Hellman y los supuestos CDH y DDH</h2><div class="prose"><p>El protocolo cabe en cuatro líneas. Públicos: un primo <span class="math">p</span> y un generador <span class="math">g</span>.</p><ol class="steps"><li><span>Alicia elige un secreto <span class="math">a</span> al azar y envía <span class="math">A = g^a \bmod p</span>.</span></li><li><span>Beto elige un secreto <span class="math">b</span> al azar y envía <span class="math">B = g^b \bmod p</span>.</span></li><li><span>Alicia calcula <span class="math">s = B^a \bmod p</span>.</span></li><li><span>Beto calcula <span class="math">s = A^b \bmod p</span>.</span></li></ol><p>Los dos obtienen <span class="math">g^{ab}</span>, porque <span class="math">B^a = (g^b)^a = g^{ab} = (g^a)^b = A^b</span>. Eva ve <span class="math">p</span>, <span class="math">g</span>, <span class="math">A</span> y <span class="math">B</span>, no <span class="math">a</span> ni <span class="math">b</span>.</p></div><figure class="fig fig-secuencia" id="06-diagrama-2"><div class="lienzo"><svg viewBox="0 0 900 500" style="min-width:760px" role="img" aria-label="Intercambio de Diffie-Hellman con números pequeños. Alicia y Beto acuerdan en público p igual a 23 y g igual a 5. Alicia elige en secreto a igual a 6 y envía A igual a 5 a la 6 módulo 23, que es 8. Beto elige b igual a 15 y envía B igual a 5 a la 15 módulo 23, que es 19. Alicia calcula 19 a la 6 módulo 23 igual a 2; Beto calcula 8 a la 15 módulo 23 igual a 2. Eva ve p, g, 8 y 19, pero no a ni b, y no puede calcular el 2 sin resolver un logaritmo discreto." xmlns="http://www.w3.org/2000/svg"><defs><marker id="dh6-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="dh6-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="dh6-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="dh6-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">DIFFIE-HELLMAN CON p = 23 Y g = 5: LO QUE VE CADA UNO</text>
+<rect x="25.0" y="40" width="190" height="44" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="120.0" y="58.5" class="t t-s t-b" text-anchor="middle">Alicia</text>
+<text x="120.0" y="73.5" class="t t-s t-b" text-anchor="middle">elige a = 6 (secreto)</text>
+<line x1="120" y1="84" x2="120" y2="486" class="vida"/>
+<rect x="355.0" y="40" width="190" height="44" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="450.0" y="58.5" class="t t-s t-b" text-anchor="middle">Eva</text>
+<text x="450.0" y="73.5" class="t t-s t-b" text-anchor="middle">ve todo lo que viaja</text>
+<line x1="450" y1="84" x2="450" y2="486" class="vida"/>
+<rect x="685.0" y="40" width="190" height="44" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="780.0" y="58.5" class="t t-s t-b" text-anchor="middle">Beto</text>
+<text x="780.0" y="73.5" class="t t-s t-b" text-anchor="middle">elige b = 15 (secreto)</text>
+<line x1="780" y1="84" x2="780" y2="486" class="vida"/>
+<rect x="330" y="126" width="240" height="36" rx="6" class="caja"/>
+<text x="450.0" y="148.0" class="t t-s t-b" text-anchor="middle">públicos: p = 23, g = 5</text>
+<line x1="120" y1="196" x2="450" y2="196" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#dh6-a)"/>
+<line x1="450" y1="208" x2="780" y2="208" style="stroke:var(--accent);stroke-width:1.8" stroke-dasharray="5 4" marker-end="url(#dh6-a)"/>
+<text x="285" y="188" class="t t-s" text-anchor="middle" style="fill:var(--accent)">A = 5⁶ mod 23 = 8</text>
+<line x1="780" y1="252" x2="450" y2="252" style="stroke:var(--good);stroke-width:1.8" marker-end="url(#dh6-g)"/>
+<line x1="450" y1="264" x2="120" y2="264" style="stroke:var(--good);stroke-width:1.8" stroke-dasharray="5 4" marker-end="url(#dh6-g)"/>
+<text x="615" y="244" class="t t-s" text-anchor="middle" style="fill:var(--good)">B = 5¹⁵ mod 23 = 19</text>
+<rect x="20" y="296" width="250" height="56" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="145.0" y="320.0" class="t t-s t-b" text-anchor="middle">s = B⁶ mod 23</text>
+<text x="145.0" y="336.0" class="t t-s t-b" text-anchor="middle">= 19⁶ mod 23 = 2</text>
+<rect x="630" y="296" width="250" height="56" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="755.0" y="320.0" class="t t-s t-b" text-anchor="middle">s = A¹⁵ mod 23</text>
+<text x="755.0" y="336.0" class="t t-s t-b" text-anchor="middle">= 8¹⁵ mod 23 = 2</text>
+<rect x="320" y="296" width="260" height="56" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="450.0" y="320.0" class="t t-s" text-anchor="middle">Eva sabe p, g, 8 y 19:</text>
+<text x="450.0" y="336.0" class="t t-s" text-anchor="middle">necesita a o b para llegar a 2</text>
+<rect x="40" y="378" width="820" height="100" rx="6" class="caja"/>
+<text x="450" y="402" class="t t-s" text-anchor="middle">Por qué los dos llegan al mismo valor: B^a = (g^b)^a = g^(ab) = (g^a)^b = A^b (mod p).</text>
+<text x="450" y="424" class="t t-s" text-anchor="middle">Con p = 23, Eva resuelve 5^a = 8 probando 22 valores. Con un primo de 2048 bits el mismo método tardaría más que la edad del universo.</text>
+<text x="450" y="446" class="t t-s" text-anchor="middle">Después, el secreto s no se usa directo como clave: se pasa por HKDF (capítulo 5).</text>
+</svg></div><figcaption><b>Diffie-Hellman con <span class="math">p = 23</span> y <span class="math">g = 5</span>.</b> Alicia (<span class="math">a = 6</span>) envía <span class="math">A = 8</span> y Beto (<span class="math">b = 15</span>) envía <span class="math">B = 19</span>. Alicia calcula <span class="math">19^6 \bmod 23 = 2</span>; Beto, <span class="math">8^{15} \bmod 23 = 2</span>. Eva ve todo lo que viaja y no puede llegar al 2 sin un logaritmo discreto.</figcaption></figure><div class="prose"><p>El tamaño mediano que se usa en los laboratorios es <span class="math">p = 2039</span> y <span class="math">g = 7</span> (genera todo el grupo, de orden 2038): <span class="math">a = 1234</span> da <span class="math">A = 24</span>, <span class="math">b = 567</span> da <span class="math">B = 302</span>, y el secreto es <span class="math">s = 938</span>. El secreto no se usa directo como clave: se pasa por HKDF (derivación de claves, <a href="05-hash-y-mac.html">capítulo 5</a>) para obtener claves uniformes de cifrado y de autenticación (MAC, código de autenticación de mensaje).</p><p>Para qué le sirve a Eva el logaritmo discreto es claro: si lo resuelve, saca <span class="math">a</span> de <span class="math">A</span> y calcula <span class="math">s = B^a</span>. Pero la implicación inversa no está probada. El problema que enfrenta Eva se llama <b>Diffie-Hellman computacional</b> (<i>Computational Diffie-Hellman</i>, CDH): dados <span class="math">g</span>, <span class="math">g^a</span> y <span class="math">g^b</span>, calcular <span class="math">g^{ab}</span>. Está contenido en el DLP (quien resuelve el DLP resuelve el CDH) y se cree que es igual de difícil, aunque solo se ha demostrado en casos particulares. Más fino es el <b>supuesto de decisión</b> (<i>Decisional Diffie-Hellman</i>, DDH): dados <span class="math">g^a</span>, <span class="math">g^b</span> y un tercer valor <span class="math">z</span>, distinguir si <span class="math">z = g^{ab}</span> o si es un elemento al azar. La seguridad de varios esquemas, como el cifrado ElGamal (que este curso no desarrolla), se apoya en que el DDH sea difícil.</p><p>Una advertencia: <b>el DDH es falso en <span class="math">\mathbb{Z}_p^*</span> entero</b>. El símbolo de Legendre dice si un número es un cuadrado módulo <span class="math">p</span>; <span class="math">g^{ab}</span> es cuadrado si <span class="math">a</span> o <span class="math">b</span> es par, y eso se lee de <span class="math">A</span> y <span class="math">B</span> (son cuadrados si <span class="math">a</span> y <span class="math">b</span> son pares). Con eso Eva distingue <span class="math">g^{ab}</span> de un valor al azar con ventaja de un bit. La corrección es trabajar en el subgrupo de orden primo <span class="math">q</span> (el de los cuadrados, si <span class="math">p = 2q + 1</span>), donde el DDH sí se cree difícil: es lo que hacen los grupos estándar de la sección 7.</p></div></section>
+<section><h2>El ataque del intermediario y por qué hace falta autenticar</h2><div class="prose"><p>Diffie-Hellman protege de quien <b>escucha</b> (Eva), no de quien <b>altera</b> (Malorie). Si Malorie controla el canal, hace dos intercambios, uno con cada lado: a Beto le envía su propio <span class="math">M = g^m</span> en lugar de <span class="math">A</span>, y a Alicia le envía el mismo <span class="math">M</span> en lugar de <span class="math">B</span>. Con los números del capítulo (<span class="math">p = 2039</span>, <span class="math">g = 7</span>, <span class="math">m = 321</span>, <span class="math">M = 1487</span>): Alicia termina con la clave <span class="math">M^a = 1297</span> y Beto con <span class="math">M^b = 1449</span>, y Malorie conoce las dos. Descifra lo que manda Alicia, lo lee, lo vuelve a cifrar con la clave de Beto y lo reenvía. Ninguno de los dos nota nada: del protocolo no sale que el que responde sea quien dice ser.</p></div><figure class="fig fig-secuencia" id="06-diagrama-4"><div class="lienzo"><svg viewBox="0 0 900 540" style="min-width:760px" role="img" aria-label="Ataque del intermediario contra Diffie-Hellman sin autenticar, con p igual a 2039 y g igual a 7. Alicia envía A igual a 24; Malorie la intercepta y envía a Beto su propio valor M igual a 1487. Beto envía B igual a 302; Malorie lo intercepta y envía a Alicia también M. Alicia termina con la clave 1297 compartida con Malorie y Beto con la clave 1449 compartida con Malorie. Malorie descifra los mensajes de un lado, los lee, y los vuelve a cifrar para el otro. Ni Alicia ni Beto notan nada, porque el intercambio no autentica a quien responde." xmlns="http://www.w3.org/2000/svg"><defs><marker id="mi6-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="mi6-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="mi6-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="mi6-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">EL INTERMEDIARIO: MALORIE HACE DOS INTERCAMBIOS, UNO CON CADA LADO</text>
+<rect x="20.0" y="40" width="180" height="44" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="110.0" y="58.5" class="t t-s t-b" text-anchor="middle">Alicia</text>
+<text x="110.0" y="73.5" class="t t-s t-b" text-anchor="middle">a = 1234</text>
+<line x1="110" y1="84" x2="110" y2="526" class="vida"/>
+<rect x="360.0" y="40" width="180" height="44" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="450.0" y="58.5" class="t t-s t-b" text-anchor="middle">Malorie</text>
+<text x="450.0" y="73.5" class="t t-s t-b" text-anchor="middle">m = 321 (en el medio)</text>
+<line x1="450" y1="84" x2="450" y2="526" class="vida"/>
+<rect x="700.0" y="40" width="180" height="44" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="790.0" y="58.5" class="t t-s t-b" text-anchor="middle">Beto</text>
+<text x="790.0" y="73.5" class="t t-s t-b" text-anchor="middle">b = 567</text>
+<line x1="790" y1="84" x2="790" y2="526" class="vida"/>
+<line x1="110" y1="136" x2="450" y2="136" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#mi6-a)"/>
+<text x="280" y="128" class="t t-s" text-anchor="middle" style="fill:var(--accent)">A = 7¹²³⁴ mod 2039 = 24</text>
+<line x1="450" y1="168" x2="790" y2="168" style="stroke:var(--warm);stroke-width:1.8" marker-end="url(#mi6-w)"/>
+<text x="620" y="160" class="t t-s" text-anchor="middle" style="fill:var(--warm)">M = 7³²¹ mod 2039 = 1487 (en lugar de A)</text>
+<line x1="790" y1="206" x2="450" y2="206" style="stroke:var(--good);stroke-width:1.8" marker-end="url(#mi6-g)"/>
+<text x="620" y="198" class="t t-s" text-anchor="middle" style="fill:var(--good)">B = 7⁵⁶⁷ mod 2039 = 302</text>
+<line x1="450" y1="238" x2="110" y2="238" style="stroke:var(--warm);stroke-width:1.8" marker-end="url(#mi6-w)"/>
+<text x="280" y="230" class="t t-s" text-anchor="middle" style="fill:var(--warm)">M = 1487 (en lugar de B)</text>
+<rect x="10" y="270" width="260" height="60" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="140.0" y="296.0" class="t t-s" text-anchor="middle">clave con Malorie:</text>
+<text x="140.0" y="312.0" class="t t-s" text-anchor="middle">M^a = 1487¹²³⁴ mod 2039 = 1297</text>
+<rect x="630" y="270" width="260" height="60" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="760.0" y="296.0" class="t t-s" text-anchor="middle">clave con Malorie:</text>
+<text x="760.0" y="312.0" class="t t-s" text-anchor="middle">M^b = 1487⁵⁶⁷ mod 2039 = 1449</text>
+<rect x="300" y="270" width="300" height="60" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="450.0" y="296.0" class="t t-s t-b" text-anchor="middle">Malorie conoce las dos claves:</text>
+<text x="450.0" y="312.0" class="t t-s t-b" text-anchor="middle">A^m = 1297 y B^m = 1449</text>
+<line x1="110" y1="362" x2="450" y2="362" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#mi6-a)"/>
+<text x="280" y="354" class="t t-s" text-anchor="middle" style="fill:var(--accent)">cifrado con 1297</text>
+<rect x="300" y="376" width="300" height="44" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="450.0" y="394.5" class="t t-s" text-anchor="middle">lo descifra, lo lee, lo cambia</text>
+<text x="450.0" y="409.5" class="t t-s" text-anchor="middle">y lo recifra con 1449</text>
+<line x1="450" y1="444" x2="790" y2="444" style="stroke:var(--warm);stroke-width:1.8" marker-end="url(#mi6-w)"/>
+<text x="620" y="436" class="t t-s" text-anchor="middle" style="fill:var(--warm)">cifrado con 1449</text>
+<rect x="40" y="468" width="820" height="56" rx="6" class="caja"/>
+<text x="450" y="490" class="t t-s" text-anchor="middle">Alicia y Beto no pueden verlo en el protocolo: cada uno cree que habla con el otro. La defensa es autenticar:</text>
+<text x="450" y="510" class="t t-s" text-anchor="middle">firmar los valores públicos (capítulo 9), comparar las huellas de las claves por otro canal, o usar certificados (TLS, capítulo 10).</text>
+</svg></div><figcaption><b>El intermediario.</b> Malorie intercepta <span class="math">A</span> y <span class="math">B</span> y los reemplaza por su propio <span class="math">M</span>. Alicia y Malorie comparten 1297; Beto y Malorie, 1449. Todo lo que Alicia cifra, Malorie lo descifra, lo lee o lo cambia, y lo recifra para Beto.</figcaption></figure><div class="lab" id="06-lab-3"><div class="lab-title"><span class="tag">Laboratorio</span><h3>Malorie en el medio: intercepta el intercambio y lee los mensajes de los dos lados</h3></div><p class="hint">Pulsa «Sin Malorie» y observa el intercambio normal: Alicia y Beto comparten 938. Pasa a «Malorie en el medio» y avanza con «Paso» o «Todo el intercambio»: los dos creen haber acordado una clave y ninguno nota nada, pero Malorie descifra el mensaje de uno y lo recifra para el otro. Activa «Malorie también altera el monto» y mira cómo Beto recibe una cifra distinta. Luego activa «Alicia y Beto comparan la huella de su clave»: es la defensa más simple, y fíjate por qué detecta el ataque (las claves de los dos lados no coinciden).</p><style>
+[id="06-lab-3"] .cr6l3-caja{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px;min-width:0;margin-top:12px}
+[id="06-lab-3"] .cr6l3-rot{font:700 .7rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin:0 0 6px}
+[id="06-lab-3"] ol.cr6l3-l{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+[id="06-lab-3"] ol.cr6l3-l li{border:1px solid var(--line);border-left-width:5px;border-radius:6px;padding:6px 10px;background:var(--paper);font:500 .8rem var(--f-mono);overflow-wrap:anywhere}
+[id="06-lab-3"] ol.cr6l3-l li.pub{border-left-color:var(--muted)}
+[id="06-lab-3"] ol.cr6l3-l li.sec{border-left-color:var(--accent);background:var(--accent-soft)}
+[id="06-lab-3"] ol.cr6l3-l li.mal{border-left-color:var(--warm);border-left-style:dashed;background:var(--warm-soft)}
+[id="06-lab-3"] ol.cr6l3-l li.ok{border-left-color:var(--good);background:var(--good-soft)}
+[id="06-lab-3"] ol.cr6l3-l li.alarma{border-left-color:var(--good);background:var(--good-soft);font-weight:700}
+[id="06-lab-3"] ol.cr6l3-l li .q{font:700 .66rem var(--f-display);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:2px}
+[id="06-lab-3"] .cr6l3-ay{font:500 .76rem var(--f-mono);color:var(--muted);margin:8px 0 0}
+</style>
+<div class="btns" role="group" aria-label="Escenario">
+  <button type="button" id="cr6l3-sin" aria-pressed="false">Sin Malorie</button>
+  <button type="button" id="cr6l3-con" class="primary" aria-pressed="true">Malorie en el medio</button>
+  <button type="button" id="cr6l3-alt" aria-pressed="false">Malorie también altera el monto</button>
+  <button type="button" id="cr6l3-def" aria-pressed="false">Alicia y Beto comparan la huella de su clave</button>
+</div>
+<div class="btns" role="group" aria-label="Avance">
+  <button type="button" class="primary" id="cr6l3-paso">Paso</button>
+  <button type="button" id="cr6l3-todo">Todo el intercambio</button>
+  <button type="button" id="cr6l3-rs">Reiniciar</button>
+</div>
+<div class="cr6l3-caja"><span class="cr6l3-rot">El intercambio con p = 2039 y g = 7, mensaje a mensaje</span>
+  <ol class="cr6l3-l" id="cr6l3-l" aria-label="Pasos del intercambio"></ol>
+  <p class="cr6l3-ay" id="cr6l3-ay"></p>
+</div>
+<div class="readout texto" id="cr6l3-out" aria-live="polite"><span>Cargando…</span></div>
+<p class="hint">Alicia usa <i>a</i> = 1234 (<i>A</i> = 24), Beto usa <i>b</i> = 567 (<i>B</i> = 302) y Malorie usa <i>m</i> = 321 (<i>M</i> = 1487). La clave de cada lado se toma del secreto con un cifrador de juguete: el generador de flujo es SHA-256 del secreto, y el texto se combina con XOR; en un sistema real el secreto pasa por HKDF y el mensaje se cifra con un cifrado autenticado (cap. 4). La huella es el principio del SHA-256 de la clave derivada: si Alicia y Beto la leen por otro canal (una llamada, un código QR en persona) y no coincide, saben que alguien está en el medio.</p></div><div class="prose"><p>La defensa es <b>autenticar</b>: que cada lado pruebe quién es. Hay tres caminos. Uno, <b>comparar por otro canal</b> una huella de la clave (por una llamada, un código <b>QR</b> (<i>Quick Response</i>, respuesta rápida), o los «números de seguridad» de Signal y WhatsApp). Dos, <b>firmar</b> el valor público con una clave que el otro ya conoce: es el <b>protocolo estación a estación</b> (<i>station-to-station</i>, STS) de Diffie, van Oorschot y Wiener (1992), y es lo que hace <b>TLS</b> (<i>Transport Layer Security</i>, seguridad de la capa de transporte): el servidor firma sus parámetros con su certificado (<a href="09-firmas-digitales.html">capítulos 9</a> y <a href="10-tls-13.html">10</a>). Tres, usar una <b>contraseña compartida</b> de baja entropía con un protocolo <b>PAKE</b> (<i>Password-Authenticated Key Exchange</i>, acuerdo de claves autenticado por contraseña), como <b>SRP</b> (<i>Secure Remote Password</i>, contraseña remota segura) u OPAQUE, que no dejan que Malorie pruebe contraseñas fuera de línea. Sin ninguno de los tres, Diffie-Hellman no basta.</p></div></section>
+<section><h2>Algoritmos para el logaritmo discreto: paso de bebé y paso de gigante, Pohlig-Hellman y criba</h2><div class="prose"><p>Si un grupo tiene <span class="math">N</span> elementos, la búsqueda a fuerza bruta cuesta <span class="math">N</span> pasos. Hay mejores caminos, y su existencia dicta los tamaños que hay que usar.</p><p><b>Paso de bebé y paso de gigante</b> (<i>baby-step giant-step</i>, BSGS; Daniel Shanks, 1971). Sea <span class="math">m = \lceil \sqrt{N} \rceil</span>. Se escribe <span class="math">x = i \cdot m + j</span> con <span class="math">0 \le j &lt; m</span>, de modo que <span class="math">h = g^{im + j}</span>, es decir, <span class="math">h \cdot g^{-im} = g^j</span>. Se guarda en una tabla los <b>pasos de bebé</b> <span class="math">g^j</span> para <span class="math">j = 0, \ldots, m-1</span>, y luego se recorren los <b>pasos de gigante</b> <span class="math">h \cdot g^{-m i}</span> hasta que uno esté en la tabla. Con <span class="math">h = 24</span>, <span class="math">g = 7</span>, <span class="math">p = 2039</span> y <span class="math">m = 46</span> la tabla tiene 46 valores, y en <span class="math">i = 26</span> el valor es <span class="math">1686 = g^{38}</span>: <span class="math">x = 26 \cdot 46 + 38 = 1234</span>. Cuesta <span class="math">O(\sqrt{N})</span> en tiempo <b>y</b> en memoria.</p></div><figure class="fig fig-flujo" id="06-diagrama-5"><div class="lienzo"><svg viewBox="0 0 900 480" style="min-width:760px" role="img" aria-label="Paso de bebé y paso de gigante para resolver 7 elevado a x igual a 24 módulo 2039, con un grupo de orden 2038 y m igual a 46, el techo de la raíz de 2038. Se guarda la tabla de los pasos de bebé g elevado a j para j de 0 a 45. Luego se calculan los pasos de gigante: h por g elevado a menos m i, para i igual a 0, 1, 2 y así hasta hallar un valor que esté en la tabla. En i igual a 26 el valor es 1686, que es g elevado a 38. Entonces x es 26 por 46 más 38 igual a 1234, el exponente secreto de Alicia. Costó unos 46 más 26 pasos en lugar de 1234." xmlns="http://www.w3.org/2000/svg"><defs><marker id="bs6-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="bs6-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="bs6-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="bs6-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">PASO DE BEBÉ Y PASO DE GIGANTE: √N EN LUGAR DE N</text>
+<text x="40" y="56" class="t t-xs t-b" text-anchor="start" style="fill:var(--accent)">1 · PASOS DE BEBÉ: guardar g^j para j = 0 … 45</text>
+<rect x="40" y="70" width="85" height="44" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="82.5" y="88.5" class="t t-s" text-anchor="middle">j = 0</text>
+<text x="82.5" y="103.5" class="t t-s" text-anchor="middle">1</text>
+<rect x="135" y="70" width="85" height="44" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="177.5" y="88.5" class="t t-s" text-anchor="middle">j = 1</text>
+<text x="177.5" y="103.5" class="t t-s" text-anchor="middle">7</text>
+<rect x="230" y="70" width="85" height="44" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="272.5" y="88.5" class="t t-s" text-anchor="middle">j = 2</text>
+<text x="272.5" y="103.5" class="t t-s" text-anchor="middle">49</text>
+<rect x="325" y="70" width="85" height="44" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="367.5" y="88.5" class="t t-s" text-anchor="middle">j = 3</text>
+<text x="367.5" y="103.5" class="t t-s" text-anchor="middle">343</text>
+<rect x="420" y="70" width="85" height="44" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="462.5" y="88.5" class="t t-s" text-anchor="middle">j = 4</text>
+<text x="462.5" y="103.5" class="t t-s" text-anchor="middle">362</text>
+<rect x="515" y="70" width="85" height="44" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="557.5" y="88.5" class="t t-s" text-anchor="middle">j = 5</text>
+<text x="557.5" y="103.5" class="t t-s" text-anchor="middle">495</text>
+<text x="620" y="96" class="t t-s" text-anchor="middle">…</text>
+<rect x="660" y="70" width="90" height="44" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="705.0" y="88.5" class="t t-s t-b" text-anchor="middle">j = 38</text>
+<text x="705.0" y="103.5" class="t t-s t-b" text-anchor="middle">1686</text>
+<text x="790" y="96" class="t t-s" text-anchor="start">… j = 45</text>
+<text x="40" y="150" class="t t-xs t-b" text-anchor="start" style="fill:var(--accent)">2 · PASOS DE GIGANTE: h·g^(−46·i) para i = 0, 1, 2 …, hasta que el valor esté en la tabla</text>
+<rect x="40" y="166" width="210" height="44" rx="6" class="caja"/>
+<text x="145.0" y="184.5" class="t t-s" text-anchor="middle">i = 0</text>
+<text x="145.0" y="199.5" class="t t-s" text-anchor="middle">h = 24</text>
+<text x="262" y="194" class="t t-s" text-anchor="middle">→</text>
+<rect x="280" y="166" width="210" height="44" rx="6" class="caja"/>
+<text x="385.0" y="184.5" class="t t-s" text-anchor="middle">i = 1</text>
+<text x="385.0" y="199.5" class="t t-s" text-anchor="middle">24·7^(−46) mod 2039</text>
+<text x="502" y="194" class="t t-s" text-anchor="middle">…</text>
+<rect x="520" y="166" width="160" height="44" rx="6" class="caja"/>
+<text x="600.0" y="184.5" class="t t-s" text-anchor="middle">i = 25</text>
+<text x="600.0" y="199.5" class="t t-s" text-anchor="middle">…</text>
+<text x="692" y="194" class="t t-s" text-anchor="middle">→</text>
+<rect x="710" y="166" width="150" height="44" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="785.0" y="184.5" class="t t-s t-b" text-anchor="middle">i = 26</text>
+<text x="785.0" y="199.5" class="t t-s t-b" text-anchor="middle">1686</text>
+<line x1="785" y1="166" x2="705" y2="120" style="stroke:var(--warm);stroke-width:1.8" marker-end="url(#bs6-w)"/>
+<rect x="40" y="236" width="820" height="84" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="450" y="262" class="t t-s" text-anchor="middle">1686 = g^38 está en la tabla (j = 38)  y el paso de gigante fue i = 26</text>
+<text x="450" y="284" class="t t-s" text-anchor="middle">h = g^(x) con x = i·m + j = 26·46 + 38 = 1234, el exponente secreto de Alicia</text>
+<text x="450" y="306" class="t t-s" text-anchor="middle">y comprobamos: 7¹²³⁴ mod 2039 = 24</text>
+<rect x="40" y="336" width="820" height="128" rx="6" class="caja"/>
+<text x="450" y="360" class="t t-s" text-anchor="middle">Con m = ⌈√N⌉ = 46 se guardan 46 valores y se dan a lo sumo 46 pasos de gigante: unas 92 operaciones, no 1.234 ni 2.038.</text>
+<text x="450" y="382" class="t t-s" text-anchor="middle">Cuesta O(√N) en tiempo y memoria. Para un grupo de 2048 bits (N ≈ 2^2047), √N ≈ 2^1023: inviable.</text>
+<text x="450" y="404" class="t t-s" text-anchor="middle">Pollard rho tiene el mismo tiempo sin la tabla. Pohlig-Hellman descompone el logaritmo en uno por cada factor primo del orden:</text>
+<text x="450" y="426" class="t t-s" text-anchor="middle">si p − 1 es de factores pequeños, el logaritmo se rompe pronto. Por eso se usan primos seguros, p = 2q + 1 con q primo.</text>
+<text x="450" y="448" class="t t-s" text-anchor="middle">La criba del cuerpo de números (NFS) ataca el grupo Z_p* por otro lado, sub-exponencial: de ahí que se necesiten 2048 bits.</text>
+</svg></div><figcaption><b>BSGS para <span class="math">7^x \equiv 24 \pmod{2039}</span>.</b> Se guardan 46 pasos de bebé y se recorren pasos de gigante <span class="math">24 \cdot 7^{-46 i}</span> hasta que el resultado esté en la tabla: <span class="math">i = 26</span> da <span class="math">1686 = 7^{38}</span>, así que <span class="math">x = 26 \cdot 46 + 38 = 1234</span>. Unas 73 operaciones (46 + 27) en lugar de 1234.</figcaption></figure><div class="prose"><p><b>Pollard rho</b> (1978) logra el mismo tiempo <span class="math">O(\sqrt{N})</span> con memoria casi nula: recorre una sucesión pseudoaleatoria de elementos, que forma un ciclo (de ahí la forma de la letra griega rho), y detecta el choque con la misma lógica del cumpleaños del capítulo 5. Es lo que se usa en la práctica.</p><p><b>Pohlig-Hellman</b> (1978) aprovecha la factorización del orden del grupo. Si <span class="math">N = q_1^{e_1} \cdots q_r^{e_r}</span>, el logaritmo se resuelve por separado en cada subgrupo de orden <span class="math">q_i^{e_i}</span> y se recompone con el teorema chino del resto; el costo es del orden de la raíz del mayor factor primo (con paso de bebé y paso de gigante en cada subgrupo). Si el orden es <b>suave</b> (<i>smooth</i>, de factores pequeños), el logaritmo cae rápido aunque el grupo sea enorme. Por eso se usan primos seguros (<span class="math">N = 2q</span>): el único factor grande es <span class="math">q</span> y no hay atajo.</p></div><div class="lab" id="06-lab-2"><div class="lab-title"><span class="tag">Laboratorio</span><h3>Paso de bebé y paso de gigante: mueve el tamaño del grupo y mira crecer el tiempo para encontrar el logaritmo</h3></div><p class="hint">Elige el tamaño del primo (de 12 a 32 bits o más), si es un primo seguro o uno con <span class="math">p - 1</span> suave, y el algoritmo de Eva: fuerza bruta, BSGS o Pohlig-Hellman. Calcula el logaritmo y registra los pasos y el tiempo en una tabla. Con un primo seguro, cada bit que le agregas al primo duplica el trabajo de la fuerza bruta y multiplica por <span class="math">\sqrt{2}</span> el de BSGS. Con un primo suave, Pohlig-Hellman lo resuelve de golpe: el grupo es grande, pero el problema no.</p><style>
+[id="06-lab-2"] .cr6l2-caja{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px;min-width:0;margin-top:12px}
+[id="06-lab-2"] .cr6l2-rot{font:700 .7rem var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin:0 0 6px}
+[id="06-lab-2"] .cr6l2-esc{overflow-x:auto}
+[id="06-lab-2"] .cr6l2-tbl{border-collapse:collapse;font:500 .76rem var(--f-mono);width:100%;min-width:620px}
+[id="06-lab-2"] .cr6l2-tbl th,[id="06-lab-2"] .cr6l2-tbl td{border:1px solid var(--line);padding:3px 6px;text-align:right}
+[id="06-lab-2"] .cr6l2-tbl th{font:600 .66rem var(--f-display);color:var(--muted);background:var(--paper)}
+[id="06-lab-2"] .cr6l2-tbl td.l,[id="06-lab-2"] .cr6l2-tbl th.l{text-align:left}
+[id="06-lab-2"] .cr6l2-tbl tr.nuevo td{background:var(--accent-soft)}
+[id="06-lab-2"] .cr6l2-bar{display:block;height:10px;border-radius:3px;background:var(--accent);min-width:2px}
+[id="06-lab-2"] .cr6l2-bar.w{background:var(--warm)}
+[id="06-lab-2"] .cr6l2-bar.g{background:var(--good)}
+[id="06-lab-2"] .cr6l2-dat{font:500 .8rem var(--f-mono);overflow-wrap:anywhere;margin:3px 0}
+</style>
+<div class="opciones">
+  <label>Tamaño del primo p: <output id="cr6l2-bo">24</output> bits
+    <select id="cr6l2-bits"><option>12</option><option>16</option><option>20</option><option selected>24</option><option>28</option><option>32</option><option>36</option><option>40</option></select>
+  </label>
+  <label>Qué primo
+    <select id="cr6l2-tipo"><option value="S" selected>Primo seguro: p = 2q + 1</option><option value="L">p − 1 con solo factores pequeños</option></select>
+  </label>
+  <label>Algoritmo de Eva
+    <select id="cr6l2-alg"><option value="bsgs" selected>Paso de bebé y paso de gigante</option><option value="fb">Fuerza bruta: probar a = 1, 2, 3…</option><option value="ph">Pohlig-Hellman</option></select>
+  </label>
+</div>
+<div class="btns" role="group" aria-label="Acciones">
+  <button type="button" class="primary" id="cr6l2-go">Calcular el logaritmo</button>
+  <button type="button" id="cr6l2-rs">Reiniciar la tabla</button>
+</div>
+<div class="cr6l2-caja"><span class="cr6l2-rot">El intercambio que Eva intenta romper</span>
+  <p class="cr6l2-dat" id="cr6l2-g1"></p><p class="cr6l2-dat" id="cr6l2-g2"></p><p class="cr6l2-dat" id="cr6l2-g3"></p>
+</div>
+<div class="cr6l2-caja"><span class="cr6l2-rot">Corridas hechas (pasos = multiplicaciones modulares; la barra es log₂ de los pasos)</span>
+  <div class="cr6l2-esc"><table class="cr6l2-tbl" id="cr6l2-tbl" aria-label="Pasos, memoria y tiempo de cada corrida"></table></div>
+</div>
+<div class="readout texto" id="cr6l2-out" aria-live="polite"><span>Cargando…</span></div>
+<p class="hint">Eva ve <i>p</i>, <i>g</i>, <i>A</i> y <i>B</i> y quiere la <i>a</i> de Alicia con <i>g<sup>a</sup> ≡ A</i> (mod <i>p</i>). El paso de bebé guarda en una tabla <i>g<sup>j</sup></i> para <i>j</i> de 0 a <i>m</i> − 1, con <i>m</i> = ⌈√(<i>p</i> − 1)⌉, y el de gigante multiplica <i>A</i> por <i>g</i><sup>−<i>m</i></sup> hasta caer en la tabla. Pohlig-Hellman resuelve el logaritmo por separado en cada factor primo de <i>p</i> − 1 y junta las respuestas con el teorema chino del resto. El tiempo medido depende de tu computador; los pasos, no. La fuerza bruta se detiene a los 4.000.000 de pasos.</p></div><div class="prose"><p>Los mejores algoritmos para <span class="math">\mathbb{Z}_p^*</span> no son genéricos, sino la <b>criba del cuerpo de números</b> (<i>number field sieve</i>, NFS), que usa que los elementos de <span class="math">\mathbb{Z}_p^*</span> son enteros que se pueden factorizar. Su costo es sub-exponencial, del orden de <span class="math">L_p[1/3] = \exp\bigl(c\,(\ln p)^{1/3} (\ln\ln p)^{2/3}\bigr)</span>: mucho menos que <span class="math">\sqrt{p}</span>, pero mucho más que un polinomio. Y lo importante: la mayor parte del trabajo del NFS depende <b>solo de <span class="math">p</span></b>, no de las claves de cada persona. Quien precalcula para un <span class="math">p</span> concreto lo reutiliza para todos los intercambios con ese <span class="math">p</span>. De ahí la sección siguiente.</p></div><div class="practica"><div class="practica-title"><span class="tag">En la terminal</span><h3>Compara fuerza bruta y paso de bebé y paso de gigante con un primo de 30 bits</h3></div><p>Vas a escribir un programa corto en el archivo <code>dlog.py</code>, dentro de la carpeta <code>cripto</code>, y ejecutarlo. Primero la carpeta y el archivo (si ya tienes la carpeta <code>cripto</code> con su entorno <code>.venv</code>, actívalo como en el capítulo 3; el programa solo usa la biblioteca estándar):</p><div class="cmds"><div class="cmd-tabs" role="tablist" aria-label="Sistema operativo"><button type="button" role="tab" data-so="win">Windows</button><button type="button" role="tab" data-so="mac linux">macOS y Linux</button></div><div class="cmd-panel" role="tabpanel" data-so="win"><p class="cmd-nota">Windows (PowerShell)</p><div class="cmd-l"><code>Set-Location $HOME\cripto</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>notepad dlog.py</code><button type="button" class="copiar">Copiar</button></div></div><div class="cmd-panel" role="tabpanel" data-so="mac linux"><div class="cmd-l"><code>cd ~/cripto</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>nano dlog.py</code><button type="button" class="copiar">Copiar</button></div></div></div><p>Pega este contenido y guarda:</p><div class="code-copia code-lineas"><pre tabindex="0"><code><span class="ln">import math, time</span>
+<span class="ln"></span>
+<span class="ln">def fuerza_bruta(g, h, p):</span>
+<span class="ln">    x, v = 0, 1</span>
+<span class="ln">    while v != h:</span>
+<span class="ln">        v = v * g % p</span>
+<span class="ln">        x += 1</span>
+<span class="ln">    return x</span>
+<span class="ln"></span>
+<span class="ln">def bsgs(g, h, p):</span>
+<span class="ln">    n = p - 1</span>
+<span class="ln">    m = math.isqrt(n) + 1</span>
+<span class="ln">    tabla = {}</span>
+<span class="ln">    v = 1</span>
+<span class="ln">    for j in range(m):</span>
+<span class="ln">        tabla.setdefault(v, j)</span>
+<span class="ln">        v = v * g % p</span>
+<span class="ln">    paso = pow(g, -m, p)          # g^(-m) mod p</span>
+<span class="ln">    y = h</span>
+<span class="ln">    for i in range(m):</span>
+<span class="ln">        if y in tabla:</span>
+<span class="ln">            return i * m + tabla[y]</span>
+<span class="ln">        y = y * paso % p</span>
+<span class="ln">    return None</span>
+<span class="ln"></span>
+<span class="ln"># 1) el caso del capítulo: p = 2039, g = 7, A = 24</span>
+<span class="ln">print("p = 2039:", bsgs(7, 24, 2039), "(esperado 1234)")</span>
+<span class="ln"></span>
+<span class="ln"># 2) un primo de unos 30 bits: p = 1000000007, g = 5</span>
+<span class="ln">p, g = 1_000_000_007, 5</span>
+<span class="ln">x = 987_654_321</span>
+<span class="ln">h = pow(g, x, p)</span>
+<span class="ln">t = time.perf_counter(); r1 = bsgs(g, h, p); t1 = time.perf_counter() - t</span>
+<span class="ln">print(f"BSGS: x = {r1} en {t1:.3f} s ({math.isqrt(p-1)+1} pasos de cada tipo)")</span>
+<span class="ln">t = time.perf_counter(); r2 = fuerza_bruta(g, pow(g, 20_000_000, p), p); t2 = time.perf_counter() - t</span>
+<span class="ln">print(f"Fuerza bruta (x = 20.000.000): {r2} en {t2:.1f} s; para 987.654.321 serían unos {t2*987_654_321/20_000_000:.0f} s")</span></code></pre><button type="button" class="ver-todo" aria-expanded="false">Ver las 36 líneas</button><button type="button" class="copiar copiar-todo">Copiar</button></div><div class="cmds"><div class="cmd-tabs" role="tablist" aria-label="Sistema operativo"><button type="button" role="tab" data-so="win">Windows</button><button type="button" role="tab" data-so="mac linux">macOS y Linux</button></div><div class="cmd-panel" role="tabpanel" data-so="win"><p class="cmd-nota">Windows (PowerShell)</p><div class="cmd-l"><code>python dlog.py</code><button type="button" class="copiar">Copiar</button></div></div><div class="cmd-panel" role="tabpanel" data-so="mac linux"><div class="cmd-l"><code>python3 dlog.py</code><button type="button" class="copiar">Copiar</button></div></div></div><p><b>Qué observar:</b> la primera línea imprime <code>p = 2039: 1234 (esperado 1234)</code>. Con el primo de 30 bits, BSGS halla <code>987654321</code> en centésimas de segundo con unos 31.623 pasos de cada tipo, mientras la fuerza bruta tarda unos segundos para un exponente de veinte millones y, extrapolada, un par de minutos para el de verdad (el tiempo exacto depende de tu equipo). Cada bit que agregues al primo duplica la fuerza bruta y multiplica por <span class="math">\sqrt{2}</span> el trabajo de BSGS. Para 128 bits de seguridad con este método genérico habría que llegar a 256 bits de grupo, y solo con el NFS se justifican los 3072 de la tabla de la sección siguiente.</p></div></section>
+<section><h2>Tamaños de grupo y grupos débiles: el ataque Logjam (2015)</h2><div class="prose"><p>Como el NFS es sub-exponencial, los primos deben ser mucho más largos que las claves simétricas con la misma fuerza. Con las recomendaciones del <b>NIST</b> (<i>National Institute of Standards and Technology</i>, instituto de estándares de EE. UU.; <a href="https://csrc.nist.gov/pubs/sp/800/57/pt1/r5/final" target="_blank" rel="noopener">SP 800-57</a>, <i>Special Publication</i>, publicación especial). La última columna es la clave simétrica equivalente: 3DES (<i>Triple DES</i>) o <b>AES</b> (<i>Advanced Encryption Standard</i>, estándar de cifrado avanzado) con claves de 128, 192 o 256 bits:</p><div class="tbl"><table><thead><tr><th>Seguridad (bits)</th><th><span class="math">\mathbb{Z}_p^*</span> (tamaño de <span class="math">p</span>)</th><th>Curva elíptica (cap. 8)</th><th>Clave simétrica</th></tr></thead><tbody><tr><td>112</td><td>2048</td><td>224</td><td>3DES (112)</td></tr><tr><td>128</td><td>3072</td><td>256</td><td>AES-128</td></tr><tr><td>192</td><td>7680</td><td>384</td><td>AES-192</td></tr><tr><td>256</td><td>15360</td><td>512 a 521</td><td>AES-256</td></tr></tbody></table></div><p>Pasar de 112 a 128 bits cuesta 1.024 bits más en <span class="math">p</span>, pero solo 32 bits más en la curva; esa es la razón de que Diffie-Hellman sobre curvas elípticas (capítulo 8; <b>X25519</b>, el intercambio sobre la curva Curve25519, es un caso) haya desplazado al de <span class="math">\mathbb{Z}_p^*</span>.</p><p>Los grupos débiles fueron la causa de <b>Logjam</b>, divulgado en mayo de 2015 por Adrian y otros (David Adrian, Karthikeyan Bhargavan, Zakir Durumeric, Pierrick Gaudry, Matthew Green, Alex Halderman, Nadia Heninger, Drew Springall, Emmanuel Thomé, Luke Valenta, Benjamin VanderSloot, Eric Wustrow, Santiago Zanella-Béguelin y Paul Zimmermann) y presentado en octubre de 2015 en la conferencia <b>ACM CCS</b> (<i>ACM Conference on Computer and Communications Security</i>). Tenía dos partes:</p><ol class="steps"><li><span><b>Rebaja a 512 bits.</b> En los años noventa, las leyes de exportación de Estados Unidos obligaban a limitar la criptografía; quedaron suites TLS llamadas <code>DHE_EXPORT</code> (<b>DHE</b>, <i>Diffie-Hellman Ephemeral</i>, Diffie-Hellman efímero, en su versión de exportación), con primos de 512 bits, y muchos servidores seguían aceptándolas. Un atacante en el medio cambia el mensaje del cliente para pedir solo <code>DHE_EXPORT</code>; el servidor responde con un primo de 512 bits, firmado, y el cliente no nota la diferencia. El NFS calcula ese logaritmo en minutos, porque el precálculo (la parte que solo depende de <span class="math">p</span>) se hizo una vez: la mayoría de los servidores usaba uno de dos primos de 512 bits.</span></li><li><span><b>Primos compartidos de 1024 bits.</b> Muchos servidores usaban el mismo primo de 1024 bits, el de la <b>RFC</b> 2409 (<i>Request for Comments</i>, documento de estandarización de Internet). Un precálculo del NFS para ese único <span class="math">p</span> costaría cientos de millones de dólares y permitiría romper cada intercambio posterior en un tiempo corto. No se demostró, pero los autores estimaron que era plausible para un Estado y que concordaba con lo que mostraban los documentos filtrados sobre la capacidad de descifrado de <b>VPN</b> (<i>Virtual Private Network</i>, red privada virtual). Medidos entonces, el 8,4 % de los sitios del millón más visitado eran vulnerables a la rebaja, y cerca del 18 % de ese millón usaba el primo de 1024 bits más común.</span></li></ol></div><figure class="fig fig-secuencia" id="06-diagrama-6"><div class="lienzo"><svg viewBox="0 0 900 520" style="min-width:760px" role="img" aria-label="Ataque Logjam de 2015 contra TLS. Alicia, el navegador, ofrece suites de cifrado con DHE normal. Malorie, en el medio, modifica el mensaje y pide al servidor una suite DHE_EXPORT, vestigio de las restricciones de exportación de los años noventa, con un primo de solo 512 bits. El servidor, que aún la acepta, responde con un intercambio de 512 bits y firma sus parámetros. Malorie calcula el logaritmo discreto de 512 bits en minutos, con un precálculo sobre el primo común. Como el navegador no ve la rebaja, termina con una clave débil conocida por Malorie. Afectaba a unos 8,4 por ciento de los sitios del millón más visitado y la defensa es desactivar DHE_EXPORT y usar grupos de al menos 2048 bits." xmlns="http://www.w3.org/2000/svg"><defs><marker id="lj6-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker><marker id="lj6-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker><marker id="lj6-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--good)"/></marker><marker id="lj6-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--warm)"/></marker></defs>
+<text x="20" y="22" class="t t-xs t-b t-m" text-anchor="start">LOGJAM (2015): UNA REBAJA A 512 BITS QUE EL CLIENTE NO VE</text>
+<rect x="25.0" y="40" width="190" height="44" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="120.0" y="58.5" class="t t-s t-b" text-anchor="middle">Navegador</text>
+<text x="120.0" y="73.5" class="t t-s t-b" text-anchor="middle">pide DHE normal</text>
+<line x1="120" y1="84" x2="120" y2="506" class="vida"/>
+<rect x="355.0" y="40" width="190" height="44" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="450.0" y="58.5" class="t t-s t-b" text-anchor="middle">Malorie</text>
+<text x="450.0" y="73.5" class="t t-s t-b" text-anchor="middle">en el medio</text>
+<line x1="450" y1="84" x2="450" y2="506" class="vida"/>
+<rect x="685.0" y="40" width="190" height="44" rx="6" class="caja" style="fill:var(--good-soft);stroke:var(--good);stroke-width:1.5"/>
+<text x="780.0" y="58.5" class="t t-s t-b" text-anchor="middle">Servidor</text>
+<text x="780.0" y="73.5" class="t t-s t-b" text-anchor="middle">acepta DHE_EXPORT</text>
+<line x1="780" y1="84" x2="780" y2="506" class="vida"/>
+<line x1="120" y1="136" x2="450" y2="136" style="stroke:var(--accent);stroke-width:1.8" marker-end="url(#lj6-a)"/>
+<text x="285" y="128" class="t t-s" text-anchor="middle" style="fill:var(--accent)">ClientHello: ofrezco DHE</text>
+<line x1="450" y1="168" x2="780" y2="168" style="stroke:var(--warm);stroke-width:1.8" marker-end="url(#lj6-w)"/>
+<text x="615" y="160" class="t t-s" text-anchor="middle" style="fill:var(--warm)">cambia el mensaje: «solo DHE_EXPORT»</text>
+<line x1="780" y1="206" x2="450" y2="206" style="stroke:var(--good);stroke-width:1.8" marker-end="url(#lj6-g)"/>
+<text x="615" y="198" class="t t-s" text-anchor="middle" style="fill:var(--good)">primo de 512 bits, p y g firmados</text>
+<line x1="450" y1="238" x2="120" y2="238" style="stroke:var(--warm);stroke-width:1.8" marker-end="url(#lj6-w)"/>
+<text x="285" y="230" class="t t-s" text-anchor="middle" style="fill:var(--warm)">los pasa como si fueran de 2048</text>
+<rect x="300" y="264" width="300" height="64" rx="6" class="caja" style="fill:var(--warm-soft);stroke:var(--warm);stroke-width:1.5"/>
+<text x="450.0" y="292.0" class="t t-s" text-anchor="middle">Malorie resuelve el logaritmo discreto</text>
+<text x="450.0" y="308.0" class="t t-s" text-anchor="middle">de 512 bits (precálculo + unos minutos)</text>
+<rect x="630" y="264" width="250" height="64" rx="6" class="caja"/>
+<text x="755.0" y="292.0" class="t t-s" text-anchor="middle">el servidor no sabe que</text>
+<text x="755.0" y="308.0" class="t t-s" text-anchor="middle">le rebajaron el trato</text>
+<rect x="20" y="264" width="250" height="64" rx="6" class="caja" style="fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5"/>
+<text x="145.0" y="292.0" class="t t-s" text-anchor="middle">el navegador cree que usa</text>
+<text x="145.0" y="308.0" class="t t-s" text-anchor="middle">un grupo fuerte; la clave es débil</text>
+<rect x="40" y="356" width="820" height="130" rx="6" class="caja"/>
+<text x="450" y="380" class="t t-s" text-anchor="middle">Adrian y otros (CCS 2015): 8,4 % de los 1.000.000 sitios más visitados eran vulnerables; el 80 % de los servidores con DHE_EXPORT</text>
+<text x="450" y="402" class="t t-s" text-anchor="middle">usaban uno de dos primos de 512 bits, y el 18 % del millón compartía un mismo primo de 1024 bits, que un Estado podría precalcular.</text>
+<text x="450" y="424" class="t t-s" text-anchor="middle">Defensa: desactivar las suites de exportación, usar grupos de al menos 2048 bits (los de la RFC 7919: ffdhe2048 y mayores)</text>
+<text x="450" y="446" class="t t-s" text-anchor="middle">o curvas elípticas (capítulo 8), y TLS 1.3, que solo permite grupos de una lista segura.</text>
+</svg></div><figcaption><b>Logjam.</b> Malorie, en el medio, convierte la oferta de DHE del navegador en una solicitud de DHE_EXPORT; el servidor la acepta, devuelve un primo de 512 bits firmado, y Malorie lo rompe con un precálculo; el navegador cree que usa un grupo fuerte.</figcaption></figure><div class="prose"><p>La defensa tiene tres partes: desactivar las suites de exportación (ya se había hecho con <b>FREAK</b>, <i>Factoring RSA Export Keys</i>, el ataque análogo contra RSA de ese año); usar primos de al menos 2048 bits y <b>generados por el propio servidor o tomados de una lista estándar</b>, como los grupos <code>ffdhe2048</code> a <code>ffdhe8192</code> de la <a href="https://www.rfc-editor.org/rfc/rfc7919" target="_blank" rel="noopener">RFC 7919</a>, que están construidos con una constante «sin nada bajo la manga» (los dígitos de <span class="math">e</span>) y son primos seguros; y preferir curvas elípticas. TLS 1.3 elimina el problema desde el diseño: solo permite grupos de una lista segura y firma toda la negociación (<a href="10-tls-13.html">capítulo 10</a>).</p></div><div class="practica"><div class="practica-title"><span class="tag">En la terminal</span><h3>Haz un intercambio Diffie-Hellman completo con OpenSSL, con un grupo estándar y con X25519</h3></div><p>Vas a repetir el intercambio con dos «personas» simuladas, Alicia y Beto, que son dos pares de llaves en tu carpeta, y a comprobar que los dos derivan el mismo secreto. Usa OpenSSL 3 (en Windows, el de Git for Windows desde Git Bash). Es tu propio equipo: no se toca ningún servidor. Trabaja en <code>cripto</code>:</p><div class="cmds"><div class="cmd-panel" data-so="win mac linux"><div class="cmd-l"><code>openssl genpkey -genparam -algorithm DH -pkeyopt group:ffdhe2048 -out grupo.pem</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>openssl genpkey -paramfile grupo.pem -out alicia.pem</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>openssl genpkey -paramfile grupo.pem -out beto.pem</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>openssl pkey -in alicia.pem -pubout -out alicia.pub</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>openssl pkey -in beto.pem -pubout -out beto.pub</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>openssl pkeyutl -derive -inkey alicia.pem -peerkey beto.pub -out s-alicia.bin</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>openssl pkeyutl -derive -inkey beto.pem -peerkey alicia.pub -out s-beto.bin</code><button type="button" class="copiar">Copiar</button></div></div></div><p>Compara los dos secretos y mira el tamaño de <span class="math">p</span> y del secreto:</p><div class="cmds"><div class="cmd-tabs" role="tablist" aria-label="Sistema operativo"><button type="button" role="tab" data-so="win">Windows</button><button type="button" role="tab" data-so="mac">macOS</button><button type="button" role="tab" data-so="linux">Linux</button></div><div class="cmd-panel" role="tabpanel" data-so="win"><p class="cmd-nota">Windows (PowerShell)</p><div class="cmd-l"><code>Get-FileHash s-alicia.bin, s-beto.bin -Algorithm SHA256</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>(Get-Item s-alicia.bin).Length</code><button type="button" class="copiar">Copiar</button></div></div><div class="cmd-panel" role="tabpanel" data-so="mac"><div class="cmd-l"><code>shasum -a 256 s-alicia.bin s-beto.bin</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>wc -c s-alicia.bin</code><button type="button" class="copiar">Copiar</button></div></div><div class="cmd-panel" role="tabpanel" data-so="linux"><div class="cmd-l"><code>sha256sum s-alicia.bin s-beto.bin</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>wc -c s-alicia.bin</code><button type="button" class="copiar">Copiar</button></div></div></div><p>Y ahora lo mismo con curvas elípticas (X25519), con llaves de 32 bytes:</p><div class="cmds"><div class="cmd-panel" data-so="win mac linux"><div class="cmd-l"><code>openssl genpkey -algorithm X25519 -out xa.pem</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>openssl genpkey -algorithm X25519 -out xb.pem</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>openssl pkey -in xa.pem -pubout -out xa.pub</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>openssl pkey -in xb.pem -pubout -out xb.pub</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>openssl pkeyutl -derive -inkey xa.pem -peerkey xb.pub -out sx-alicia.bin</code><button type="button" class="copiar">Copiar</button></div><div class="cmd-l"><code>openssl pkeyutl -derive -inkey xb.pem -peerkey xa.pub -out sx-beto.bin</code><button type="button" class="copiar">Copiar</button></div></div></div><p><b>Qué observar:</b> las dos huellas SHA-256 (<i>Secure Hash Algorithm</i>, hash de 256 bits) de <code>s-alicia.bin</code> y <code>s-beto.bin</code> son idénticas (los dos derivaron el mismo secreto sin enviarlo), y el secreto mide 256 bytes (2048 bits). Lo mismo con X25519, cuyo secreto mide 32 bytes: compara el tamaño de las llaves públicas (<code>alicia.pub</code> pesa unos 800 bytes; <code>xa.pub</code>, unos 115) y recuerda la tabla de la sección 7. Las llaves privadas cambian en cada corrida, y por eso las huellas que veas serán distintas de las de otra persona: lo que importa es que coincidan entre sí. Prueba <code>openssl pkeyutl -derive -inkey alicia.pem -peerkey xb.pub</code> y verás el error de usar llaves de grupos distintos.</p></div><div class="ml"><b>En la práctica</b><p>Casi nadie implementa Diffie-Hellman a mano: lo hace la biblioteca de TLS, <b>SSH</b> (<i>Secure Shell</i>) o la VPN. Lo que sí decide un equipo es la configuración. Los servidores web modernos usan <code>ECDHE</code> con X25519 por defecto; si por compatibilidad se deja <code>DHE</code>, debe ser con grupos <code>ffdhe2048</code> o mayores (nunca el primo de 1024 bits de los archivos de ejemplo viejos) y con las suites de exportación desactivadas. Las herramientas de revisión de configuración de TLS marcan primos pequeños, y vale la pena probar la propia con ellas. Y para dispositivos de red, VPN y enlaces entre oficinas, la regla es la misma: grupos de al menos 2048 bits o curvas, y autenticación de los dos extremos con certificados o con llaves precompartidas fuertes, nunca un intercambio sin autenticar.</p></div></section>
+<section><h2>La idea clave</h2><div class="prose"><p>Diffie-Hellman convierte una función fácil de calcular y difícil de invertir, la exponenciación modular, en un secreto compartido a la vista de todos: lo que se publica es <span class="math">g^a</span> y <span class="math">g^b</span>, y lo que se comparte es <span class="math">g^{ab}</span>, que Eva no puede calcular sin un logaritmo discreto. <b>Protege de quien escucha, no de quien altera: sin autenticación, Malorie en el medio se lo lleva todo; y su seguridad depende del tamaño del grupo, que debe ser de al menos 2048 bits (o una curva).</b> El capítulo 7 hace lo mismo con otra función de un solo sentido, la factorización, y de ahí sale el cifrado de clave pública y la firma.</p></div></section>
+<section><h2>Pruébate</h2><div class="quiz"><h3>Pruébate</h3><details><summary>¿Cuántas claves hacen falta para que 100 personas puedan hablar en privado de a pares, y cómo lo resuelve Diffie-Hellman?</summary><p><span class="math">100 \cdot 99 / 2 = 4.950</span> claves, cada una entregada de antemano. Con Diffie-Hellman cada par acuerda su clave en el momento, por un canal público, sin entrega previa.</p></details><details><summary>En <span class="math">\mathbb{Z}_{23}^*</span> con <span class="math">g = 5</span>, ¿cuál es el secreto compartido si Alicia elige <span class="math">a = 6</span> y Beto <span class="math">b = 15</span>?</summary><p><span class="math">A = 5^6 \bmod 23 = 8</span> y <span class="math">B = 5^{15} \bmod 23 = 19</span>; <span class="math">s = 19^6 \bmod 23 = 2</span> (igual a <span class="math">8^{15} \bmod 23</span>).</p></details><details><summary>¿Por qué Diffie-Hellman sin autenticación es vulnerable al intermediario?</summary><p>Porque nada en el protocolo prueba quién envió <span class="math">A</span> o <span class="math">B</span>. Malorie hace un intercambio con cada lado y queda con las dos claves, y descifra y recifra cada mensaje sin que nadie lo note.</p></details><details><summary>¿Por qué un primo seguro <span class="math">p = 2q + 1</span> ayuda?</summary><p>Porque <span class="math">p - 1</span> solo tiene los factores 2 y <span class="math">q</span>, así que Pohlig-Hellman no puede reducir el logaritmo a subgrupos pequeños; el único factor grande es <span class="math">q</span>.</p></details><details><summary>Con BSGS en un grupo de <span class="math">N</span> elementos, ¿cuánto tiempo y memoria se necesitan, y por qué no sirve para <span class="math">p</span> de 2048 bits?</summary><p>Unos <span class="math">\sqrt{N}</span> de tiempo y de memoria. Para <span class="math">N \approx 2^{2047}</span> serían unos <span class="math">2^{1023}</span> pasos y una tabla igual de grande: imposible. Por eso los ataques reales usan la criba del cuerpo de números, que no es genérica.</p></details><details><summary>¿Qué fue Logjam y por qué el precálculo importa?</summary><p>Una rebaja a primos de 512 bits (<code>DHE_EXPORT</code>) y un abuso de primos de 1024 bits compartidos. La mayor parte del trabajo de la criba depende solo de <span class="math">p</span>, así que quien la hace una vez rompe todos los intercambios que usan ese <span class="math">p</span>.</p></details></div></section>
+<section><h2>Para investigar</h2><div class="investiga"><h3>Para investigar</h3><p class="hint">Estas preguntas no se responden en el capítulo: búscalas por tu cuenta.</p><ol><li>¿Por qué el DDH es fácil en las curvas con emparejamientos (<i>pairings</i>) y qué se construye aprovechando eso?<small>Pista: busca «pairing DDH easy gap Diffie-Hellman groups».</small></li><li>¿Cómo funciona OPAQUE paso a paso, y qué papel tienen en él la función pseudoaleatoria oblivious y el intercambio de claves?<small>Pista: busca «OPAQUE asymmetric PAKE oblivious PRF».</small></li><li>¿Cómo funciona el algoritmo de cálculo de índices (<i>index calculus</i>) y por qué es el antecedente de la criba del cuerpo de números?<small>Pista: busca «index calculus discrete logarithm».</small></li><li>¿Qué es el secreto hacia adelante (<i>forward secrecy</i>) y por qué se logra con intercambios efímeros (<span class="math">a</span> y <span class="math">b</span> nuevos en cada sesión)?<small>Pista: busca «perfect forward secrecy ephemeral Diffie-Hellman».</small></li><li>¿Qué es el ataque de confinamiento en subgrupo pequeño (<i>small subgroup confinement</i>) contra Diffie-Hellman con un <span class="math">g</span> elegido por el atacante?<small>Pista: busca «small subgroup attack Diffie-Hellman Lim Lee».</small></li></ol></div></section>
+<section><h2>Para saber más</h2><div class="vids"><span>Para saber más</span><a class="vid" href="https://ee.stanford.edu/~hellman/publications/24.pdf" target="_blank" rel="noopener">Diffie y Hellman: New Directions in Cryptography (1976) <small>el artículo original, de apenas diez páginas, en inglés</small></a><a class="vid" href="https://weakdh.org/imperfect-forward-secrecy-ccs15.pdf" target="_blank" rel="noopener">Imperfect Forward Secrecy: How Diffie-Hellman Fails in Practice (Logjam) <small>el artículo de CCS 2015, con la medición completa, en inglés</small></a><a class="vid" href="https://weakdh.org/" target="_blank" rel="noopener">weakdh.org <small>la página del ataque Logjam, con la guía de defensa para servidores, en inglés</small></a><a class="vid" href="https://www.rfc-editor.org/rfc/rfc7919" target="_blank" rel="noopener">RFC 7919: Negotiated Finite Field Diffie-Hellman Ephemeral Parameters for TLS <small>los grupos ffdhe y por qué se estandarizaron, en inglés</small></a><a class="vid" href="https://www.rfc-editor.org/rfc/rfc7748" target="_blank" rel="noopener">RFC 7748: Elliptic Curves for Security <small>X25519 y X448, para comparar con este capítulo, en inglés</small></a><a class="vid" href="https://cryptohack.org/courses/modular/" target="_blank" rel="noopener">CryptoHack: Modular Arithmetic <small>retos de aritmética modular y de Diffie-Hellman con práctica en vivo; el curso es gratuito, pero pide crear una cuenta, en inglés</small></a></div></section>
+<label class="got"><input type="checkbox" id="got"> Lo tengo claro</label>
+<nav class="pager" id="pager" aria-label="Capítulo anterior y siguiente"></nav>
+</main>
+</div>
+<footer><span>Generado, editado y curado por <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">Alexander A. Ramírez M.</a></span><span>El contenido se comparte bajo la licencia <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es" target="_blank" rel="noopener">CC BY-SA 4.0, Atribución/Reconocimiento-CompartirIgual 4.0 Internacional</a>.</span><span>© 2002–<span data-anio>2026</span> Alexander A. Ramírez M. · <a href="https://www.linkedin.com/in/alexander-ramirez-morales/" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://github.com/aaramirez" target="_blank" rel="noopener">GitHub</a></span><script>document.querySelectorAll('[data-anio]').forEach(function (e) { e.textContent = new Date().getFullYear(); });</script></footer>
+</div>
+<script src="assets/lab.js"></script>
+<script>
+(function(){
+var raiz=document.querySelector('[id="06-lab-1"]');
+function $(s){return raiz.querySelector(s);}
+var COL=[[42,79,214],[212,73,47],[22,132,90],[138,79,214]],AMA=[242,194,0];
+function mezcla(lista){var r=0,g=0,b=0;lista.forEach(function(c){r+=c[0];g+=c[1];b+=c[2];});var n=lista.length;return 'rgb('+Math.round(r/n)+','+Math.round(g/n)+','+Math.round(b/n)+')';}
+function col(id,lista){$('#'+id).style.background=mezcla(lista);}
+function pintura(){
+  var ca=COL[+$('#cr6l1-ca').value],cb=COL[+$('#cr6l1-cb').value];
+  col('cr6l1-sa1',[ca]);col('cr6l1-sa2',[AMA,ca]);col('cr6l1-sa3',[AMA,cb,ca]);
+  col('cr6l1-sb1',[cb]);col('cr6l1-sb2',[AMA,cb]);col('cr6l1-sb3',[AMA,ca,cb]);
+  col('cr6l1-se0',[AMA]);col('cr6l1-se1',[AMA,ca]);col('cr6l1-se2',[AMA,cb]);col('cr6l1-se3',[AMA,ca,AMA,cb]);
+  var o=$('#cr6l1-out1');o.textContent='';var sp=document.createElement('span');
+  sp.textContent='Alicia y Beto terminan con el mismo color: amarillo + secreto de Alicia + secreto de Beto, mezclado en cualquier orden. Eva, que solo ve el amarillo y las dos mezclas públicas, no puede «desmezclar» para sacar un secreto; si junta las dos mezclas, le queda de más el amarillo (cuarta muestra) y no obtiene el color compartido. La analogía enseña la estructura (cada uno aporta algo privado, el orden no importa); la seguridad real viene de que la operación de verdad es difícil de invertir.';
+  o.appendChild(sp);
+}
+function pw(g,e,p){var r=1n;g%=p;while(e>0n){if(e&1n)r=r*g%p;g=g*g%p;e>>=1n;}return r;}
+function f(x){return x.toString().replace(/\B(?=(\d{3})+(?!\d))/g,'.');}
+function num(){
+  var par=$('#cr6l1-grp').value.split(','),p=BigInt(par[0]),g=BigInt(par[1]);
+  var a=BigInt(Math.max(1,Math.min(Number(p)-2,Math.floor(+$('#cr6l1-a').value||1)))),b=BigInt(Math.max(1,Math.min(Number(p)-2,Math.floor(+$('#cr6l1-b').value||1))));
+  var A=pw(g,a,p),B=pw(g,b,p),sa=pw(B,a,p),sb=pw(A,b,p);
+  $('#cr6l1-na1').textContent='elige a = '+a+' (secreto)';
+  $('#cr6l1-na2').textContent='A = '+g+'^'+a+' mod '+p+' = '+A+'. Recibe B = '+B+' y calcula B^a mod p = '+sa;
+  $('#cr6l1-nb1').textContent='elige b = '+b+' (secreto)';
+  $('#cr6l1-nb2').textContent='B = '+g+'^'+b+' mod '+p+' = '+B+'. Recibe A = '+A+' y calcula A^b mod p = '+sb;
+  $('#cr6l1-ne1').textContent='p = '+p+', g = '+g;
+  $('#cr6l1-ne2').textContent='A = '+A+', B = '+B+'. No ve ni a ni b ni el secreto.';
+  if(p<=23n){var pot=[];var c=1n;for(var k=1;k<=Number(p)-1;k++){c=c*g%p;pot.push(c);}$('#cr6l1-pot').textContent='Las potencias de g = '+g+' módulo '+p+', de g^1 a g^'+(Number(p)-1)+': '+pot.join(', ')+'. Recorren todos los números de 1 a '+(Number(p)-1)+' (g es un generador).';}
+  else $('#cr6l1-pot').textContent='';
+  return{p:p,g:g,a:a,b:b,A:A,B:B,sa:sa,sb:sb};
+}
+function mensaje(extra){
+  var d=num(),o=$('#cr6l1-out2');o.textContent='';var sp=document.createElement('span');
+  sp.textContent='Alicia y Beto llegan al mismo secreto, '+d.sa+(d.sa===d.sb?' = '+d.sb:' (¡distinto!)')+', porque (g^b)^a = (g^a)^b = g^(ab) mod p, sin que el secreto haya viajado. '+(extra||'Pulsa el botón de Eva para ver cuántos exponentes tendría que probar.');
+  o.appendChild(sp);
+}
+function eva(){
+  var d=num(),cur=1n,k=0,tope=3000000;
+  while(k<tope){k++;cur=cur*d.g%d.p;if(cur===d.A)break;}
+  var s2;
+  if(cur===d.A){var s=pw(d.B,BigInt(k),d.p);s2='Eva probó '+k+' exponente'+(k===1?'':'s')+' (g¹, g², …) hasta que g^'+k+' = '+d.A+': halló a = '+k+' y con él el secreto B^a = '+s+'. Son tantas pruebas como el valor de a, y a puede llegar hasta p − 1: el costo crece con p.';}
+  else s2='Eva probó '+f(k)+' exponentes y todavía no encuentra a. Con p = '+f(d.p)+', en el peor caso haría falta llegar a '+f(d.p-1n)+' pruebas: a mil millones por segundo serían unos '+(Number(d.p-1n)/1e9).toFixed(1).replace('.',',')+' segundos aquí, pero con un p de 2.048 bits la fuerza bruta es imposible.';
+  mensaje(s2);
+}
+['cr6l1-ca','cr6l1-cb'].forEach(function(i){$('#'+i).addEventListener('change',pintura);});
+$('#cr6l1-grp').addEventListener('change',function(){var v=this.value;var d={'23,5':[6,15],'2039,7':[1234,567],'3221226167,5':[1234567,2345678]}[v];$('#cr6l1-a').value=d[0];$('#cr6l1-b').value=d[1];mensaje();});
+$('#cr6l1-a').addEventListener('input',function(){mensaje();});$('#cr6l1-b').addEventListener('input',function(){mensaje();});
+$('#cr6l1-eva').addEventListener('click',eva);
+$('#cr6l1-rs').addEventListener('click',function(){$('#cr6l1-ca').value='0';$('#cr6l1-cb').value='1';$('#cr6l1-grp').value='23,5';$('#cr6l1-a').value=6;$('#cr6l1-b').value=15;pintura();mensaje();});
+pintura();mensaje();
+})();
+</script>
+<script>
+(function(){
+var raiz=document.querySelector('[id="06-lab-3"]');
+function $(s){return raiz.querySelector(s);}
+/* ---- utilidades ---- */
+function hx(u){return Array.from(u,function(x){return x.toString(16).padStart(2,'0');}).join('');}
+function unhx(s){s=s.replace(/[^0-9a-fA-F]/g,'');if(s.length%2)s='0'+s;var o=new Uint8Array(s.length/2);for(var i=0;i<o.length;i++)o[i]=parseInt(s.substr(2*i,2),16);return o;}
+function utf8(s){return new TextEncoder().encode(s);}
+function xorB(a,b){var o=new Uint8Array(a.length);for(var i=0;i<a.length;i++)o[i]=a[i]^b[i%b.length];return o;}
+function cat(){var n=0,i;for(i=0;i<arguments.length;i++)n+=arguments[i].length;var o=new Uint8Array(n),k=0;for(i=0;i<arguments.length;i++){o.set(arguments[i],k);k+=arguments[i].length;}return o;}
+/* ---- AES-128 (FIPS 197) ---- */
+var SB=new Uint8Array(256),ISB=new Uint8Array(256);
+(function(){
+  var p=1,q=1,r8=function(x,n){return((x<<n)|(x>>(8-n)))&255;};
+  do{
+    p=(p^((p<<1)&255)^((p&128)?27:0))&255;
+    q^=(q<<1)&255;q^=(q<<2)&255;q^=(q<<4)&255;if(q&128)q^=9;q&=255;
+    SB[p]=(q^r8(q,1)^r8(q,2)^r8(q,3)^r8(q,4)^99)&255;
+  }while(p!==1);
+  SB[0]=99;
+  for(var i=0;i<256;i++)ISB[SB[i]]=i;
+})();
+function xt(a){return((a<<1)^((a&128)?27:0))&255;}
+function gm(a,b){var r=0;while(b){if(b&1)r^=a;a=xt(a);b>>=1;}return r;}
+function aesKey(k){
+  var w=new Uint8Array(176),rc=1,i,j,t;w.set(k);
+  for(i=16;i<176;i+=4){
+    t=[w[i-4],w[i-3],w[i-2],w[i-1]];
+    if(i%16===0){t=[SB[t[1]]^rc,SB[t[2]],SB[t[3]],SB[t[0]]];rc=xt(rc);}
+    for(j=0;j<4;j++)w[i+j]=w[i-16+j]^t[j];
+  }
+  return w;
+}
+function aesEnc(w,b){
+  var s=new Uint8Array(b),r,i,c,t;
+  for(i=0;i<16;i++)s[i]^=w[i];
+  for(r=1;r<=10;r++){
+    for(i=0;i<16;i++)s[i]=SB[s[i]];
+    t=new Uint8Array(s);
+    for(c=0;c<4;c++)for(i=0;i<4;i++)s[c*4+i]=t[((c+i)%4)*4+i];
+    if(r<10)for(c=0;c<4;c++){
+      var a0=s[c*4],a1=s[c*4+1],a2=s[c*4+2],a3=s[c*4+3];
+      s[c*4]=xt(a0)^xt(a1)^a1^a2^a3;s[c*4+1]=a0^xt(a1)^xt(a2)^a2^a3;
+      s[c*4+2]=a0^a1^xt(a2)^xt(a3)^a3;s[c*4+3]=xt(a0)^a0^a1^a2^xt(a3);
+    }
+    for(i=0;i<16;i++)s[i]^=w[r*16+i];
+  }
+  return s;
+}
+function aesDec(w,b){
+  var s=new Uint8Array(b),r,i,c,t;
+  for(i=0;i<16;i++)s[i]^=w[160+i];
+  for(r=9;r>=0;r--){
+    t=new Uint8Array(s);
+    for(c=0;c<4;c++)for(i=0;i<4;i++)s[((c+i)%4)*4+i]=t[c*4+i];
+    for(i=0;i<16;i++)s[i]=ISB[s[i]];
+    for(i=0;i<16;i++)s[i]^=w[r*16+i];
+    if(r>0)for(c=0;c<4;c++){
+      var a0=s[c*4],a1=s[c*4+1],a2=s[c*4+2],a3=s[c*4+3];
+      s[c*4]=gm(a0,14)^gm(a1,11)^gm(a2,13)^gm(a3,9);s[c*4+1]=gm(a0,9)^gm(a1,14)^gm(a2,11)^gm(a3,13);
+      s[c*4+2]=gm(a0,13)^gm(a1,9)^gm(a2,14)^gm(a3,11);s[c*4+3]=gm(a0,11)^gm(a1,13)^gm(a2,9)^gm(a3,14);
+    }
+  }
+  return s;
+}
+function modoECB(w,m){var o=new Uint8Array(m.length);for(var i=0;i<m.length;i+=16)o.set(aesEnc(w,m.subarray(i,i+16)),i);return o;}
+function modoCBC(w,iv,m){var o=new Uint8Array(m.length),p=iv,i,b;for(i=0;i<m.length;i+=16){b=aesEnc(w,xorB(m.subarray(i,i+16),p));o.set(b,i);p=b;}return o;}
+function cbcDesc(w,iv,c){var o=new Uint8Array(c.length),p=iv,i;for(i=0;i<c.length;i+=16){o.set(xorB(aesDec(w,c.subarray(i,i+16)),p),i);p=c.subarray(i,i+16);}return o;}
+function contador(iv,i){var b=new Uint8Array(iv),k=15,c=i;while(c>0&&k>=0){c+=b[k];b[k]=c&255;c=Math.floor(c/256);k--;}return b;}
+function modoCTR(w,iv,m){var o=new Uint8Array(m.length),i,k;for(i=0;i<m.length;i+=16){k=aesEnc(w,contador(iv,i/16));for(var j=0;j<16&&i+j<m.length;j++)o[i+j]=m[i+j]^k[j];}return o;}
+function pkcs7(m){var n=16-(m.length%16),o=new Uint8Array(m.length+n);o.set(m);o.fill(n,m.length);return o;}
+function relleno_ok(p){var n=p[p.length-1];if(n<1||n>16)return false;for(var i=0;i<n;i++)if(p[p.length-1-i]!==n)return false;return true;}
+
+/* ---- SHA-256 (FIPS 180-4), con estado inicial y desplazamiento de longitud para la extensión ---- */
+var K256=[],H256=[];
+(function(){
+  var pr=[],n=2,i;
+  while(pr.length<64){var ok=true;for(i=0;i<pr.length;i++)if(n%pr[i]===0){ok=false;break;}if(ok)pr.push(n);n++;}
+  for(i=0;i<64;i++){var c=Math.cbrt(pr[i]);K256.push(Math.floor((c-Math.floor(c))*4294967296)>>>0);}
+  for(i=0;i<8;i++){var s=Math.sqrt(pr[i]);H256.push(Math.floor((s-Math.floor(s))*4294967296)>>>0);}
+})();
+function rotr(x,n){return(x>>>n)|(x<<(32-n));}
+function sha256Bloque(H,b,o){
+  var W=new Array(64),i,a,t1,t2;
+  for(i=0;i<16;i++)W[i]=((b[o+4*i]<<24)|(b[o+4*i+1]<<16)|(b[o+4*i+2]<<8)|b[o+4*i+3])>>>0;
+  for(i=16;i<64;i++){
+    var s0=rotr(W[i-15],7)^rotr(W[i-15],18)^(W[i-15]>>>3),s1=rotr(W[i-2],17)^rotr(W[i-2],19)^(W[i-2]>>>10);
+    W[i]=(W[i-16]+s0+W[i-7]+s1)>>>0;
+  }
+  a=H.slice();
+  for(i=0;i<64;i++){
+    var S1=rotr(a[4],6)^rotr(a[4],11)^rotr(a[4],25),ch=(a[4]&a[5])^(~a[4]&a[6]);
+    t1=(a[7]+S1+ch+K256[i]+W[i])>>>0;
+    var S0=rotr(a[0],2)^rotr(a[0],13)^rotr(a[0],22),mj=(a[0]&a[1])^(a[0]&a[2])^(a[1]&a[2]);
+    t2=(S0+mj)>>>0;
+    a=[(t1+t2)>>>0,a[0],a[1],a[2],(a[3]+t1)>>>0,a[4],a[5],a[6]];
+  }
+  for(i=0;i<8;i++)H[i]=(H[i]+a[i])>>>0;
+}
+function sha256Relleno(n,previos){var t=n+previos,rel=(64-((t+9)%64))%64,o=new Uint8Array(1+rel+8),bits=t*8;o[0]=128;
+  var dv=new DataView(o.buffer);dv.setUint32(o.length-8,Math.floor(bits/4294967296));dv.setUint32(o.length-4,bits>>>0);return o;}
+function sha256Estado(m,H0,previos){
+  var H=H0?H0.slice():H256.slice(),p=previos||0,x=cat(m,sha256Relleno(m.length,p));
+  for(var o=0;o<x.length;o+=64)sha256Bloque(H,x,o);
+  return H;
+}
+function estadoBytes(H){var o=new Uint8Array(32),dv=new DataView(o.buffer);for(var i=0;i<8;i++)dv.setUint32(4*i,H[i]);return o;}
+function bytesEstado(b){var dv=new DataView(b.buffer,b.byteOffset,32),H=[];for(var i=0;i<8;i++)H.push(dv.getUint32(4*i));return H;}
+function sha256(m){return estadoBytes(sha256Estado(m));}
+function hmac256(k,m){
+  if(k.length>64)k=sha256(k);
+  var kk=new Uint8Array(64);kk.set(k);
+  var ip=new Uint8Array(64),op=new Uint8Array(64);
+  for(var i=0;i<64;i++){ip[i]=kk[i]^54;op[i]=kk[i]^92;}
+  return sha256(cat(op,sha256(cat(ip,m))));
+}
+
+var P=2039,G=7,a=1234,b=567,m=321;
+function pw(g,e){var r=1,x=g%P;while(e>0){if(e&1)r=r*x%P;x=x*x%P;e>>=1;}return r;}
+var A=pw(G,a),B=pw(G,b),M=pw(G,m);
+function clave(s){return sha256(utf8('s='+s));}
+function hue(s){return hx(clave(s)).slice(0,8);}
+function cifra(s,t){return xorB(utf8(t),clave(s).subarray(0,t.length));}
+function descifra(s,c){var u=xorB(c,clave(s).subarray(0,c.length));var o='';for(var i=0;i<u.length;i++)o+=(u[i]>=32&&u[i]<127)?String.fromCharCode(u[i]):'·';return o;}
+var con=true,alt=false,def=false,visibles=0,pasos=[];
+function arma(){
+  var L=[],M0='Paga $100 a Beto',M1='Paga $900 a Beto';
+  if(!con){
+    var s=pw(B,a),c=cifra(s,M0);
+    L.push({k:'pub',q:'Alicia → Beto (Eva lo ve)',t:'A = 7^'+a+' mod 2039 = '+A});
+    L.push({k:'pub',q:'Beto → Alicia (Eva lo ve)',t:'B = 7^'+b+' mod 2039 = '+B});
+    L.push({k:'sec',q:'Cada uno calcula, sin enviar nada',t:'Alicia: B^a = '+pw(B,a)+'. Beto: A^b = '+pw(A,b)+'. Clave compartida: '+s+' (huella '+hue(s)+')'});
+    if(def)L.push({k:'ok',q:'Comparan la huella por otro canal',t:'Alicia: '+hue(s)+' · Beto: '+hue(s)+' → coinciden'});
+    L.push({k:'pub',q:'Alicia → Beto (Eva lo ve)',t:'cifrado: '+hx(c)});
+    L.push({k:'ok',q:'Beto descifra',t:'«'+descifra(s,c)+'»'});
+    return{L:L,alarma:false};
+  }
+  var sAM=pw(M,a),sBM=pw(M,b);
+  L.push({k:'pub',q:'Alicia → (Malorie intercepta)',t:'A = '+A+'. Malorie la guarda y no la deja pasar'});
+  L.push({k:'mal',q:'Malorie → Beto, haciéndose pasar por Alicia',t:'M = 7^'+m+' mod 2039 = '+M+' (Beto cree que es la A de Alicia)'});
+  L.push({k:'pub',q:'Beto → (Malorie intercepta)',t:'B = '+B+'. Malorie la guarda'});
+  L.push({k:'mal',q:'Malorie → Alicia, haciéndose pasar por Beto',t:'M = '+M+' (Alicia cree que es la B de Beto)'});
+  L.push({k:'sec',q:'Cada uno calcula con lo que recibió',t:'Alicia: M^a = '+sAM+' (huella '+hue(sAM)+'). Beto: M^b = '+sBM+' (huella '+hue(sBM)+'). Malorie: A^m = '+pw(A,m)+' y B^m = '+pw(B,m)+', o sea las dos claves'});
+  var alarma=false;
+  if(def){L.push({k:'alarma',q:'Alicia y Beto comparan la huella por otro canal',t:'Alicia lee '+hue(sAM)+', Beto lee '+hue(sBM)+' → NO coinciden: alguien está en el medio. Cancelan.'});alarma=true;}
+  else{
+    var c1=cifra(sAM,M0);
+    L.push({k:'pub',q:'Alicia → Beto, cifrado con la clave que cree compartida',t:hx(c1)+' (clave '+sAM+')'});
+    var visto=descifra(sAM,c1),final=alt?M1:M0,c2=cifra(sBM,final);
+    L.push({k:'mal',q:'Malorie descifra con la clave que comparte con Alicia',t:'lee «'+visto+'»'});
+    L.push({k:'mal',q:'Malorie vuelve a cifrar con la clave que comparte con Beto',t:(alt?'cambia el monto: «'+final+'». ':'sin cambiar nada. ')+hx(c2)+' (clave '+sBM+')'});
+    L.push({k:alt?'alarma':'ok',q:'Beto descifra con la suya',t:'«'+descifra(sBM,c2)+'»'+(alt?' (Alicia nunca escribió eso)':'')});
+  }
+  return{L:L,alarma:alarma};
+}
+function pinta(){
+  var r=arma();pasos=r.L;if(visibles>pasos.length)visibles=pasos.length;
+  var ol=$('#cr6l3-l');ol.textContent='';
+  pasos.slice(0,visibles).forEach(function(p,i){var li=document.createElement('li');li.className=p.k;var q=document.createElement('span');q.className='q';q.textContent=(i+1)+'. '+p.q;li.appendChild(q);li.appendChild(document.createTextNode(p.t));ol.appendChild(li);});
+  [['sin',!con],['con',con],['alt',alt],['def',def]].forEach(function(x){var b0=$('#cr6l3-'+x[0]);b0.setAttribute('aria-pressed',x[1]?'true':'false');b0.classList.toggle('primary',x[1]);});
+  $('#cr6l3-alt').disabled=!con;
+  $('#cr6l3-ay').textContent='Paso '+visibles+' de '+pasos.length+'.';
+  var o=$('#cr6l3-out');o.textContent='';var sp=document.createElement('span');
+  if(visibles<pasos.length)sp.textContent=visibles===0?'Pulsa «Paso» para ver el primer mensaje. En gris está lo que Eva ve pasar, en azul lo que cada uno calcula en secreto y con borde punteado lo que hace Malorie.':'Sigue con «Paso» o usa «Todo el intercambio».';
+  else if(!con)sp.textContent='Sin intermediario, Alicia y Beto comparten la clave '+pw(B,a)+', y Eva, que vio p, g, A, B y el cifrado, no puede calcularla sin resolver un logaritmo discreto. Pero nada en el protocolo le dice a Alicia con quién habló: ese es el hueco que aprovecha Malorie.';
+  else if(r.alarma&&def)sp.textContent='Con la comparación de huellas, el ataque falla: Alicia y Beto no comparten la misma clave y lo descubren. Es lo que hacen las aplicaciones de mensajería con el «número de seguridad» y, de forma automática, los certificados y las firmas de TLS: autenticar el intercambio, no solo cifrarlo.';
+  else if(alt)sp.textContent='Malorie leyó el mensaje y cambió el monto. Ni Alicia ni Beto vieron nada raro: cada uno tiene una clave válida, pero con Malorie. Diffie-Hellman por sí solo no autentica; hay que atar las claves públicas a una identidad con firmas (cap. 9) o comparar huellas.';
+  else sp.textContent='Malorie leyó «Paga $100 a Beto» sin romper nada: hizo dos intercambios de Diffie-Hellman distintos, uno con cada lado, y descifra y vuelve a cifrar en el medio. Prueba «Malorie también altera el monto» o activa la comparación de huellas.';
+  o.appendChild(sp);
+}
+function reset(){visibles=0;pinta();}
+$('#cr6l3-sin').addEventListener('click',function(){con=false;alt=false;reset();});
+$('#cr6l3-con').addEventListener('click',function(){con=true;reset();});
+$('#cr6l3-alt').addEventListener('click',function(){if(!con)return;alt=!alt;reset();});
+$('#cr6l3-def').addEventListener('click',function(){def=!def;reset();});
+$('#cr6l3-paso').addEventListener('click',function(){if(visibles<pasos.length)visibles++;pinta();});
+$('#cr6l3-todo').addEventListener('click',function(){visibles=pasos.length;pinta();});
+$('#cr6l3-rs').addEventListener('click',function(){con=true;alt=false;def=false;reset();});
+pinta();
+})();
+</script>
+<script>
+(function(){
+var raiz=document.querySelector('[id="06-lab-2"]');
+function $(s){return raiz.querySelector(s);}
+var GRP={S:{12:{p:3119,g:7,f:[2,1559],x:2205,b:1159},16:{p:49223,g:5,f:[2,24611],x:34805,b:18305},20:{p:786803,g:2,f:[2,393401],x:556347,b:292611},24:{p:12583007,g:5,f:[2,6291503],x:8897443,b:4679619},28:{p:201327359,g:7,f:[2,100663679],x:142358575,b:74873645},32:{p:3221226167,g:5,f:[2,1610613083],x:2277729021,b:1197974011},36:{p:51539607599,g:7,f:[2,25769803799],x:36443656533,b:19167580065},40:{p:824633721383,g:5,f:[2,412316860691],x:583098504389,b:306681280981}},L:{12:{p:2311,g:3,f:[2,3,5,7,11],x:1633,b:859},16:{p:46411,g:3,f:[2,3,5,7,13,17],x:32817,b:17259},20:{p:903211,g:2,f:[2,3,5,7,11,17,23],x:638659,b:335903},24:{p:13123111,g:6,f:[2,3,5,7,11,13,19,23],x:9279351,b:4880485},28:{p:209572091,g:7,f:[2,5,7,13,17,19,23,31],x:148188425,b:77939861},32:{p:2156564411,g:2,f:[2,5,7,11,13,17,19,23,29],x:1524906695,b:802026305},36:{p:51177504379,g:10,f:[2,3,7,11,13,17,19,23,31,37],x:36187613345,b:19032913879},40:{p:1060105447831,g:12,f:[2,3,5,11,13,17,19,23,29,31,37],x:749600562161,b:394253216047}}};
+var filas=[];
+function mul(a,b,p){return p<=94906265?(a*b)%p:Number((BigInt(a)*BigInt(b))%BigInt(p));}
+function pw(g,e,p){var r=1,b=g%p;while(e>0){if(e%2===1)r=mul(r,b,p);b=mul(b,b,p);e=Math.floor(e/2);}return r;}
+function fmt(x){return String(Math.round(x)).replace(/\B(?=(\d{3})+(?!\d))/g,'.');}
+function fuerza(g,h,p,tope){var cur=1,k=0;while(k<tope){if(cur===h)return{x:k,pasos:k,mem:0};cur=mul(cur,g,p);k++;}return null;}
+function bsgs(g,h,p,n){
+  var m=Math.ceil(Math.sqrt(n)),t=new Map(),cur=1,j,pasos=0;
+  for(j=0;j<m;j++){if(!t.has(cur))t.set(cur,j);cur=mul(cur,g,p);pasos++;}
+  var f=pw(g,(n-(m%n))%n,p),gam=h%p;pasos++;
+  for(var i=0;i<=m;i++){var v=t.get(gam);if(v!==undefined)return{x:(i*m+v)%n,pasos:pasos,mem:t.size};gam=mul(gam,f,p);pasos++;}
+  return null;
+}
+function crt(res,mods){var M=1n,i;for(i=0;i<mods.length;i++)M*=BigInt(mods[i]);var x=0n;
+  for(i=0;i<mods.length;i++){var Mi=M/BigInt(mods[i]),mi=BigInt(mods[i]);var inv=1n,a=Mi%mi,k;for(k=1n;k<mi;k++)if((a*k)%mi===1n){inv=k;break;}x+=BigInt(res[i])*Mi*inv;}return Number(x%M);}
+function ph(g,h,p,fs){
+  var res=[],pasos=0,mem=0,n=p-1;
+  fs.forEach(function(q){var gi=pw(g,n/q,p),hi=pw(h,n/q,p);pasos+=2*Math.ceil(Math.log2(n));
+    var r=q<=3?fuerza(gi,hi,p,q+1):bsgs(gi,hi,p,q);if(!r)r={x:0,pasos:0,mem:0};pasos+=r.pasos;mem=Math.max(mem,r.mem);res.push(r.x%q);});
+  return{x:crt(res,fs),pasos:pasos,mem:mem};
+}
+var ALG={fb:'Fuerza bruta',bsgs:'Bebé y gigante',ph:'Pohlig-Hellman'};
+function datos(){var b=+$('#cr6l2-bits').value,t=$('#cr6l2-tipo').value;$('#cr6l2-bo').textContent=b;return{b:b,t:t,G:GRP[t][b]};}
+function cabecera(){
+  var d=datos(),G=d.G,A=pw(G.g,G.x,G.p),B=pw(G.g,G.b,G.p);
+  $('#cr6l2-g1').textContent='p = '+fmt(G.p)+' ('+d.b+' bits), g = '+G.g+', p − 1 = '+G.f.join(' · ')+(d.t==='S'?' (un factor de '+(G.f[1].toString(2).length)+' bits)':' (el mayor factor primo es '+G.f[G.f.length-1]+')');
+  $('#cr6l2-g2').textContent='Eva ve: A = '+fmt(A)+' (de Alicia) y B = '+fmt(B)+' (de Beto).';
+  $('#cr6l2-g3').textContent='Los secretos a y b viven solo en los equipos de Alicia y Beto.';
+  return{d:d,A:A,B:B};
+}
+function pinta(nuevo){
+  var c=cabecera(),t=$('#cr6l2-tbl');t.textContent='';
+  var hr=document.createElement('tr');['bits','primo','algoritmo','pasos','memoria','ms','a hallada','barra'].forEach(function(x,i){var th=document.createElement('th');th.textContent=x;if(i===1||i===2||i===7)th.className='l';hr.appendChild(th);});t.appendChild(hr);
+  if(!filas.length){var tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=8;td.className='l';td.textContent='Todavía no hay corridas.';tr.appendChild(td);t.appendChild(tr);}
+  filas.forEach(function(f,i){
+    var tr=document.createElement('tr');if(i===0&&nuevo)tr.className='nuevo';
+    [f.b,f.t==='S'?'seguro':'p − 1 suave',ALG[f.alg],f.fallo?'> '+fmt(f.pasos):fmt(f.pasos),fmt(f.mem)+' entradas',f.ms.toFixed(f.ms<10?1:0).replace('.',','),f.fallo?'no la halló':fmt(f.x)].forEach(function(x,k){var td=document.createElement('td');td.textContent=x;if(k===1||k===2)td.className='l';tr.appendChild(td);});
+    var td=document.createElement('td');td.className='l';var b=document.createElement('span');b.className='cr6l2-bar '+(f.fallo?'w':(f.alg==='ph'&&f.t==='L'?'g':''));b.style.width=Math.max(2,Math.round(Math.log2(Math.max(2,f.pasos))*5))+'px';td.appendChild(b);tr.appendChild(td);t.appendChild(tr);
+  });
+  var o=$('#cr6l2-out');o.textContent='';var sp=document.createElement('span');var f=filas[0];
+  if(!f)sp.textContent='Elige un tamaño, un tipo de primo y un algoritmo, y pulsa «Calcular el logaritmo». Con 24 bits y bebé-gigante, Eva necesita unos 6.000 pasos en vez de los 8,9 millones de la fuerza bruta.';
+  else if(f.fallo)sp.textContent='La fuerza bruta no encontró a en '+fmt(f.pasos)+' pasos: con '+f.b+' bits habría que llegar hasta '+fmt(f.x)+'. Prueba bebé-gigante, que necesita unos '+fmt(2*Math.sqrt(f.p))+' pasos.';
+  else{
+    var s=pw(c.B,f.x,f.p),ok=(s===pw(c.A,GRP[f.t][f.b].b,f.p));
+    sp.textContent='Eva halló a = '+fmt(f.x)+' en '+fmt(f.pasos)+' pasos y con '+fmt(f.mem)+' entradas de memoria; con ella calcula B^a mod p = '+fmt(s)+(ok?', que es exactamente el secreto compartido de Alicia y Beto. ':'. ')+
+      (f.alg==='ph'&&f.t==='L'?'Aquí p − 1 se parte en factores pequeños y Pohlig-Hellman resuelve cada trozo por separado: el costo se desploma. Por eso se exigen primos seguros (o un subgrupo de orden primo grande). ':'')+
+      (f.alg==='ph'&&f.t==='S'?'Con un primo seguro, p − 1 = 2q y el factor grande q sigue costando √q: Pohlig-Hellman no gana nada. ':'')+
+      (f.alg==='bsgs'?'Cada bit más de p multiplica por √2 el costo (y la memoria). Con 64 bits serían unos 2^33 pasos, con 128 bits 2^65; y con 2.048 bits ningún algoritmo genérico llega, pero la criba de cuerpo de números sí baja el costo (ver el texto). ':'');
+  }
+  o.appendChild(sp);
+}
+function corre(){
+  var d=datos(),G=d.G,h=pw(G.g,G.x,G.p),t0=performance.now(),r;
+  if($('#cr6l2-alg').value==='fb'){r=fuerza(G.g,h,G.p,4000000);if(!r)r={fallo:true,x:G.x,pasos:4000000,mem:0};}
+  else if($('#cr6l2-alg').value==='bsgs')r=bsgs(G.g,h,G.p,G.p-1);
+  else r=ph(G.g,h,G.p,G.f);
+  var ms=performance.now()-t0;
+  filas.unshift({b:d.b,t:d.t,alg:$('#cr6l2-alg').value,pasos:r.pasos,mem:r.mem||0,ms:ms,x:r.x,fallo:!!r.fallo,p:G.p});
+  if(filas.length>10)filas.pop();
+  pinta(true);
+}
+['cr6l2-bits','cr6l2-tipo'].forEach(function(i){$('#'+i).addEventListener('change',function(){cabecera();});});
+$('#cr6l2-go').addEventListener('click',corre);
+$('#cr6l2-rs').addEventListener('click',function(){filas=[];pinta(false);});
+pinta(false);
+})();
+</script>
+</body>
+</html>
