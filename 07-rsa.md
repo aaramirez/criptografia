@@ -84,7 +84,7 @@ $$
 
 *Módulo $q$.* El mismo argumento, intercambiando $p$ y $q$, da $m^{ed} \equiv m \pmod q$.
 
-Como $p$ y $q$ son primos distintos, $\gcd(p, q) = 1$ y el teorema chino del resto dice que una congruencia módulo $p$ y módulo $q$ equivale a una congruencia módulo $pq = n$. Luego $m^{ed} \equiv m \pmod n$, y como $0 \le m < n$, el residuo es el propio $m$. $\blacksquare$
+Como $p$ y $q$ son primos distintos, $\gcd(p, q) = 1$ y el teorema chino del resto dice que una congruencia módulo $p$ y módulo $q$ equivale a una congruencia módulo $pq = n$. Luego $m^{ed} \equiv m \pmod n$, y como $0 \le m < n$, el residuo es el propio $m$.
 
 ∎
 

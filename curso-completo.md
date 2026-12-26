@@ -2308,7 +2308,7 @@ $$
 
 *Módulo $q$.* El mismo argumento, intercambiando $p$ y $q$, da $m^{ed} \equiv m \pmod q$.
 
-Como $p$ y $q$ son primos distintos, $\gcd(p, q) = 1$ y el teorema chino del resto dice que una congruencia módulo $p$ y módulo $q$ equivale a una congruencia módulo $pq = n$. Luego $m^{ed} \equiv m \pmod n$, y como $0 \le m < n$, el residuo es el propio $m$. $\blacksquare$
+Como $p$ y $q$ son primos distintos, $\gcd(p, q) = 1$ y el teorema chino del resto dice que una congruencia módulo $p$ y módulo $q$ equivale a una congruencia módulo $pq = n$. Luego $m^{ed} \equiv m \pmod n$, y como $0 \le m < n$, el residuo es el propio $m$.
 
 ∎
 
@@ -2786,7 +2786,7 @@ Con los números: $k = 150$ da $r = 4^{150} \bmod 467 = 317$; para $m = \texttt{
 **Demostración · [Teorema 9.1](https://aaramirez.github.io/criptografia/09-firmas-digitales.html#c9-schnorr).** Por definición, $r = g^k$, $y = g^x$ y $s = k + xe \bmod q$. Como $g$ tiene orden $q$, los exponentes de $g$ se pueden reducir módulo $q$, así que
 
 $$
-g^s = g^{k + xe} = g^k \cdot (g^x)^e = r \cdot y^e \pmod p. \qquad \blacksquare
+g^s = g^{k + xe} = g^k \cdot (g^x)^e = r \cdot y^e \pmod p.
 $$
 
 ∎
@@ -2795,7 +2795,7 @@ $$
 
 **Teorema 9.2** (Extracción (reducción de ejemplo)). Si se conocen dos firmas válidas $(r, s)$ y $(r, s')$ con el **mismo** $r$ pero desafíos distintos $e \ne e'$ (módulo $q$), entonces la clave privada es $x = (s - s')(e - e')^{-1} \bmod q$.
 
-**Demostración · [Teorema 9.2](https://aaramirez.github.io/criptografia/09-firmas-digitales.html#c9-extraccion).** Si las dos firmas son válidas, $g^s = r y^e$ y $g^{s'} = r y^{e'}$. Dividiendo, $g^{s - s'} = y^{e - e'}$. Como $y = g^x$, queda $g^{s - s'} = g^{x(e - e')}$, y como $g$ tiene orden $q$, $s - s' \equiv x(e - e') \pmod q$. Como $e - e'$ es distinto de 0 módulo $q$ y $q$ es primo, tiene inverso, y $x = (s - s')(e - e')^{-1} \bmod q$. $\blacksquare$
+**Demostración · [Teorema 9.2](https://aaramirez.github.io/criptografia/09-firmas-digitales.html#c9-extraccion).** Si las dos firmas son válidas, $g^s = r y^e$ y $g^{s'} = r y^{e'}$. Dividiendo, $g^{s - s'} = y^{e - e'}$. Como $y = g^x$, queda $g^{s - s'} = g^{x(e - e')}$, y como $g$ tiene orden $q$, $s - s' \equiv x(e - e') \pmod q$. Como $e - e'$ es distinto de 0 módulo $q$ y $q$ es primo, tiene inverso, y $x = (s - s')(e - e')^{-1} \bmod q$.
 
 ∎
 
